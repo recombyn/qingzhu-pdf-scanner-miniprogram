@@ -1,32 +1,92 @@
-<view class="page-shell files-page">
-    <view wx:if="{{files.length}}" class="file-card-list">
-        <view class="files-summary">共 {{files.length}} 个本地文件</view>
-        <view class="file-card" wx:for="{{files}}" wx:key="id">
-            <view class="file-main" data-path="{{item.filePath}}" data-type="{{item.type}}" bindtap="onOpen">
-                <view class="document-icon">
-                    <image src="{{item.icon}}" mode="aspectFit"></image>
-                </view>
-                <view class="file-copy">
-                    <text class="file-name">{{item.name}}</text>
-                    <text class="file-meta">{{item.metaText}}</text>
-                    <text class="file-time">{{item.timeText}}</text>
+<view class="files-page">
+    <view class="retention-notice">
+        <text class="notice-icon">i</text>
+        <text>文件记录仅保留 {{retentionDays}} 天，请尽早提取文件</text>
+    </view>
+
+    <view wx:if="{{state === 'loading'}}" class="file-skeleton" aria-hidden="true">
+        <view class="skeleton-card" wx:for="{{skeletonRows}}" wx:key="*this">
+            <view class="skeleton-heading">
+                <view class="skeleton-line skeleton-title"></view>
+                <view class="skeleton-line skeleton-status"></view>
+            </view>
+            <view class="skeleton-doc-row">
+                <view class="skeleton-doc-icon"></view>
+                <view class="skeleton-doc-copy">
+                    <view class="skeleton-line skeleton-name"></view>
+                    <view class="skeleton-line skeleton-size"></view>
                 </view>
             </view>
-            <view class="file-actions">
-                <view class="file-action" data-path="{{item.filePath}}" data-type="{{item.type}}" bindtap="onOpen">打开</view>
-                <view class="file-divider"></view>
-                <view class="file-action" data-id="{{item.id}}" bindtap="onShare">分享</view>
-                <view class="file-divider"></view>
-                <view class="file-action file-delete" data-id="{{item.id}}" bindtap="onDelete">删除</view>
+            <view class="skeleton-meta">
+                <view class="skeleton-line skeleton-date"></view>
+                <view class="skeleton-line skeleton-count"></view>
+            </view>
+            <view class="skeleton-footer">
+                <view class="skeleton-line skeleton-expiry"></view>
+                <view class="skeleton-actions">
+                    <view class="skeleton-button"></view>
+                    <view class="skeleton-button skeleton-button-primary"></view>
+                </view>
             </view>
         </view>
     </view>
 
-    <view wx:else class="state-block empty-state">
+    <view wx:elif="{{state === 'error'}}" class="state-block">
         <image class="state-illustration" src="/assets/images/empty-files.png" mode="aspectFit"></image>
-        <text class="state-title">暂无文件</text>
-        <text class="state-text">扫描文档或转换处理后，可在这里查看与分享文件</text>
+        <text class="state-title">文件加载失败</text>
+        <text class="state-text">{{errorText}}</text>
+        <view class="retry-button" bindtap="loadFiles">重新加载</view>
     </view>
 
-    <native-ad></native-ad>
+    <view wx:elif="{{state === 'empty'}}" class="state-block empty-state">
+        <image class="state-illustration" src="/assets/images/empty-files.png" mode="aspectFit"></image>
+        <text class="state-title">暂无文件</text>
+        <text class="state-text">扫描文档或转换处理后，可在这里提取文件</text>
+    </view>
+
+    <view wx:else class="order-list">
+        <view class="order-card" wx:for="{{orders}}" wx:key="id">
+            <view class="order-heading">
+                <view class="order-title-wrap">
+                    <text class="order-title">{{item.title}}</text>
+                    <text class="order-category">{{item.category}}</text>
+                </view>
+                <text class="order-status">可提取</text>
+            </view>
+
+            <view class="doc-list">
+                <view
+                    class="doc-item"
+                    wx:for="{{item.files}}"
+                    wx:for-item="file"
+                    wx:key="id"
+                    data-id="{{item.id}}"
+                    data-file-id="{{file.id}}"
+                    bindtap="onOpenFile"
+                >
+                    <view class="doc-icon-box">
+                        <image src="{{file.icon}}" mode="aspectFit"></image>
+                    </view>
+                    <view class="doc-copy">
+                        <text class="doc-name">{{file.filename}}</text>
+                        <text class="doc-size">{{file.sizeText}}</text>
+                    </view>
+                </view>
+            </view>
+
+            <view class="order-meta">
+                <text>创建：{{item.createdText}}</text>
+                <text>{{item.fileCount}} 个文件</text>
+            </view>
+            <view class="order-footer">
+                <text class="expiry">保留至 {{item.expiresText}}</text>
+                <view class="order-actions">
+                    <view class="preview-action" data-id="{{item.id}}" bindtap="onPreview">打开</view>
+                    <view class="save-action" data-id="{{item.id}}" bindtap="onExtract">提取文件</view>
+                </view>
+            </view>
+        </view>
+    </view>
+
+    <native-ad spacing="{{20}}"></native-ad>
 </view>

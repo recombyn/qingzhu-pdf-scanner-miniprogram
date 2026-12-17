@@ -203,6 +203,10 @@ Page({
     },
 
     onOpenFiles() {
+        if (!auth.isSignedIn()) {
+            loginFlow.redirectToLogin({ type: 'tab', url: '/pages/files/files' });
+            return;
+        }
         wx.switchTab({ url: '/pages/files/files' });
     },
 
@@ -218,7 +222,7 @@ Page({
 
     onShareAppMessage() {
         return {
-            title: '青竹扫描与PDF工具 · 文档扫描与格式转换',
+            title: '青竹PDF转换助手 · 文档扫描与格式转换',
             path: '/pages/home/home',
         };
     },

@@ -1,113 +1,40 @@
 .files-page {
+    box-sizing: border-box;
     min-height: 100vh;
     padding: 20rpx 24rpx calc(40rpx + env(safe-area-inset-bottom));
     background: linear-gradient(180deg, #DFF3E8 0%, #ECF7F1 330rpx, #E7F3EC 100%);
 }
 
-.file-card-list {
-    margin-top: 4rpx;
-}
-
-.files-summary {
-    margin: 0 6rpx 16rpx;
-    color: #7A877F;
-    font-size: 22rpx;
-}
-
-.file-card {
-    overflow: hidden;
-    margin-bottom: 16rpx;
-    border: 1rpx solid #DDE9E1;
-    border-radius: 18rpx;
-    background: #FFFFFF;
-}
-
-.file-main {
+.retention-notice {
     display: flex;
-    min-height: 138rpx;
+    min-height: 70rpx;
     align-items: center;
-    padding: 20rpx;
+    padding: 0 22rpx;
+    border: 1rpx solid #F6DFC0;
+    border-radius: 16rpx;
+    background: #FFF4E5;
+    color: #D98B1D;
+    font-size: 23rpx;
 }
 
-.document-icon {
-    position: relative;
+.notice-icon {
     display: flex;
-    width: 84rpx;
-    height: 84rpx;
+    width: 30rpx;
+    height: 30rpx;
     flex: none;
     align-items: center;
     justify-content: center;
-    border-radius: 16rpx;
-    background: #F4F7F5;
-}
-
-.document-icon image {
-    width: 64rpx;
-    height: 64rpx;
-}
-
-.file-copy {
-    display: flex;
-    min-width: 0;
-    flex: 1;
-    flex-direction: column;
-    margin-left: 20rpx;
-}
-
-.file-name {
-    overflow: hidden;
-    color: #26352C;
-    font-size: 27rpx;
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.file-meta {
-    margin-top: 8rpx;
-    color: #7B8981;
-    font-size: 21rpx;
-}
-
-.file-time {
-    margin-top: 5rpx;
-    color: #A0AAA4;
-    font-size: 19rpx;
-}
-
-.file-actions {
-    display: flex;
-    height: 68rpx;
-    align-items: center;
-    justify-content: flex-end;
-    padding: 0 20rpx;
-    border-top: 1rpx solid #EDF2EF;
-    background: #FBFCFB;
-}
-
-.file-action {
-    display: flex;
-    height: 68rpx;
-    align-items: center;
-    padding: 0 20rpx;
-    color: #49A373;
-    font-size: 23rpx;
-    font-weight: 500;
-}
-
-.file-delete {
-    color: #C65353;
-}
-
-.file-divider {
-    width: 1rpx;
-    height: 24rpx;
-    background: #DDE6E1;
+    margin-right: 12rpx;
+    border-radius: 50%;
+    background: #D99A27;
+    color: #FFFFFF;
+    font-size: 20rpx;
+    font-weight: 700;
 }
 
 .state-block {
     display: flex;
-    min-height: 66vh;
+    min-height: 62vh;
     align-items: center;
     flex-direction: column;
     justify-content: center;
@@ -132,8 +59,285 @@
 
 .state-text {
     margin-top: 10rpx;
-    color: #7B8980;
     font-size: 22rpx;
-    line-height: 1.5;
     text-align: center;
+}
+
+.retry-button {
+    margin-top: 24rpx;
+    padding: 15rpx 34rpx;
+    border-radius: 8rpx;
+    background: #49A373;
+    color: #FFFFFF;
+    font-size: 23rpx;
+}
+
+/* Shimmer Skeleton */
+.file-skeleton {
+    margin-top: 18rpx;
+}
+
+.skeleton-card {
+    margin-bottom: 18rpx;
+    padding: 22rpx;
+    border: 1rpx solid #DDE9E1;
+    border-radius: 18rpx;
+    background: #FFFFFF;
+}
+
+.skeleton-heading,
+.skeleton-doc-row,
+.skeleton-meta,
+.skeleton-footer,
+.skeleton-actions {
+    display: flex;
+    align-items: center;
+}
+
+.skeleton-heading,
+.skeleton-meta,
+.skeleton-footer {
+    justify-content: space-between;
+}
+
+.skeleton-line,
+.skeleton-doc-icon,
+.skeleton-button {
+    overflow: hidden;
+    background: linear-gradient(90deg, #E9F0EC 25%, #F6FAF8 37%, #E9F0EC 63%);
+    background-size: 400% 100%;
+    animation: skeleton-shimmer 1.3s ease infinite;
+}
+
+.skeleton-line {
+    height: 24rpx;
+    border-radius: 6rpx;
+}
+
+.skeleton-title {
+    width: 220rpx;
+    height: 30rpx;
+}
+
+.skeleton-status {
+    width: 72rpx;
+}
+
+.skeleton-doc-row {
+    gap: 16rpx;
+    margin-top: 18rpx;
+}
+
+.skeleton-doc-icon {
+    width: 72rpx;
+    height: 72rpx;
+    border-radius: 14rpx;
+}
+
+.skeleton-doc-copy {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10rpx;
+}
+
+.skeleton-name {
+    width: 70%;
+}
+
+.skeleton-size {
+    width: 32%;
+    height: 20rpx;
+}
+
+.skeleton-meta {
+    margin-top: 18rpx;
+}
+
+.skeleton-date {
+    width: 220rpx;
+    height: 20rpx;
+}
+
+.skeleton-count {
+    width: 92rpx;
+    height: 20rpx;
+}
+
+.skeleton-footer {
+    margin-top: 18rpx;
+    padding-top: 18rpx;
+    border-top: 1rpx solid #EDF2EF;
+}
+
+.skeleton-expiry {
+    width: 190rpx;
+    height: 20rpx;
+}
+
+.skeleton-actions {
+    gap: 10rpx;
+}
+
+.skeleton-button {
+    width: 88rpx;
+    height: 48rpx;
+    border-radius: 8rpx;
+}
+
+.skeleton-button-primary {
+    width: 112rpx;
+}
+
+@keyframes skeleton-shimmer {
+    0% { background-position: 100% 0; }
+    100% { background-position: 0 0; }
+}
+
+/* Cloud 5-day File Cards (aligned with ID photo orders) */
+.order-list {
+    margin-top: 18rpx;
+}
+
+.order-card {
+    margin-bottom: 18rpx;
+    overflow: hidden;
+    padding: 22rpx;
+    border: 1rpx solid #DDE9E1;
+    border-radius: 18rpx;
+    background: #FFFFFF;
+}
+
+.order-heading,
+.order-meta,
+.order-footer,
+.order-actions {
+    display: flex;
+    align-items: center;
+}
+
+.order-heading,
+.order-meta,
+.order-footer {
+    justify-content: space-between;
+}
+
+.order-title-wrap {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    align-items: baseline;
+    padding-right: 12rpx;
+}
+
+.order-title {
+    overflow: hidden;
+    color: #26372D;
+    font-size: 28rpx;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.order-category {
+    flex: none;
+    margin-left: 12rpx;
+    color: #87938B;
+    font-size: 21rpx;
+}
+
+.order-status {
+    flex: none;
+    color: #49A373;
+    font-size: 22rpx;
+}
+
+.doc-list {
+    margin-top: 16rpx;
+}
+
+.doc-item {
+    display: flex;
+    align-items: center;
+    padding: 12rpx 14rpx;
+    margin-bottom: 10rpx;
+    border-radius: 14rpx;
+    background: #F6FAF8;
+}
+
+.doc-item:last-child {
+    margin-bottom: 0;
+}
+
+.doc-icon-box {
+    display: flex;
+    width: 68rpx;
+    height: 68rpx;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12rpx;
+    background: #FFFFFF;
+}
+
+.doc-icon-box image {
+    width: 52rpx;
+    height: 52rpx;
+}
+
+.doc-copy {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    margin-left: 16rpx;
+}
+
+.doc-name {
+    overflow: hidden;
+    color: #25342B;
+    font-size: 24rpx;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.doc-size {
+    margin-top: 4rpx;
+    color: #8D9992;
+    font-size: 19rpx;
+}
+
+.order-meta {
+    margin-top: 16rpx;
+    color: #8A968E;
+    font-size: 20rpx;
+}
+
+.order-footer {
+    margin-top: 18rpx;
+    padding-top: 18rpx;
+    border-top: 1rpx solid #EDF2EF;
+}
+
+.expiry {
+    color: #99A39D;
+    font-size: 20rpx;
+}
+
+.preview-action,
+.save-action {
+    padding: 12rpx 20rpx;
+    border-radius: 8rpx;
+    font-size: 22rpx;
+}
+
+.preview-action {
+    color: #477258;
+}
+
+.save-action {
+    margin-left: 10rpx;
+    background: #49A373;
+    color: #FFFFFF;
 }

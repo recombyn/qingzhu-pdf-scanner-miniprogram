@@ -60,7 +60,9 @@ test('home follows the 2-column card layout with safety notice, scanning, usage 
     toolRegistry.categories.forEach(function (category) {
         category.items.forEach(function (item) {
             assert.match(item.icon, /^\/assets\/icons\/card-.*\.svg$/, item.key + ': ' + item.icon);
-            assert.ok(fs.existsSync(path.join(root, item.icon.replace(/^\//, ''))), item.icon);
+            const iconPath = path.join(root, item.icon.replace(/^\//, ''));
+            assert.ok(fs.existsSync(iconPath), item.icon);
+            assert.doesNotMatch(fs.readFileSync(iconPath, 'utf8'), /<text\b/i, item.icon + ' should use pure vector paths');
             assert.notEqual(item.engine, 'pdf-lib');
         });
     });
@@ -127,20 +129,25 @@ test('rewarded ad access is free until an ad unit is configured', async () => {
     assert.equal(reward.scene, 'test');
 });
 
-test('files page uses the Qingzhu ID photo empty state illustration and actions', () => {
+test('files page matches Qingzhu ID photo 5-day cloud retention orders pattern', () => {
     const markup = read('pages/files/files.wxml');
     const styles = read('pages/files/files.wxss');
     const script = read('pages/files/files.js');
+    assert.match(markup, /retention-notice/);
+    assert.match(markup, /文件记录仅保留 \{\{retentionDays\}\} 天/);
     assert.match(markup, /\/assets\/images\/empty-files\.png/);
     assert.ok(fs.existsSync(path.join(root, 'assets/images/empty-files.png')));
     assert.match(markup, /暂无文件/);
+    assert.match(markup, /保留至 \{\{item\.expiresText\}\}/);
+    assert.match(markup, /bindtap="onPreview"/);
+    assert.match(markup, /bindtap="onExtract"/);
     assert.match(styles, /\.state-illustration\s*\{[^}]*width:\s*360rpx;[^}]*height:\s*220rpx;/);
     assert.match(styles, /\.files-page\s*\{[^}]*background:\s*linear-gradient\(180deg, #DFF3E8 0%, #ECF7F1 330rpx, #E7F3EC 100%\);/);
-    assert.match(markup, /bindtap="onShare"/);
-    assert.match(markup, /bindtap="onDelete"/);
+    assert.match(script, /orderApi\.listOrders/);
+    assert.match(script, /orderApi\.downloadFile/);
+    assert.match(script, /auth\.isSignedIn/);
     assert.match(script, /wx\.openDocument/);
     assert.match(script, /wx\.shareFileMessage/);
-    assert.match(script, /filesStore\.deleteFile/);
 });
 
 test('local file records persist metadata and clean the saved file', async (t) => {
@@ -242,6 +249,8 @@ test('file filter strictly rejects mismatched extensions and oversized files', (
     ].forEach(function (pair) {
         const icon = fileFilter.getFileIcon(pair[0]);
         assert.equal(icon, pair[1], pair[0]);
-        assert.ok(fs.existsSync(path.join(root, icon.replace(/^\//, ''))), icon);
+        const iconPath = path.join(root, icon.replace(/^\//, ''));
+        assert.ok(fs.existsSync(iconPath), icon);
+        assert.doesNotMatch(fs.readFileSync(iconPath, 'utf8'), /<text\b/i, icon + ' should use pure vector paths');
     });
 });

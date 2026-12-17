@@ -1,4 +1,5 @@
 const ad = require('../../utils/ad');
+const auth = require('../../utils/auth');
 const filesStore = require('../../utils/files');
 const fileFilter = require('../../utils/file-filter');
 const pdfClient = require('../../utils/pdf-client');
@@ -265,6 +266,14 @@ Page({
             return;
         }
 
+        if (mode !== 'print') {
+            try {
+                await auth.requireLogin({ type: 'page', url: '/pages/pdf/pdf?mode=' + mode });
+            } catch (error) {
+                return;
+            }
+        }
+
         const reward = await ad.requestReward(mode === 'print' ? 'pdf-print' : 'pdf-cloud');
         if (reward.error) {
             wx.showToast({ title: reward.error.message || '广告暂时不可用', icon: 'none' });
@@ -306,6 +315,8 @@ Page({
                 const firstName = this.data.files[0].name.replace(/\.pdf$/i, '') + '-合并';
                 converted = await pdfClient.convertMany(this.data.files, {
                     name: firstName,
+                    title: this.data.title + ' · ' + firstName,
+                    category: this.data.title,
                     sourceFormat: 'pdf',
                     outputFormat: 'pdf',
                 });
@@ -328,6 +339,8 @@ Page({
                     customOptions.watermarkOpacityPercent = 20;
                 }
                 converted = await pdfClient.convert(this.data.selectedFile, {
+                    title: this.data.title + ' · ' + this.data.selectedFile.name,
+                    category: this.data.title,
                     outputFormat: this.data.outputFormat,
                     duhuiOptions: customOptions,
                 });

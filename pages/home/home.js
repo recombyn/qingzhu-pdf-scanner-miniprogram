@@ -96,7 +96,7 @@ Page({
 
     onShareAppMessage() {
         return {
-            title: '青竹扫描与PDF工具 · 文档扫描与格式转换',
+            title: '青竹PDF转换助手 · 文档扫描与格式转换',
             path: '/pages/home/home',
         };
     },

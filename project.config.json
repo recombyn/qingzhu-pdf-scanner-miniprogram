@@ -1,5 +1,5 @@
 {
-  "description": "青竹扫描与PDF工具微信小程序",
+  "description": "青竹PDF转换助手微信小程序",
   "packOptions": {
     "ignore": [
       {
@@ -46,7 +46,7 @@
   },
   "compileType": "miniprogram",
   "appid": "wx2dfc7670fdf010aa",
-  "projectname": "青竹扫描与PDF工具",
+  "projectname": "青竹PDF转换助手",
   "miniprogramRoot": "./",
   "sitemapLocation": "sitemap.json",
   "simulatorPluginLibVersion": {},

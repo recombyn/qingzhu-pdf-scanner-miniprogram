@@ -46,7 +46,7 @@
                     open-type="contact"
                     show-message-card="{{true}}"
                     session-from="qingzhu-pdf-support"
-                    send-message-title="青竹扫描与PDF工具"
+                    send-message-title="青竹PDF转换助手"
                     send-message-path="/pages/home/home"
                     catchtap="onContactTap"
                     aria-label="联系客服"
@@ -76,7 +76,7 @@
     <view wx:if="{{profileSetupVisible}}" class="profile-mask" catchtap="onCloseProfileSetup">
         <view class="profile-setup-sheet" catchtap="onProfileSetupStop">
             <view class="setup-caption">
-                <text>青竹扫描与PDF工具</text>
+                <text>青竹PDF转换助手</text>
                 <text class="setup-caption-gap">申请</text>
             </view>
             <text class="setup-title">获取你的昵称、头像</text>

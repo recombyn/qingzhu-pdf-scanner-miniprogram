@@ -74,7 +74,7 @@ Page({
 
     onShareAppMessage() {
         return {
-            title: '青竹扫描与PDF工具箱 · 全能格式转换与文档扫描',
+            title: '青竹PDF转换助手 · 全能格式转换与文档扫描',
             path: '/pages/tools/tools',
         };
     },

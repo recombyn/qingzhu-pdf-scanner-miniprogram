@@ -10,7 +10,7 @@
     "pages/pdf/pdf"
   ],
   "window": {
-    "navigationBarTitleText": "青竹扫描与PDF工具",
+    "navigationBarTitleText": "青竹PDF转换助手",
     "navigationBarBackgroundColor": "#49A373",
     "navigationBarTextStyle": "white",
     "backgroundColor": "#F3F6F4",

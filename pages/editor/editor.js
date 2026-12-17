@@ -1,4 +1,5 @@
 const ad = require('../../utils/ad');
+const auth = require('../../utils/auth');
 const config = require('../../utils/config');
 const filesStore = require('../../utils/files');
 const fileFilter = require('../../utils/file-filter');
@@ -429,6 +430,7 @@ Page({
     },
 
     async buildCurrentPdf() {
+        await auth.requireLogin({ type: 'tab', url: '/pages/files/files' });
         this.cancelRequested = false;
         this.startProcessing('图片正在处理...', 12);
         const total = this.data.pages.length;
@@ -457,6 +459,8 @@ Page({
         });
         const converted = await pdfClient.convertMany(uploadFiles, {
             name: safeDocBaseName(this.data.docTitle),
+            title: safeDocBaseName(this.data.docTitle),
+            category: '文档扫描',
             sourceFormat: 'jpg',
             outputFormat: 'pdf',
         });

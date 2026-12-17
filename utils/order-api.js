@@ -1,0 +1,121 @@
+const config = require('./config');
+const auth = require('./auth');
+
+function apiBase() {
+    return String(config.PDF_API_BASE || '').trim().replace(/\/+$/, '');
+}
+
+function absoluteUrl(url) {
+    const value = String(url || '');
+    return /^https?:\/\//i.test(value) ? value : apiBase() + value;
+}
+
+function httpRequest(method, path, data, token) {
+    return new Promise(function (resolve, reject) {
+        wx.request({
+            url: apiBase() + path,
+            method,
+            data: data || {},
+            header: Object.assign(
+                { 'content-type': 'application/json' },
+                token ? { Authorization: 'Bearer ' + token } : {}
+            ),
+            timeout: 30000,
+            success: resolve,
+            fail: reject,
+        });
+    });
+}
+
+async function requestApi(method, path, data, token) {
+    const app = typeof getApp === 'function' ? getApp() : null;
+    const header = token ? { Authorization: 'Bearer ' + token } : {};
+    let result;
+    if (app && typeof app.callCloudContainer === 'function' && config.CLOUD_RUN_ENV_ID && config.CLOUD_RUN_SERVICE_NAME) {
+        try {
+            result = await app.callCloudContainer({
+                path,
+                method,
+                data: data || {},
+                header,
+                timeout: 30000,
+            });
+        } catch (cloudError) {
+            result = await httpRequest(method, path, data, token);
+        }
+    } else {
+        result = await httpRequest(method, path, data, token);
+    }
+    const payload = result && result.data && typeof result.data === 'object' ? result.data : {};
+    if (Number(result && result.statusCode) >= 200 && Number(result && result.statusCode) < 300 && payload.ok) {
+        return payload;
+    }
+    const error = new Error(payload.message || '云端文件服务暂时不可用');
+    error.statusCode = Number(result && result.statusCode) || 500;
+    error.code = payload.code || '';
+    throw error;
+}
+
+async function withSession(task) {
+    const token = auth.getAuthToken();
+    if (!token) {
+        const loginError = new Error('登录状态已过期，请重新登录');
+        loginError.statusCode = 401;
+        loginError.code = 'LOGIN_REQUIRED';
+        throw loginError;
+    }
+    try {
+        return await task(token);
+    } catch (error) {
+        if (!error || error.statusCode !== 401) throw error;
+        const loginError = new Error('登录状态已过期，请重新登录');
+        loginError.statusCode = 401;
+        loginError.code = 'LOGIN_REQUIRED';
+        throw loginError;
+    }
+}
+
+async function listOrders() {
+    const payload = await withSession(function (token) {
+        return requestApi('GET', '/api/v1/orders?scope=pdf', {}, token);
+    });
+    return {
+        retentionDays: Number(payload.retentionDays || 5),
+        orders: (Array.isArray(payload.orders) ? payload.orders : []).map(function (order) {
+            return Object.assign({}, order, {
+                files: (Array.isArray(order.files) ? order.files : []).map(function (file) {
+                    return Object.assign({}, file, { url: absoluteUrl(file.url) });
+                }),
+            });
+        }),
+    };
+}
+
+function downloadFile(url, filename) {
+    const extMatch = String(filename || '').match(/\.([a-z0-9]{1,8})$/i);
+    const ext = (extMatch && extMatch[1].toLowerCase()) || 'pdf';
+    const filePath = wx.env.USER_DATA_PATH + '/qingzhu-cloud-' + Date.now() + '-'
+        + Math.random().toString(36).slice(2, 6) + '.' + ext;
+    return new Promise(function (resolve, reject) {
+        wx.downloadFile({
+            url: absoluteUrl(url),
+            filePath,
+            timeout: 120000,
+            success(result) {
+                const target = result.filePath || result.tempFilePath;
+                if (result.statusCode >= 200 && result.statusCode < 300 && target) {
+                    resolve(target);
+                    return;
+                }
+                reject(new Error('文件下载失败或已过期'));
+            },
+            fail() { reject(new Error('文件下载失败，请稍后重试')); },
+        });
+    });
+}
+
+module.exports = {
+    listOrders,
+    downloadFile,
+    absoluteUrl,
+};

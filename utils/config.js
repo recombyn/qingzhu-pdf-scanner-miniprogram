@@ -1,4 +1,4 @@
-// 青竹扫描与PDF工具 · 业务配置
+// 青竹PDF转换助手 · 业务配置
 // 第三方 API 密钥（如腾讯云市场度慧全能转 SecretId/SecretKey）只能放在服务端环境变量中，绝不写入小程序端。
 
 const WECHAT_APPID = 'wx2dfc7670fdf010aa';

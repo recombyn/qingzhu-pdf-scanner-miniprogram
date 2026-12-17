@@ -110,6 +110,8 @@ async function convert(file, configOptions) {
     const outputFormat = opts.outputFormat || 'pdf';
     const result = await requestPdf('/api/v1/pdf/convert', {
         name: file.name,
+        title: opts.title || file.name,
+        category: opts.category || 'PDF工具',
         data: await readBase64(file.path),
         sourceFormat,
         outputFormat,
@@ -133,6 +135,8 @@ async function convertMany(files, configOptions) {
     const outputFormat = opts.outputFormat || 'pdf';
     const result = await requestPdf('/api/v1/pdf/convert', {
         name: opts.name || first.name || '青竹文档',
+        title: opts.title || opts.name || first.name || '青竹文档',
+        category: opts.category || 'PDF工具',
         files: inputs,
         sourceFormat,
         outputFormat,

@@ -1,84 +1,17 @@
-const filesStore = require('../../utils/files');
+const orderApi = require('../../utils/order-api');
 const fileFilter = require('../../utils/file-filter');
+const auth = require('../../utils/auth');
+const loginFlow = require('../../utils/login-flow');
 
-Page({
-    data: {
-        files: [],
-    },
+function pad(value) {
+    return String(value).padStart(2, '0');
+}
 
-    onShow() {
-        this.loadFiles();
-    },
-
-    loadFiles() {
-        const files = filesStore.readFiles().map(function (file) {
-            const ext = inferExtension(file.name, file.type);
-            const sizeText = formatSize(file.size);
-            const metaText = file.pages ? (file.pages + ' 页 · ' + sizeText) : sizeText;
-            return Object.assign({}, file, {
-                extLabel: ext.toUpperCase().slice(0, 4),
-                icon: fileFilter.getFileIcon(file.name, file.type),
-                sizeText,
-                metaText,
-                timeText: formatDate(file.createdAt),
-            });
-        });
-        this.setData({ files });
-    },
-
-    onOpen(event) {
-        const filePath = event.currentTarget.dataset.path;
-        const type = event.currentTarget.dataset.type || 'pdf';
-        if (!filePath) return;
-        const imageTypes = ['jpg', 'jpeg', 'png', 'webp'];
-        if (imageTypes.includes(String(type).toLowerCase())) {
-            wx.previewImage({ current: filePath, urls: [filePath] });
-            return;
-        }
-        const openableTypes = ['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'pdf'];
-        const fileType = openableTypes.includes(String(type).toLowerCase()) ? String(type).toLowerCase() : 'pdf';
-        wx.openDocument({
-            filePath,
-            fileType,
-            showMenu: true,
-            fail() { wx.showToast({ title: '该格式请点击分享后打开', icon: 'none' }); },
-        });
-    },
-
-    onShare(event) {
-        const id = event.currentTarget.dataset.id;
-        const file = this.data.files.find(function (item) { return item.id === id; });
-        if (!file) return;
-        wx.shareFileMessage({
-            filePath: file.filePath,
-            fileName: file.name,
-            fail(error) {
-                if (error && /cancel/i.test(error.errMsg || '')) return;
-                wx.showToast({ title: '文件分享失败', icon: 'none' });
-            },
-        });
-    },
-
-    onDelete(event) {
-        const id = event.currentTarget.dataset.id;
-        const file = this.data.files.find(function (item) { return item.id === id; });
-        if (!file) return;
-        wx.showModal({
-            title: '删除文件',
-            content: '确定删除“' + file.name + '”吗？',
-            confirmColor: '#C65353',
-            success: (result) => {
-                if (!result.confirm) return;
-                filesStore.deleteFile(id);
-                this.loadFiles();
-            },
-        });
-    },
-});
-
-function inferExtension(name, type) {
-    const match = String(name || '').match(/\.([a-z0-9]+)$/i);
-    return (match && match[1]) || String(type || 'pdf');
+function formatDate(value) {
+    const date = new Date(Number(value || 0));
+    if (Number.isNaN(date.getTime())) return '';
+    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
+        + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
 }
 
 function formatSize(bytes) {
@@ -88,11 +21,172 @@ function formatSize(bytes) {
     return Math.max(1, value) + ' B';
 }
 
-function formatDate(timestamp) {
-    const date = new Date(Number(timestamp) || Date.now());
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    const hour = String(date.getHours()).padStart(2, '0');
-    const minute = String(date.getMinutes()).padStart(2, '0');
-    return month + '-' + day + ' ' + hour + ':' + minute;
+function decorate(order) {
+    const files = (Array.isArray(order.files) ? order.files : []).map(function (file) {
+        const ext = fileFilter.getExtension(file.filename, '');
+        return Object.assign({}, file, {
+            extension: ext || 'pdf',
+            icon: fileFilter.getFileIcon(file.filename, ext),
+            sizeText: formatSize(file.size),
+        });
+    });
+    return Object.assign({}, order, {
+        files,
+        createdText: formatDate(order.createdAt),
+        expiresText: formatDate(order.expiresAt),
+        fileCount: files.length,
+    });
 }
+
+Page({
+    data: {
+        state: 'loading',
+        orders: [],
+        errorText: '',
+        retentionDays: 5,
+        busy: false,
+        skeletonRows: [1, 2],
+    },
+
+    onShow() {
+        if (!auth.isSignedIn()) {
+            loginFlow.redirectToLogin({ type: 'tab', url: '/pages/files/files' });
+            return;
+        }
+        this.loadFiles();
+    },
+
+    onPullDownRefresh() {
+        this.loadFiles().finally(function () { wx.stopPullDownRefresh(); });
+    },
+
+    onUnload() {
+        if (this.data.busy) wx.hideLoading();
+    },
+
+    async loadFiles() {
+        this.setData({ state: 'loading', errorText: '' });
+        try {
+            const result = await orderApi.listOrders();
+            const orders = result.orders.map(decorate);
+            this.setData({
+                state: orders.length ? 'ready' : 'empty',
+                orders,
+                retentionDays: result.retentionDays,
+            });
+        } catch (error) {
+            if (error && (error.statusCode === 401 || error.code === 'LOGIN_REQUIRED')) {
+                await auth.signOut();
+                wx.showToast({ title: '登录状态已过期，请重新登录', icon: 'none' });
+                loginFlow.redirectToLogin({ type: 'tab', url: '/pages/files/files' });
+                return;
+            }
+            this.setData({
+                state: 'error',
+                errorText: error && error.message || '文件加载失败，请稍后重试',
+            });
+        }
+    },
+
+    findOrder(id) {
+        return this.data.orders.find(function (order) { return order.id === id; });
+    },
+
+    async openSingleFile(file) {
+        if (!file || this.data.busy) return;
+        const ext = String(file.extension || '').toLowerCase();
+        if (fileFilter.IMAGE_EXTENSIONS.includes(ext)) {
+            wx.previewImage({ current: file.url, urls: [file.url] });
+            return;
+        }
+        this.setData({ busy: true });
+        wx.showLoading({ title: '正在打开', mask: true });
+        try {
+            const localPath = await orderApi.downloadFile(file.url, file.filename);
+            wx.hideLoading();
+            const openable = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'];
+            if (openable.includes(ext)) {
+                await new Promise(function (resolve, reject) {
+                    wx.openDocument({
+                        filePath: localPath,
+                        fileType: ext,
+                        showMenu: true,
+                        success: resolve,
+                        fail: reject,
+                    });
+                });
+            } else {
+                wx.shareFileMessage({
+                    filePath: localPath,
+                    fileName: file.filename,
+                    fail(error) {
+                        if (error && /cancel/i.test(error.errMsg || '')) return;
+                        wx.showToast({ title: '请点击「提取文件」转发保存', icon: 'none' });
+                    },
+                });
+            }
+        } catch (error) {
+            wx.hideLoading();
+            wx.showToast({ title: error && error.message || '文件打开失败', icon: 'none' });
+        } finally {
+            this.setData({ busy: false });
+        }
+    },
+
+    onOpenFile(event) {
+        const order = this.findOrder(event.currentTarget.dataset.id);
+        const fileId = event.currentTarget.dataset.fileId;
+        const file = order && order.files.find(function (item) { return item.id === fileId; });
+        this.openSingleFile(file);
+    },
+
+    onPreview(event) {
+        const order = this.findOrder(event.currentTarget.dataset.id);
+        if (!order || !order.files.length) return;
+        this.openSingleFile(order.files[0]);
+    },
+
+    async onExtract(event) {
+        if (this.data.busy) return;
+        const order = this.findOrder(event.currentTarget.dataset.id);
+        if (!order || !order.files.length) return;
+        const first = order.files[0];
+        const allImages = order.files.every(function (file) {
+            return fileFilter.IMAGE_EXTENSIONS.includes(String(file.extension || '').toLowerCase());
+        });
+
+        this.setData({ busy: true });
+        wx.showLoading({ title: '正在提取文件', mask: true });
+        try {
+            if (allImages) {
+                for (const file of order.files) {
+                    const localPath = await orderApi.downloadFile(file.url, file.filename);
+                    await new Promise(function (resolve, reject) {
+                        wx.saveImageToPhotosAlbum({ filePath: localPath, success: resolve, fail: reject });
+                    });
+                }
+                wx.hideLoading();
+                wx.showToast({
+                    title: order.files.length > 1 ? '图片已全部保存到相册' : '图片已保存到相册',
+                    icon: 'success',
+                });
+            } else {
+                const localPath = await orderApi.downloadFile(first.url, first.filename);
+                wx.hideLoading();
+                wx.shareFileMessage({
+                    filePath: localPath,
+                    fileName: first.filename,
+                    fail(error) {
+                        if (error && /cancel/i.test(error.errMsg || '')) return;
+                        wx.showToast({ title: '文件提取失败，请稍后重试', icon: 'none' });
+                    },
+                });
+            }
+        } catch (error) {
+            wx.hideLoading();
+            wx.showToast({ title: error && error.message || '文件提取失败', icon: 'none' });
+        } finally {
+            this.setData({ busy: false });
+        }
+    },
+});

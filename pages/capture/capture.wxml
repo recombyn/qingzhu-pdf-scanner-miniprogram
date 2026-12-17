@@ -9,7 +9,7 @@
             binderror="onCameraError"
         ></camera>
         <view wx:else class="camera-fallback">
-            <image src="/assets/icons/gallery.svg" mode="aspectFit"></image>
+            <image src="/assets/icons/capture-gallery.svg" mode="aspectFit"></image>
             <text>{{cameraError}}</text>
         </view>
 
@@ -22,7 +22,7 @@
         </view>
 
         <view class="flash-button" bindtap="onToggleFlash">
-            <image src="/assets/icons/flash.svg" mode="aspectFit"></image>
+            <image src="/assets/icons/capture-flash.svg" mode="aspectFit"></image>
             <text>{{flashMode === 'off' ? '关闭' : flashMode === 'auto' ? '自动' : '开启'}}</text>
         </view>
     </view>
@@ -41,15 +41,20 @@
         </view>
 
         <view class="capture-controls">
-            <view class="side-action" bindtap="onChooseImages">
-                <image src="/assets/icons/gallery.svg" mode="aspectFit"></image>
+            <view class="side-action" bindtap="onChooseImages" hover-class="action-hover">
+                <view class="side-circle">
+                    <image src="/assets/icons/capture-gallery.svg" mode="aspectFit"></image>
+                </view>
                 <text>相册</text>
             </view>
             <view class="shutter {{capturing ? 'shutter-busy' : ''}}" bindtap="onTakePhoto">
                 <view class="shutter-inner"></view>
             </view>
-            <view class="side-action {{pages.length ? 'side-action-ready' : 'side-action-disabled'}}" bindtap="onFinish">
-                <text class="done-count">{{pages.length || 0}}</text>
+            <view class="side-action {{pages.length ? 'side-action-ready' : 'side-action-disabled'}}" bindtap="onFinish" hover-class="action-hover">
+                <view class="done-circle {{pages.length ? 'done-circle-active' : ''}}">
+                    <image src="/assets/icons/capture-done.svg" mode="aspectFit"></image>
+                    <view wx:if="{{pages.length}}" class="done-badge">{{pages.length}}</view>
+                </view>
                 <text>完成</text>
             </view>
         </view>

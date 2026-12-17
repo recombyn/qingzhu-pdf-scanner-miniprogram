@@ -1,5 +1,5 @@
 <view class="settings-page">
-    <text class="group-caption">允许“青竹扫描与PDF工具”使用</text>
+    <text class="group-caption">允许“青竹PDF转换助手”使用</text>
     <view class="settings-card">
         <view class="settings-row">
             <text class="row-label">导出图片时保存到相册</text>
