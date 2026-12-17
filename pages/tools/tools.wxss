@@ -1,0 +1,102 @@
+.tools-page {
+    min-height: 100vh;
+    padding: 10rpx 22rpx calc(38rpx + env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, #DFF3E8 0%, #ECF7F1 330rpx, #E7F3EC 100%);
+}
+
+.tool-section {
+    margin-top: 22rpx;
+}
+
+.tool-section + .tool-section {
+    margin-top: 34rpx;
+}
+
+.section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18rpx;
+    padding: 0 4rpx;
+}
+
+.section-title {
+    display: block;
+    color: #7A877F;
+    font-size: 24rpx;
+    font-weight: 500;
+    line-height: 1.5;
+}
+
+.tool-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16rpx;
+}
+
+.tool-card {
+    display: flex;
+    box-sizing: border-box;
+    width: calc((100% - 16rpx) / 2);
+    min-height: 146rpx;
+    align-items: center;
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: 20rpx;
+    border: 1rpx solid #E2EAE5;
+    border-radius: 20rpx;
+    background: #FFFFFF;
+    transition: opacity 0.16s ease;
+}
+
+.tool-card-hover {
+    opacity: 0.76;
+}
+
+.tool-icon-ring {
+    display: flex;
+    width: 64rpx;
+    height: 64rpx;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14rpx;
+    background: #F3F8F5;
+}
+
+.tool-icon {
+    width: 48rpx;
+    height: 48rpx;
+}
+
+.tool-card-copy {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    margin-left: 14rpx;
+}
+
+.tool-label {
+    display: block;
+    overflow: hidden;
+    color: #26342C;
+    font-size: 25rpx;
+    font-weight: 650;
+    line-height: 1.35;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tool-description {
+    display: block;
+    overflow: hidden;
+    margin-top: 6rpx;
+    color: #8B9790;
+    font-size: 20rpx;
+    line-height: 1.5;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

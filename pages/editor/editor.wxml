@@ -1,0 +1,214 @@
+<view class="editor-root {{editMode ? 'editor-root-dark' : ''}}">
+    <!-- 文档预览模式 (Screenshot 2) -->
+    <block wx:if="{{!editMode}}">
+        <view class="preview-header" style="padding-top: {{statusBarHeight}}px;">
+            <view class="preview-nav" style="height: {{navBarHeight}}px;">
+                <view class="nav-back" bindtap="onNavigateBack" hover-class="icon-hover">
+                    <view class="nav-back-chevron"></view>
+                </view>
+                <view class="nav-doc-title" bindtap="onRenameDoc">{{docTitle}}</view>
+                <view class="nav-right-spacer"></view>
+            </view>
+            <view class="preview-subbar">
+                <view class="subbar-icon-btn" bindtap="onPrintDocument" hover-class="icon-hover">
+                    <image src="/assets/icons/editor-print.svg" mode="aspectFit"></image>
+                </view>
+                <view class="subbar-icon-btn" bindtap="onShareDocument" hover-class="icon-hover">
+                    <image src="/assets/icons/editor-wechat.svg" mode="aspectFit"></image>
+                </view>
+            </view>
+        </view>
+
+        <!-- 普通预览 -->
+        <view wx:if="{{previewMode === 'single'}}" class="preview-stage">
+            <swiper
+                class="doc-swiper"
+                current="{{currentIndex}}"
+                bindchange="onSwiperChange"
+            >
+                <swiper-item wx:for="{{pages}}" wx:key="id" class="doc-swiper-item">
+                    <view class="doc-sheet-card" bindtap="onPreviewImage">
+                        <view class="page-badge">{{index + 1}}/{{pages.length}}</view>
+                        <image
+                            class="doc-sheet-image"
+                            src="{{item.displayPath}}"
+                            mode="aspectFit"
+                            style="filter: {{item.liveFilterStyle}}; transform: rotate({{item.liveRotation}}deg);"
+                        ></image>
+                    </view>
+                </swiper-item>
+            </swiper>
+        </view>
+
+        <!-- 网格预览（调整页序/删除） -->
+        <scroll-view wx:else class="grid-stage" scroll-y>
+            <view class="grid-list">
+                <view
+                    class="grid-page-card {{index === currentIndex ? 'grid-page-card-active' : ''}}"
+                    wx:for="{{pages}}"
+                    wx:key="id"
+                    data-index="{{index}}"
+                    bindtap="onSelectGridPage"
+                >
+                    <view class="grid-page-thumb">
+                        <image
+                            src="{{item.displayPath}}"
+                            mode="aspectFit"
+                            style="filter: {{item.liveFilterStyle}}; transform: rotate({{item.liveRotation}}deg);"
+                        ></image>
+                        <text class="grid-page-num">{{index + 1}}</text>
+                    </view>
+                    <view class="grid-page-ops">
+                        <text class="grid-op" data-index="{{index}}" data-direction="-1" catchtap="onMoveGridPage">前移</text>
+                        <text class="grid-op" data-index="{{index}}" data-direction="1" catchtap="onMoveGridPage">后移</text>
+                        <text class="grid-op grid-op-danger" data-index="{{index}}" catchtap="onRemoveGridPage">删除</text>
+                    </view>
+                </view>
+            </view>
+        </scroll-view>
+
+        <view class="preview-bottom-bar">
+            <view class="preview-mode-btn" bindtap="onTogglePreviewMode" hover-class="icon-hover">
+                <text>{{previewMode === 'single' ? '普通预览' : '网格预览'}}</text>
+                <view class="mode-caret"></view>
+            </view>
+            <view class="preview-action-group">
+                <view class="bottom-icon-btn" bindtap="onAddPages" hover-class="icon-hover">
+                    <image src="/assets/icons/editor-add-page.svg" mode="aspectFit"></image>
+                </view>
+                <view class="bottom-icon-btn" bindtap="onShareDocument" hover-class="icon-hover">
+                    <image src="/assets/icons/editor-share.svg" mode="aspectFit"></image>
+                </view>
+                <view class="bottom-icon-btn" bindtap="onEnterEditMode" hover-class="icon-hover">
+                    <image src="/assets/icons/editor-edit.svg" mode="aspectFit"></image>
+                </view>
+                <view class="bottom-icon-btn" bindtap="onDownloadTap" hover-class="icon-hover">
+                    <image src="/assets/icons/editor-download.svg" mode="aspectFit"></image>
+                </view>
+            </view>
+        </view>
+    </block>
+
+    <!-- 编辑图片暗色模式 (Screenshot 3) -->
+    <block wx:else>
+        <view class="dark-header" style="padding-top: {{statusBarHeight}}px;">
+            <view class="dark-nav" style="height: {{navBarHeight}}px;">
+                <view class="dark-back" bindtap="onExitEditMode" hover-class="icon-hover">
+                    <view class="dark-back-chevron"></view>
+                    <text>返回</text>
+                </view>
+                <text class="dark-nav-title">{{pages.length > 1 ? ('编辑图片 (' + (currentIndex + 1) + '/' + pages.length + ')') : '编辑图片'}}</text>
+                <view class="dark-nav-spacer"></view>
+            </view>
+        </view>
+
+        <view class="dark-canvas-stage">
+            <view id="cropStageBox" class="crop-stage-box">
+                <image
+                    wx:if="{{currentPage}}"
+                    class="crop-source-image"
+                    src="{{currentPage.sourcePath}}"
+                    mode="aspectFit"
+                    style="filter: {{draftFilterStyle}}; transform: rotate({{draftRotation}}deg);"
+                ></image>
+
+                <!-- 四周暗色遮罩与 8 手柄可拖拽裁切框 -->
+                <view class="crop-overlay">
+                    <view class="crop-mask-piece" style="top: 0; left: 0; right: 0; height: {{draftCrop.top}}%;"></view>
+                    <view class="crop-mask-piece" style="bottom: 0; left: 0; right: 0; height: {{draftCrop.bottom}}%;"></view>
+                    <view class="crop-mask-piece" style="top: {{draftCrop.top}}%; bottom: {{draftCrop.bottom}}%; left: 0; width: {{draftCrop.left}}%;"></view>
+                    <view class="crop-mask-piece" style="top: {{draftCrop.top}}%; bottom: {{draftCrop.bottom}}%; right: 0; width: {{draftCrop.right}}%;"></view>
+
+                    <view
+                        class="crop-frame"
+                        style="top: {{draftCrop.top}}%; right: {{draftCrop.right}}%; bottom: {{draftCrop.bottom}}%; left: {{draftCrop.left}}%;"
+                    >
+                        <view class="crop-handle handle-tl" data-handle="tl" catchtouchstart="onCropTouchStart" catchtouchmove="onCropTouchMove" catchtouchend="onCropTouchEnd"></view>
+                        <view class="crop-handle handle-tr" data-handle="tr" catchtouchstart="onCropTouchStart" catchtouchmove="onCropTouchMove" catchtouchend="onCropTouchEnd"></view>
+                        <view class="crop-handle handle-bl" data-handle="bl" catchtouchstart="onCropTouchStart" catchtouchmove="onCropTouchMove" catchtouchend="onCropTouchEnd"></view>
+                        <view class="crop-handle handle-br" data-handle="br" catchtouchstart="onCropTouchStart" catchtouchmove="onCropTouchMove" catchtouchend="onCropTouchEnd"></view>
+                        <view class="crop-pill handle-t" data-handle="t" catchtouchstart="onCropTouchStart" catchtouchmove="onCropTouchMove" catchtouchend="onCropTouchEnd"></view>
+                        <view class="crop-pill handle-b" data-handle="b" catchtouchstart="onCropTouchStart" catchtouchmove="onCropTouchMove" catchtouchend="onCropTouchEnd"></view>
+                        <view class="crop-pill-v handle-l" data-handle="l" catchtouchstart="onCropTouchStart" catchtouchmove="onCropTouchMove" catchtouchend="onCropTouchEnd"></view>
+                        <view class="crop-pill-v handle-r" data-handle="r" catchtouchstart="onCropTouchStart" catchtouchmove="onCropTouchMove" catchtouchend="onCropTouchEnd"></view>
+                    </view>
+                </view>
+            </view>
+        </view>
+
+        <view class="dark-panel">
+            <scroll-view class="filter-strip" scroll-x enhanced show-scrollbar="{{false}}">
+                <view class="filter-thumb-row">
+                    <view
+                        class="filter-thumb-item {{draftFilter === item.key ? 'filter-thumb-active' : ''}}"
+                        wx:for="{{filters}}"
+                        wx:key="key"
+                        data-key="{{item.key}}"
+                        bindtap="onDraftFilterTap"
+                    >
+                        <image
+                            class="filter-thumb-img"
+                            src="{{currentPage.sourcePath}}"
+                            mode="aspectFill"
+                            style="filter: {{item.style}};"
+                        ></image>
+                        <text class="filter-thumb-label">{{item.label}}</text>
+                    </view>
+                </view>
+            </scroll-view>
+
+            <view class="dark-toolbar">
+                <view class="dark-tool-btn" bindtap="onSelectAllCrop" hover-class="icon-hover">
+                    <image src="/assets/icons/editor-select-all.svg" mode="aspectFit"></image>
+                    <text>选择全部</text>
+                </view>
+                <view class="dark-tool-btn" data-delta="-90" bindtap="onDraftRotate" hover-class="icon-hover">
+                    <image src="/assets/icons/editor-rotate-left.svg" mode="aspectFit"></image>
+                    <text>左转90°</text>
+                </view>
+                <view class="dark-tool-btn" data-delta="90" bindtap="onDraftRotate" hover-class="icon-hover">
+                    <image src="/assets/icons/editor-rotate-right.svg" mode="aspectFit"></image>
+                    <text>右转90°</text>
+                </view>
+                <view class="dark-save-btn" bindtap="onSaveEditPage" hover-class="dark-save-hover">保存</view>
+            </view>
+        </view>
+    </block>
+
+    <source-sheet
+        visible="{{addSheetVisible}}"
+        mode="image"
+        bind:select="onAddSourceSelect"
+        bind:close="onCloseAddSheet"
+    ></source-sheet>
+
+    <!-- 图片正在处理遮罩 (Screenshot 4) -->
+    <view wx:if="{{processing}}" class="processing-mask">
+        <view class="processing-box">
+            <view class="scan-flow-icons">
+                <view class="flow-pic-card">
+                    <view class="flow-sun"></view>
+                    <view class="flow-mount"></view>
+                </view>
+                <view class="flow-pic-card flow-pic-scanning">
+                    <view class="flow-sun"></view>
+                    <view class="flow-mount"></view>
+                    <view class="flow-scan-bar"></view>
+                </view>
+                <view class="flow-doc-card">
+                    <view class="flow-doc-line"></view>
+                    <view class="flow-doc-line"></view>
+                    <view class="flow-doc-line short"></view>
+                </view>
+                <view class="flow-doc-card">
+                    <view class="flow-doc-line"></view>
+                    <view class="flow-doc-line"></view>
+                    <view class="flow-doc-line short"></view>
+                </view>
+            </view>
+            <text class="processing-percent">{{processingPercent}}%</text>
+            <text class="processing-label">{{processingText}}</text>
+            <view class="processing-cancel" bindtap="onCancelProcessing">取消</view>
+        </view>
+    </view>
+</view>

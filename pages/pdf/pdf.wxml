@@ -1,0 +1,140 @@
+<view class="page-shell pdf-page">
+    <view class="tool-intro">
+        <text class="tool-title">{{title}}</text>
+        <text wx:if="{{description}}" class="tool-description">{{description}}</text>
+    </view>
+
+    <block wx:if="{{mode === 'merge'}}">
+        <view wx:if="{{!files.length}}" class="upload-zone" hover-class="upload-zone-hover" bindtap="onOpenSourceSheet">
+            <view class="upload-symbol">＋</view>
+            <text class="upload-title">选择多个 PDF</text>
+            <text class="upload-caption">支持从微信聊天或本机已存选择，最多 9 个</text>
+        </view>
+
+        <block wx:else>
+            <view class="workspace-card">
+                <view class="card-heading">
+                    <text>待合并文件</text>
+                    <text>{{files.length}} 个</text>
+                </view>
+                <view class="file-list">
+                    <view class="file-row" wx:for="{{files}}" wx:key="id">
+                        <view class="file-number">{{index + 1}}</view>
+                        <image class="file-type-icon" src="{{item.icon}}" mode="aspectFit"></image>
+                        <view class="file-copy">
+                            <text class="file-name">{{item.name}}</text>
+                            <text class="file-meta">{{item.sizeText}}</text>
+                        </view>
+                        <view class="file-control" data-id="{{item.id}}" data-direction="-1" bindtap="onMoveFile">↑</view>
+                        <view class="file-control" data-id="{{item.id}}" data-direction="1" bindtap="onMoveFile">↓</view>
+                        <view class="file-control file-remove" data-id="{{item.id}}" bindtap="onRemoveFile">×</view>
+                    </view>
+                </view>
+                <view class="add-more" hover-class="add-more-hover" bindtap="onOpenSourceSheet">＋ 继续添加 PDF</view>
+            </view>
+
+            <view class="action-area">
+                <button
+                    class="primary-button"
+                    hover-class="primary-button-hover"
+                    disabled="{{busy}}"
+                    bindtap="onRun"
+                >{{busy ? '正在处理…' : actionLabel}}</button>
+            </view>
+        </block>
+    </block>
+
+    <block wx:else>
+        <view wx:if="{{!selectedFile}}" class="upload-zone" hover-class="upload-zone-hover" bindtap="onOpenSourceSheet">
+            <view class="upload-symbol">＋</view>
+            <text class="upload-title">选择一个 {{sourceFormat}}</text>
+            <text class="upload-caption">{{sourceSheetMode === 'ocr' ? '支持拍照、本地图片、微信文件或本机已存' : '支持从微信聊天或本机已存选择 ' + sourceFormat + ' 文件'}}</text>
+        </view>
+
+        <block wx:else>
+            <view class="workspace-card">
+                <view class="card-heading">
+                    <text>已选择文件</text>
+                    <text>{{modeTag}}</text>
+                </view>
+                <view class="selected-file">
+                    <view class="selected-document">
+                        <image src="{{selectedFile.icon}}" mode="aspectFit"></image>
+                    </view>
+                    <view class="file-copy">
+                        <text class="file-name">{{selectedFile.name}}</text>
+                        <text class="file-meta">{{selectedFile.sizeText}}</text>
+                    </view>
+                    <view class="file-control file-remove" bindtap="onClearSelectedFile">×</view>
+                </view>
+
+                <view wx:if="{{mode === 'split' || mode === 'extract-pages'}}" class="option-field">
+                    <text class="option-label">{{mode === 'extract-pages' ? '提取页码' : '拆分范围'}}</text>
+                    <input
+                        class="option-input"
+                        value="{{rangeText}}"
+                        placeholder="例如 1,2-3,4-5"
+                        bindinput="onRangeInput"
+                    />
+                    <text class="option-help">支持单页或区间，例如 1,2-3,5</text>
+                </view>
+
+                <view wx:if="{{needsPassword}}" class="option-field">
+                    <text class="option-label">文档打开密码</text>
+                    <input
+                        class="option-input"
+                        password="{{true}}"
+                        value="{{passwordText}}"
+                        placeholder="请输入 4-20 位打开密码"
+                        bindinput="onPasswordInput"
+                    />
+                </view>
+
+                <view wx:if="{{needsWatermark}}" class="option-field">
+                    <text class="option-label">水印文字</text>
+                    <input
+                        class="option-input"
+                        value="{{watermarkText}}"
+                        maxlength="30"
+                        placeholder="例如：仅供内部审阅"
+                        bindinput="onWatermarkInput"
+                    />
+                </view>
+
+                <view wx:if="{{supportsOcr}}" class="option-switch-row">
+                    <view class="option-switch-copy">
+                        <text class="option-label">扫描版 OCR 识别</text>
+                        <text class="option-help">适合拍照件、扫描版 PDF，转换后保留可编辑文字</text>
+                    </view>
+                    <switch checked="{{ocrEnabled}}" color="#49A373" bindchange="onOcrToggle"></switch>
+                </view>
+            </view>
+
+            <view class="action-area">
+                <button
+                    class="secondary-button action-half"
+                    hover-class="secondary-button-hover"
+                    disabled="{{busy}}"
+                    bindtap="onOpenSourceSheet"
+                >更换文件</button>
+                <button
+                    class="primary-button action-half"
+                    hover-class="primary-button-hover"
+                    disabled="{{busy}}"
+                    bindtap="onRun"
+                >{{busy ? '正在处理…' : actionLabel}}</button>
+            </view>
+        </block>
+    </block>
+
+    <native-ad spacing="{{24}}"></native-ad>
+
+    <source-sheet
+        visible="{{sourceSheetVisible}}"
+        mode="{{sourceSheetMode}}"
+        extensions="{{fileExtensions}}"
+        bind:select="onSourceSelect"
+        bind:selectlocal="onSelectLocalFile"
+        bind:close="onCloseSourceSheet"
+    ></source-sheet>
+</view>

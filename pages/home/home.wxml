@@ -1,0 +1,64 @@
+<view class="page-shell home-page">
+    <view wx:if="{{noticeVisible}}" class="free-bar">
+        <image class="free-icon" src="/assets/icons/icon-megaphone.svg" mode="aspectFit" aria-label="安全提示"></image>
+        <view class="free-text-viewport">
+            <view class="free-text-track">
+                <view class="free-text-segment">
+                    <text class="free-text">禁止提交涉及国家秘密/违反法律法规内容，共建绿色安全网络环境</text>
+                </view>
+                <view class="free-text-segment" aria-hidden="{{true}}">
+                    <text class="free-text">禁止提交涉及国家秘密/违反法律法规内容，共建绿色安全网络环境</text>
+                </view>
+            </view>
+        </view>
+        <view class="free-close" catchtap="onCloseNotice" aria-label="关闭通知">
+            <view class="notice-close-icon"></view>
+        </view>
+    </view>
+
+    <view class="home-body">
+        <view class="section-bar">
+            <text class="section-heading">常用功能</text>
+            <view class="section-all" hover-class="section-all-hover" bindtap="onViewAllTools">
+                <text>全部</text>
+                <view class="section-all-arrow"></view>
+            </view>
+        </view>
+
+        <view class="feature-grid">
+            <view
+                class="feature-card"
+                wx:for="{{featuredTools}}"
+                wx:key="key"
+                data-action="{{item.key}}"
+                bindtap="onToolTap"
+                hover-class="feature-card-hover"
+            >
+                <view class="feature-icon-box">
+                    <image class="feature-icon" src="{{item.icon}}" mode="aspectFit"></image>
+                </view>
+                <text class="feature-title">{{item.label}}</text>
+                <text class="feature-desc">{{item.description}}</text>
+            </view>
+        </view>
+
+        <native-ad spacing="{{20}}"></native-ad>
+
+        <view class="tips-card">
+            <text class="tips-title">使用提示</text>
+            <view class="tips-list">
+                <view class="tips-item" wx:for="{{usageTips}}" wx:key="*this">
+                    <view class="tips-dot"></view>
+                    <text class="tips-text">{{item}}</text>
+                </view>
+            </view>
+        </view>
+    </view>
+
+    <source-sheet
+        visible="{{imageSheetVisible}}"
+        mode="image"
+        bind:select="onImageSourceSelect"
+        bind:close="onCloseImageSheet"
+    ></source-sheet>
+</view>

@@ -1,0 +1,32 @@
+<view class="page-shell files-page">
+    <view wx:if="{{files.length}}" class="file-card-list">
+        <view class="files-summary">共 {{files.length}} 个本地文件</view>
+        <view class="file-card" wx:for="{{files}}" wx:key="id">
+            <view class="file-main" data-path="{{item.filePath}}" data-type="{{item.type}}" bindtap="onOpen">
+                <view class="document-icon">
+                    <image src="{{item.icon}}" mode="aspectFit"></image>
+                </view>
+                <view class="file-copy">
+                    <text class="file-name">{{item.name}}</text>
+                    <text class="file-meta">{{item.metaText}}</text>
+                    <text class="file-time">{{item.timeText}}</text>
+                </view>
+            </view>
+            <view class="file-actions">
+                <view class="file-action" data-path="{{item.filePath}}" data-type="{{item.type}}" bindtap="onOpen">打开</view>
+                <view class="file-divider"></view>
+                <view class="file-action" data-id="{{item.id}}" bindtap="onShare">分享</view>
+                <view class="file-divider"></view>
+                <view class="file-action file-delete" data-id="{{item.id}}" bindtap="onDelete">删除</view>
+            </view>
+        </view>
+    </view>
+
+    <view wx:else class="state-block empty-state">
+        <image class="state-illustration" src="/assets/images/empty-files.png" mode="aspectFit"></image>
+        <text class="state-title">暂无文件</text>
+        <text class="state-text">扫描文档或转换处理后，可在这里查看与分享文件</text>
+    </view>
+
+    <native-ad></native-ad>
+</view>

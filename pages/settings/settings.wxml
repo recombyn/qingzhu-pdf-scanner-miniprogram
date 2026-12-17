@@ -1,0 +1,33 @@
+<view class="settings-page">
+    <text class="group-caption">允许“青竹扫描与PDF工具”使用</text>
+    <view class="settings-card">
+        <view class="settings-row">
+            <text class="row-label">导出图片时保存到相册</text>
+            <switch
+                checked="{{addToAlbum}}"
+                color="#49A373"
+                bindchange="onAlbumToggle"
+                aria-label="导出图片时保存到相册"
+            ></switch>
+        </view>
+    </view>
+
+    <view class="settings-card">
+        <view class="settings-row" hover-class="settings-row-hover" bindtap="onShowCollectedInfo">
+            <text class="row-label">小程序已获取的信息</text>
+            <view class="row-arrow"></view>
+        </view>
+        <view class="settings-row" hover-class="settings-row-hover" bindtap="onOpenPrivacy">
+            <text class="row-label">个人信息与权限使用记录</text>
+            <view class="row-arrow"></view>
+        </view>
+    </view>
+
+    <view wx:if="{{signedIn}}" class="settings-card logout-card">
+        <view
+            class="logout-button {{loggingOut ? 'logout-disabled' : ''}}"
+            catchtap="onLogout"
+        >{{loggingOut ? '正在退出…' : '退出登录'}}</view>
+    </view>
+    <text wx:else class="signed-out-tip">当前没有可退出的登录状态</text>
+</view>

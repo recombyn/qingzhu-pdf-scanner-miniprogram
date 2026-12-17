@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect x="27" y="18" width="26" height="32" rx="4" fill="#FFFFFF" stroke="#3B82F6" stroke-width="3.2"/>
+  <text x="40" y="38" text-anchor="middle" fill="#3B82F6" font-family="Arial, sans-serif" font-size="9.5" font-weight="700">OFD</text>
+  <rect x="11" y="13" width="25" height="32" rx="4" fill="#EA5B4F"/>
+  <text x="23.5" y="33" text-anchor="middle" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="9.5" font-weight="700">PDF</text>
+  <path d="M39 13h7l-2.5-2.5M46 13l-2.5 2.5" stroke="#3B82F6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

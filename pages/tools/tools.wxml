@@ -1,0 +1,41 @@
+<view class="page-shell tools-page">
+    <view
+        class="tool-section"
+        wx:for="{{toolGroups}}"
+        wx:key="key"
+        wx:for-item="group"
+    >
+        <view class="section-heading">
+            <text class="section-title">{{group.label}}</text>
+        </view>
+
+        <view class="tool-grid">
+            <view
+                class="tool-card"
+                wx:for="{{group.items}}"
+                wx:key="key"
+                data-action="{{item.key}}"
+                bindtap="onToolTap"
+                hover-class="tool-card-hover"
+                aria-label="{{item.label}}"
+            >
+                <view class="tool-icon-ring">
+                    <image class="tool-icon" src="{{item.icon}}" mode="aspectFit"></image>
+                </view>
+                <view class="tool-card-copy">
+                    <text class="tool-label">{{item.label}}</text>
+                    <text class="tool-description">{{item.description}}</text>
+                </view>
+            </view>
+        </view>
+    </view>
+
+    <native-ad spacing="{{22}}"></native-ad>
+
+    <source-sheet
+        visible="{{imageSheetVisible}}"
+        mode="image"
+        bind:select="onImageSourceSelect"
+        bind:close="onCloseImageSheet"
+    ></source-sheet>
+</view>

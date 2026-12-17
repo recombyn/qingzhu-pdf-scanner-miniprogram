@@ -1,0 +1,139 @@
+.files-page {
+    min-height: 100vh;
+    padding: 20rpx 24rpx calc(40rpx + env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, #DFF3E8 0%, #ECF7F1 330rpx, #E7F3EC 100%);
+}
+
+.file-card-list {
+    margin-top: 4rpx;
+}
+
+.files-summary {
+    margin: 0 6rpx 16rpx;
+    color: #7A877F;
+    font-size: 22rpx;
+}
+
+.file-card {
+    overflow: hidden;
+    margin-bottom: 16rpx;
+    border: 1rpx solid #DDE9E1;
+    border-radius: 18rpx;
+    background: #FFFFFF;
+}
+
+.file-main {
+    display: flex;
+    min-height: 138rpx;
+    align-items: center;
+    padding: 20rpx;
+}
+
+.document-icon {
+    position: relative;
+    display: flex;
+    width: 84rpx;
+    height: 84rpx;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: 16rpx;
+    background: #F4F7F5;
+}
+
+.document-icon image {
+    width: 64rpx;
+    height: 64rpx;
+}
+
+.file-copy {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    margin-left: 20rpx;
+}
+
+.file-name {
+    overflow: hidden;
+    color: #26352C;
+    font-size: 27rpx;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.file-meta {
+    margin-top: 8rpx;
+    color: #7B8981;
+    font-size: 21rpx;
+}
+
+.file-time {
+    margin-top: 5rpx;
+    color: #A0AAA4;
+    font-size: 19rpx;
+}
+
+.file-actions {
+    display: flex;
+    height: 68rpx;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 0 20rpx;
+    border-top: 1rpx solid #EDF2EF;
+    background: #FBFCFB;
+}
+
+.file-action {
+    display: flex;
+    height: 68rpx;
+    align-items: center;
+    padding: 0 20rpx;
+    color: #49A373;
+    font-size: 23rpx;
+    font-weight: 500;
+}
+
+.file-delete {
+    color: #C65353;
+}
+
+.file-divider {
+    width: 1rpx;
+    height: 24rpx;
+    background: #DDE6E1;
+}
+
+.state-block {
+    display: flex;
+    min-height: 66vh;
+    align-items: center;
+    flex-direction: column;
+    justify-content: center;
+    color: #7B8980;
+}
+
+.empty-state {
+    padding-bottom: 70rpx;
+}
+
+.state-illustration {
+    width: 360rpx;
+    height: 220rpx;
+}
+
+.state-title {
+    margin-top: 8rpx;
+    color: #405248;
+    font-size: 29rpx;
+    font-weight: 600;
+}
+
+.state-text {
+    margin-top: 10rpx;
+    color: #7B8980;
+    font-size: 22rpx;
+    line-height: 1.5;
+    text-align: center;
+}

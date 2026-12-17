@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 160">
+  <defs>
+    <linearGradient id="paper-front" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#F4FBF6"/>
+    </linearGradient>
+    <linearGradient id="paper-back" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F9FEFB"/>
+      <stop offset="1" stop-color="#E4F5EA"/>
+    </linearGradient>
+    <linearGradient id="tray-back" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#A4DDB7"/>
+      <stop offset="1" stop-color="#67BA82"/>
+    </linearGradient>
+    <linearGradient id="tray-front" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#74C48D"/>
+      <stop offset="1" stop-color="#3F9560"/>
+    </linearGradient>
+    <linearGradient id="tray-edge" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#DDF4E3"/>
+      <stop offset="1" stop-color="#B9E5C6"/>
+    </linearGradient>
+  </defs>
+
+  <circle cx="215" cy="43" r="7" fill="#CDEED7"/>
+  <circle cx="229" cy="126" r="4" fill="#A8DDB7"/>
+  <path d="M39 38v15M31.5 45.5h15" stroke="#A8DDB7" stroke-width="3" stroke-linecap="round"/>
+
+  <path d="m31 105 20-11-2 17z" fill="#F2C95A"/>
+  <path d="M36 122c30 20 101 24 150 2" fill="none" stroke="#6AB985" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="4 7"/>
+  <circle cx="190" cy="121" r="4.5" fill="none" stroke="#6AB985" stroke-width="2.2" stroke-dasharray="2 5"/>
+
+  <path d="M48 84c27-5 130-5 160 1l-6 28c-2 9-9 14-18 14H70c-9 0-16-5-19-14z" fill="url(#tray-back)"/>
+
+  <g transform="rotate(8 142 68)">
+    <rect x="108" y="16" width="60" height="86" rx="4" fill="url(#paper-back)" stroke="#C9E5D2" stroke-width="1.6"/>
+    <path d="M151 16v15h17" fill="none" stroke="#C9E5D2" stroke-width="1.4" stroke-linejoin="round"/>
+    <rect x="117" y="28" width="31" height="14" rx="2" fill="#2F7B4A"/>
+    <text x="132.5" y="38.4" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="9" font-weight="700" text-anchor="middle">PDF</text>
+    <path d="M117 52h42M117 61h42M117 70h34M117 79h40M117 88h26" stroke="#BFDCC8" stroke-width="4" stroke-linecap="round"/>
+  </g>
+
+  <g transform="rotate(-5 92 70)">
+    <rect x="59" y="24" width="70" height="88" rx="4" fill="url(#paper-front)" stroke="#AFD6BA" stroke-width="1.8"/>
+    <rect x="69" y="36" width="34" height="14" rx="2" fill="#4FA86A"/>
+    <text x="86" y="46.2" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="7.4" font-weight="700" text-anchor="middle">PAGE</text>
+    <path d="M69 61h50M69 70h50M69 79h42M69 88h47M69 97h31" stroke="#C9E1D1" stroke-width="4.2" stroke-linecap="round"/>
+  </g>
+
+  <path d="M47 101h159c7 0 10 4 5 7-23 12-143 14-170 1-6-3-2-8 6-8z" fill="url(#tray-edge)"/>
+  <path d="M42 107c24-3 46 1 70-1 25-2 52 2 90 1l-7 24c-2 8-9 13-17 13H68c-9 0-16-5-19-13z" fill="url(#tray-front)"/>
+  <path d="M48 110c31-2 62 2 91 0 18-1 35 0 54 1" fill="none" stroke="#C7EBD2" stroke-width="2" stroke-linecap="round"/>
+  <path d="m54 132 13-7 13 7-13 7z" fill="#D7F0DE" opacity=".55"/>
+  <path d="m78 132 13-7 13 7-13 7z" fill="#D7F0DE" opacity=".38"/>
+</svg>

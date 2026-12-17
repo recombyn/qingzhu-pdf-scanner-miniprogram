@@ -1,0 +1,12 @@
+{
+  "name": "qingzhu-pdf-service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "青竹扫描与PDF工具自部署服务",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "pdf-lib": "^1.17.1"
+  }
+}

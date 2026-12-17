@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <path d="M14 6h25l13 13v35a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4Z" fill="#EC6D2F"/>
+  <path d="M39 6v10a3 3 0 0 0 3 3h10L39 6Z" fill="#F8BA99"/>
+  <circle cx="29" cy="29" r="6" stroke="#FFFFFF" stroke-opacity="0.78" stroke-width="2.4"/>
+  <path d="M29 23v6h6" stroke="#FFFFFF" stroke-opacity="0.78" stroke-width="2.2" stroke-linecap="round"/>
+  <rect x="15" y="40" width="34" height="13" rx="4" fill="#FFFFFF" fill-opacity="0.22"/>
+  <text x="32" y="50" text-anchor="middle" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.4">PPT</text>
+</svg>

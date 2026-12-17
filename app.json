@@ -1,0 +1,63 @@
+{
+  "pages": [
+    "pages/home/home",
+    "pages/tools/tools",
+    "pages/files/files",
+    "pages/mine/mine",
+    "pages/settings/settings",
+    "pages/capture/capture",
+    "pages/editor/editor",
+    "pages/pdf/pdf"
+  ],
+  "window": {
+    "navigationBarTitleText": "青竹扫描与PDF工具",
+    "navigationBarBackgroundColor": "#49A373",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#F3F6F4",
+    "backgroundTextStyle": "dark"
+  },
+  "permission": {
+    "scope.camera": {
+      "desc": "用于拍摄和扫描纸质文档"
+    }
+  },
+  "tabBar": {
+    "color": "#8D9891",
+    "selectedColor": "#49A373",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/home/home",
+        "text": "首页",
+        "iconPath": "assets/tabbar/home.png",
+        "selectedIconPath": "assets/tabbar/home-active.png"
+      },
+      {
+        "pagePath": "pages/tools/tools",
+        "text": "工具箱",
+        "iconPath": "assets/tabbar/tools-grid.png",
+        "selectedIconPath": "assets/tabbar/tools-grid-active.png"
+      },
+      {
+        "pagePath": "pages/files/files",
+        "text": "文件",
+        "iconPath": "assets/tabbar/order.png",
+        "selectedIconPath": "assets/tabbar/order-active.png"
+      },
+      {
+        "pagePath": "pages/mine/mine",
+        "text": "我的",
+        "iconPath": "assets/tabbar/mine.png",
+        "selectedIconPath": "assets/tabbar/mine-active.png"
+      }
+    ]
+  },
+  "usingComponents": {
+    "native-ad": "/components/native-ad/index",
+    "source-sheet": "/components/source-sheet/index"
+  },
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents",
+  "style": "v2"
+}

@@ -1,0 +1,6 @@
+<ad
+    wx:if="{{unitId}}"
+    unit-id="{{unitId}}"
+    ad-intervals="60"
+    style="margin-top: {{spacing}}rpx;"
+></ad>

@@ -1,0 +1,150 @@
+const config = require('./config');
+const auth = require('./auth');
+
+function createUserPath(extension) {
+    const safeExt = String(extension || 'pdf').replace(/[^a-z0-9]/gi, '').toLowerCase() || 'pdf';
+    return wx.env.USER_DATA_PATH + '/qingzhu-' + Date.now() + '-'
+        + Math.random().toString(36).slice(2, 7) + '.' + safeExt;
+}
+
+function writeBase64(base64, extension) {
+    const filePath = createUserPath(extension || 'pdf');
+    return new Promise(function (resolve, reject) {
+        const clean = String(base64 || '').replace(/^data:[^,]+,/, '').replace(/\s/g, '');
+        if (!clean) {
+            reject(new Error('转换结果为空'));
+            return;
+        }
+        wx.getFileSystemManager().writeFile({
+            filePath,
+            data: clean,
+            encoding: 'base64',
+            success() { resolve(filePath); },
+            fail() { reject(new Error('文件写入失败')); },
+        });
+    });
+}
+
+function readBase64(filePath) {
+    return new Promise(function (resolve, reject) {
+        wx.getFileSystemManager().readFile({
+            filePath,
+            encoding: 'base64',
+            success(result) { resolve(result.data); },
+            fail() { reject(new Error('无法读取所选文件')); },
+        });
+    });
+}
+
+function httpRequestPdf(path, payload, header) {
+    return new Promise(function (resolve, reject) {
+        wx.request({
+            url: config.PDF_API_BASE.replace(/\/$/, '') + path,
+            method: 'POST',
+            header: Object.assign({ 'content-type': 'application/json' }, header || {}),
+            data: payload,
+            timeout: 180000,
+            success(result) {
+                const data = result.data && typeof result.data === 'object' ? result.data : {};
+                if (result.statusCode >= 200 && result.statusCode < 300 && data.ok) {
+                    resolve(data);
+                    return;
+                }
+                reject(new Error(data.message || '文档转换服务暂时不可用'));
+            },
+            fail() { reject(new Error('文档转换服务无法连接，请检查网络或服务地址')); },
+        });
+    });
+}
+
+async function requestPdf(path, payload) {
+    const token = auth.getAuthToken();
+    const header = token ? { Authorization: 'Bearer ' + token } : {};
+    const app = typeof getApp === 'function' ? getApp() : null;
+    if (app && typeof app.callCloudContainer === 'function' && config.CLOUD_RUN_ENV_ID && config.CLOUD_RUN_SERVICE_NAME) {
+        try {
+            const result = await app.callCloudContainer({
+                path,
+                method: 'POST',
+                header,
+                data: payload,
+                timeout: 180000,
+            });
+            const data = result && result.data && typeof result.data === 'object' ? result.data : {};
+            if (Number(result.statusCode) >= 200 && Number(result.statusCode) < 300 && data.ok) {
+                return data;
+            }
+            throw new Error(data.message || '文档转换服务暂时不可用');
+        } catch (cloudError) {
+            if (cloudError && cloudError.message && !/云托管|callContainer|init/i.test(cloudError.message)) {
+                throw cloudError;
+            }
+        }
+    }
+    return httpRequestPdf(path, payload, header);
+}
+
+async function saveConvertedResult(result, fallbackFormat) {
+    const rows = Array.isArray(result && result.files) ? result.files : [];
+    const saved = [];
+    for (const item of rows) {
+        const ext = item.extension || fallbackFormat || 'pdf';
+        saved.push({
+            filePath: await writeBase64(item.data, ext),
+            name: item.name || ('转换结果.' + ext),
+            extension: ext,
+            size: item.size || 0,
+        });
+    }
+    return {
+        files: saved,
+        count: result.count || saved.length,
+        provider: result.provider || 'tencent-market-23731-duhui',
+    };
+}
+
+async function convert(file, configOptions) {
+    const opts = configOptions || {};
+    const sourceMatch = String(file && file.name || '').match(/\.([a-z0-9]{1,8})$/i);
+    const sourceFormat = opts.sourceFormat || (sourceMatch && sourceMatch[1].toLowerCase()) || 'pdf';
+    const outputFormat = opts.outputFormat || 'pdf';
+    const result = await requestPdf('/api/v1/pdf/convert', {
+        name: file.name,
+        data: await readBase64(file.path),
+        sourceFormat,
+        outputFormat,
+        options: opts.duhuiOptions || {},
+    });
+    return saveConvertedResult(result, outputFormat);
+}
+
+async function convertMany(files, configOptions) {
+    const opts = configOptions || {};
+    const inputs = [];
+    for (const file of files) {
+        inputs.push({
+            name: file.name || 'file',
+            data: await readBase64(file.path),
+        });
+    }
+    const first = files[0] || {};
+    const sourceMatch = String(first.name || '').match(/\.([a-z0-9]{1,8})$/i);
+    const sourceFormat = opts.sourceFormat || (sourceMatch && sourceMatch[1].toLowerCase()) || 'pdf';
+    const outputFormat = opts.outputFormat || 'pdf';
+    const result = await requestPdf('/api/v1/pdf/convert', {
+        name: opts.name || first.name || '青竹文档',
+        files: inputs,
+        sourceFormat,
+        outputFormat,
+        options: opts.duhuiOptions || {},
+    });
+    return saveConvertedResult(result, outputFormat);
+}
+
+module.exports = {
+    createUserPath,
+    writeBase64,
+    requestPdf,
+    convert,
+    convertMany,
+};

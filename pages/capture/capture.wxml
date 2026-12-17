@@ -1,0 +1,58 @@
+<view class="capture-page">
+    <view class="camera-stage">
+        <camera
+            wx:if="{{!cameraError}}"
+            class="scanner-camera"
+            device-position="back"
+            flash="{{flashMode}}"
+            frame-size="large"
+            binderror="onCameraError"
+        ></camera>
+        <view wx:else class="camera-fallback">
+            <image src="/assets/icons/gallery.svg" mode="aspectFit"></image>
+            <text>{{cameraError}}</text>
+        </view>
+
+        <view class="scan-guide">
+            <view class="guide-corner corner-tl"></view>
+            <view class="guide-corner corner-tr"></view>
+            <view class="guide-corner corner-bl"></view>
+            <view class="guide-corner corner-br"></view>
+            <text class="guide-caption">将纸张四角放入取景框内</text>
+        </view>
+
+        <view class="flash-button" bindtap="onToggleFlash">
+            <image src="/assets/icons/flash.svg" mode="aspectFit"></image>
+            <text>{{flashMode === 'off' ? '关闭' : flashMode === 'auto' ? '自动' : '开启'}}</text>
+        </view>
+    </view>
+
+    <view class="capture-tools">
+        <view class="page-strip" wx:if="{{pages.length}}">
+            <scroll-view scroll-x enhanced show-scrollbar="{{false}}">
+                <view class="page-thumbnails">
+                    <view class="page-thumb" wx:for="{{pages}}" wx:key="id">
+                        <image src="{{item.path}}" mode="aspectFill"></image>
+                        <text class="thumb-index">{{index + 1}}</text>
+                        <view class="thumb-remove" data-id="{{item.id}}" catchtap="onRemovePage">×</view>
+                    </view>
+                </view>
+            </scroll-view>
+        </view>
+
+        <view class="capture-controls">
+            <view class="side-action" bindtap="onChooseImages">
+                <image src="/assets/icons/gallery.svg" mode="aspectFit"></image>
+                <text>相册</text>
+            </view>
+            <view class="shutter {{capturing ? 'shutter-busy' : ''}}" bindtap="onTakePhoto">
+                <view class="shutter-inner"></view>
+            </view>
+            <view class="side-action {{pages.length ? 'side-action-ready' : 'side-action-disabled'}}" bindtap="onFinish">
+                <text class="done-count">{{pages.length || 0}}</text>
+                <text>完成</text>
+            </view>
+        </view>
+        <text class="capture-hint">{{pages.length}} / {{maxPages}} 页 · 可连续拍摄</text>
+    </view>
+</view>

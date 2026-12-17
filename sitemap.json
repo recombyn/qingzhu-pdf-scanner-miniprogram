@@ -1,0 +1,9 @@
+{
+  "desc": "青竹扫描与PDF工具页面索引",
+  "rules": [
+    {
+      "action": "allow",
+      "page": "*"
+    }
+  ]
+}

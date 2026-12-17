@@ -1,0 +1,117 @@
+<view class="page-shell mine-page">
+    <view class="profile-hero">
+        <view
+            class="custom-nav"
+            style="height: {{navigationHeight}}px; padding-top: {{statusBarHeight}}px;"
+        >
+            <text class="nav-title">我的</text>
+        </view>
+        <view class="profile-row" bindtap="onProfileTap">
+            <image class="profile-logo" src="{{avatarUrl}}" mode="aspectFill"></image>
+            <view class="profile-copy">
+                <block wx:if="{{authState === 'signed-in'}}">
+                    <text class="profile-name">{{displayName}}</text>
+                </block>
+                <block wx:else>
+                    <text class="profile-name">点击登录</text>
+                </block>
+            </view>
+        </view>
+    </view>
+
+    <view class="content">
+        <view class="menu-card">
+            <view class="menu-row" hover-class="menu-row-hover" bindtap="onOpenFiles">
+                <image class="menu-icon" src="/assets/icons/menu-order.svg" mode="aspectFit"></image>
+                <text class="menu-label">我的文件</text>
+                <view class="menu-arrow"></view>
+            </view>
+            <view class="menu-row" hover-class="menu-row-hover">
+                <image class="menu-icon" src="/assets/icons/menu-feedback.svg" mode="aspectFit"></image>
+                <text class="menu-label">建议反馈</text>
+                <view class="menu-arrow"></view>
+                <button
+                    class="menu-native-trigger"
+                    open-type="feedback"
+                    catchtap="onFeedbackTap"
+                    aria-label="建议反馈"
+                ></button>
+            </view>
+            <view class="menu-row" hover-class="menu-row-hover">
+                <image class="menu-icon" src="/assets/icons/menu-support.svg" mode="aspectFit"></image>
+                <text class="menu-label">联系客服</text>
+                <view class="menu-arrow"></view>
+                <button
+                    class="menu-native-trigger"
+                    open-type="contact"
+                    show-message-card="{{true}}"
+                    session-from="qingzhu-pdf-support"
+                    send-message-title="青竹扫描与PDF工具"
+                    send-message-path="/pages/home/home"
+                    catchtap="onContactTap"
+                    aria-label="联系客服"
+                ></button>
+            </view>
+            <view class="menu-row" hover-class="menu-row-hover">
+                <image class="menu-icon" src="/assets/icons/menu-share.svg" mode="aspectFit"></image>
+                <text class="menu-label">分享好友</text>
+                <view class="menu-arrow"></view>
+                <button
+                    class="menu-native-trigger"
+                    open-type="share"
+                    catchtap="onShareTap"
+                    aria-label="分享好友"
+                ></button>
+            </view>
+            <view class="menu-row" hover-class="menu-row-hover" bindtap="onOpenSettings">
+                <image class="menu-icon" src="/assets/icons/menu-settings.svg" mode="aspectFit"></image>
+                <text class="menu-label">设置</text>
+                <view class="menu-arrow"></view>
+            </view>
+        </view>
+
+        <native-ad spacing="{{20}}"></native-ad>
+    </view>
+
+    <view wx:if="{{profileSetupVisible}}" class="profile-mask" catchtap="onCloseProfileSetup">
+        <view class="profile-setup-sheet" catchtap="onProfileSetupStop">
+            <view class="setup-caption">
+                <text>青竹扫描与PDF工具</text>
+                <text class="setup-caption-gap">申请</text>
+            </view>
+            <text class="setup-title">获取你的昵称、头像</text>
+            <text class="setup-subtitle">用于完善用户资料</text>
+            <view class="profile-field avatar-field">
+                <text class="profile-field-label">头像</text>
+                <image class="profile-draft-avatar" src="{{draftAvatarUrl}}" mode="aspectFill"></image>
+                <view class="profile-chevron"></view>
+                <button
+                    class="avatar-select-trigger"
+                    open-type="chooseAvatar"
+                    bindchooseavatar="onChooseAvatar"
+                    aria-label="选择微信头像"
+                ></button>
+            </view>
+            <view class="profile-field">
+                <text class="profile-field-label">昵称</text>
+                <input
+                    class="profile-name-input"
+                    type="nickname"
+                    value="{{draftName}}"
+                    maxlength="20"
+                    placeholder="输入昵称"
+                    bindinput="onNicknameInput"
+                    bindblur="onNicknameBlur"
+                />
+            </view>
+            <view class="setup-actions">
+                <view class="setup-action-slot">
+                    <view class="setup-reject" catchtap="onCloseProfileSetup">取消</view>
+                </view>
+                <view class="setup-action-slot">
+                    <view class="profile-save" catchtap="onSaveProfile">保存</view>
+                </view>
+            </view>
+        </view>
+    </view>
+</view>

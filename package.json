@@ -1,0 +1,10 @@
+{
+  "name": "qingzhu-pdf-scanner-miniprogram",
+  "version": "1.0.0",
+  "private": true,
+  "description": "青竹扫描与PDF工具",
+  "scripts": {
+    "test": "node --test tests/core.test.js tests/server.test.js",
+    "api": "node server/server.js"
+  }
+}
