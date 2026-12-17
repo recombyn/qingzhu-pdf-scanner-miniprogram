@@ -1,27 +1,5 @@
 const config = require('./config');
 
-function request(method, path, data, authToken) {
-    const app = typeof getApp === 'function' ? getApp() : null;
-    const header = authToken ? { Authorization: 'Bearer ' + authToken } : {};
-    const call = app && typeof app.callCloudContainer === 'function'
-        ? app.callCloudContainer({ path, method, data: data || {}, header })
-        : httpFallback(method, path, data || {}, header);
-
-    return call.then(function (result) {
-        const payload = result && result.data && typeof result.data === 'object' ? result.data : {};
-        if (Number(result.statusCode) >= 200 && Number(result.statusCode) < 300 && payload.ok) {
-            return payload;
-        }
-        const error = new Error(payload.message || '用户资料服务暂时不可用');
-        error.statusCode = Number(result && result.statusCode) || 500;
-        error.code = payload.code || '';
-        throw error;
-    }).catch(function (error) {
-        if (error && error.statusCode) throw error;
-        throw new Error('用户资料服务无法连接，请稍后重试');
-    });
-}
-
 function httpFallback(method, path, data, header) {
     return new Promise(function (resolve, reject) {
         wx.request({
@@ -36,9 +14,39 @@ function httpFallback(method, path, data, header) {
     });
 }
 
-function openSession() {
+async function transportRequest(method, path, data, header) {
+    const app = typeof getApp === 'function' ? getApp() : null;
+    if (app && typeof app.callCloudContainer === 'function' && config.CLOUD_RUN_ENV_ID && config.CLOUD_RUN_SERVICE_NAME) {
+        try {
+            return await app.callCloudContainer({ path, method, data: data || {}, header });
+        } catch (cloudError) {
+            return httpFallback(method, path, data || {}, header);
+        }
+    }
+    return httpFallback(method, path, data || {}, header);
+}
+
+function request(method, path, data, authToken) {
+    const header = authToken ? { Authorization: 'Bearer ' + authToken } : {};
+    return transportRequest(method, path, data || {}, header).then(function (result) {
+        const payload = result && result.data && typeof result.data === 'object' ? result.data : {};
+        if (Number(result.statusCode) >= 200 && Number(result.statusCode) < 300 && payload.ok) {
+            return payload;
+        }
+        const error = new Error(payload.message || '用户资料服务暂时不可用');
+        error.statusCode = Number(result && result.statusCode) || 500;
+        error.code = payload.code || '';
+        throw error;
+    }).catch(function (error) {
+        if (error && error.statusCode) throw error;
+        throw new Error('用户资料服务无法连接，请稍后重试');
+    });
+}
+
+function openSession(code) {
     return request('POST', '/api/v1/profile/session', {
         appId: config.WECHAT_APPID,
+        code: String(code || ''),
     });
 }
 

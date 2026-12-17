@@ -74,9 +74,11 @@ async function requestPdf(path, payload) {
             if (Number(result.statusCode) >= 200 && Number(result.statusCode) < 300 && data.ok) {
                 return data;
             }
-            throw new Error(data.message || '文档转换服务暂时不可用');
+            const httpError = new Error(data.message || '文档转换服务暂时不可用');
+            httpError.statusCode = Number(result && result.statusCode) || 500;
+            throw httpError;
         } catch (cloudError) {
-            if (cloudError && cloudError.message && !/云托管|callContainer|init/i.test(cloudError.message)) {
+            if (cloudError && cloudError.statusCode) {
                 throw cloudError;
             }
         }

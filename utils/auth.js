@@ -54,9 +54,23 @@ function getAuthToken() {
     return session ? String(session.authToken || '') : '';
 }
 
+function requestWechatCode() {
+    return new Promise(function (resolve) {
+        if (typeof wx === 'undefined' || typeof wx.login !== 'function') {
+            resolve('');
+            return;
+        }
+        wx.login({
+            success(result) { resolve(String(result && result.code || '')); },
+            fail() { resolve(''); },
+        });
+    });
+}
+
 async function loginWithWechat() {
     try {
-        const payload = await profileApi.openSession();
+        const code = await requestWechatCode();
+        const payload = await profileApi.openSession(code);
         const session = {
             loggedIn: true,
             authToken: payload.authToken,
