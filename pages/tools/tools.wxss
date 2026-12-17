@@ -55,18 +55,17 @@
 
 .tool-icon-ring {
     display: flex;
-    width: 64rpx;
-    height: 64rpx;
+    width: 72rpx;
+    height: 72rpx;
     flex: none;
     align-items: center;
     justify-content: center;
-    border-radius: 14rpx;
-    background: #F3F8F5;
+    background: transparent;
 }
 
 .tool-icon {
-    width: 48rpx;
-    height: 48rpx;
+    width: 68rpx;
+    height: 68rpx;
 }
 
 .tool-card-copy {

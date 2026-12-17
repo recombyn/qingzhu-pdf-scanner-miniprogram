@@ -5,6 +5,8 @@ const orderApi = require('../../utils/order-api');
 const filesStore = require('../../utils/files');
 const fileFilter = require('../../utils/file-filter');
 
+const RECENT_LIMIT = 6;
+
 function pad(value) {
     return String(value).padStart(2, '0');
 }
@@ -24,47 +26,52 @@ function formatSize(bytes) {
 }
 
 function buildHotTools() {
-    const keys = ['pdf-word', 'word-pdf', 'pdf-excel', 'excel-pdf', 'pdf-ppt', 'image-pdf', 'ocr', 'compress'];
+    const keys = [
+        'pdf-word', 'word-pdf', 'pdf-excel', 'excel-pdf',
+        'pdf-ppt', 'image-pdf', 'ocr', 'compress',
+    ];
     return keys.map(function (key) {
         return pdfTools.getTool(key);
     }).filter(Boolean);
 }
 
+function navigationMetrics() {
+    let statusBarHeight = 20;
+    let navigationHeight = 64;
+    try {
+        const windowInfo = typeof wx !== 'undefined' && typeof wx.getWindowInfo === 'function'
+            ? wx.getWindowInfo()
+            : (typeof wx !== 'undefined' && typeof wx.getSystemInfoSync === 'function' ? wx.getSystemInfoSync() : null);
+        if (windowInfo && Number(windowInfo.statusBarHeight) > 0) {
+            statusBarHeight = Number(windowInfo.statusBarHeight);
+        }
+        const menuButton = typeof wx !== 'undefined' && typeof wx.getMenuButtonBoundingClientRect === 'function'
+            ? wx.getMenuButtonBoundingClientRect()
+            : null;
+        if (menuButton && menuButton.height && menuButton.top >= statusBarHeight) {
+            navigationHeight = statusBarHeight + menuButton.height + (menuButton.top - statusBarHeight) * 2;
+        } else {
+            navigationHeight = statusBarHeight + 44;
+        }
+    } catch (error) {
+        navigationHeight = statusBarHeight + 44;
+    }
+    return { statusBarHeight, navigationHeight };
+}
+
 Page({
     ...imageSourceSheet,
     data: {
-        noticeVisible: true,
+        statusBarHeight: 20,
+        navigationHeight: 64,
         imageSheetVisible: false,
-        banners: [
-            {
-                title: '文档扫描 · 全能转换',
-                subtitle: '拍照高清裁边 · 80+格式一键互转',
-                cta: '立即体验',
-                action: 'scan',
-                icon: '/assets/icons/card-scan.svg',
-            },
-            {
-                title: 'PDF转Word · 精准还原',
-                subtitle: '保留原版排版 · 支持扫描版OCR识别',
-                cta: '立即体验',
-                action: 'pdf-word',
-                icon: '/assets/icons/card-pdf-word.svg',
-            },
-            {
-                title: '多图转PDF · 极速合成',
-                subtitle: '相册多图一键打包 · 方便打印与分享',
-                cta: '立即体验',
-                action: 'image-pdf',
-                icon: '/assets/icons/card-image-pdf.svg',
-            },
-        ],
         hotTools: buildHotTools(),
         recentFiles: [],
         openingRecent: false,
     },
 
     onLoad() {
-        this.setData({ noticeVisible: !getApp().globalData.noticeDismissed });
+        this.setData(navigationMetrics());
     },
 
     onShow() {
@@ -72,7 +79,7 @@ Page({
     },
 
     async loadRecentFiles() {
-        const localRows = filesStore.readFiles().slice(0, 3).map(function (item) {
+        const localRows = filesStore.readFiles().slice(0, RECENT_LIMIT).map(function (item) {
             const ext = fileFilter.getExtension(item.name, item.type || 'pdf');
             const sizeText = formatSize(item.size);
             const dateText = formatDate(item.createdAt);
@@ -95,7 +102,7 @@ Page({
             const cloudRows = [];
             (result.orders || []).forEach(function (order) {
                 const first = Array.isArray(order.files) ? order.files[0] : null;
-                if (!first || cloudRows.length >= 3) return;
+                if (!first || cloudRows.length >= RECENT_LIMIT) return;
                 const ext = fileFilter.getExtension(first.filename, 'pdf');
                 const sizeText = formatSize(first.size);
                 const dateText = formatDate(order.createdAt);
@@ -113,11 +120,6 @@ Page({
         } catch (error) {
             this.setData({ recentFiles: localRows });
         }
-    },
-
-    onCloseNotice() {
-        this.setData({ noticeVisible: false });
-        getApp().globalData.noticeDismissed = true;
     },
 
     onViewAllTools() {

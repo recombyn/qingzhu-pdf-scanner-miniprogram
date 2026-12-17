@@ -11,8 +11,10 @@ function read(relativePath) {
 
 test('all declared mini program pages and Qingzhu tabbar icons exist', () => {
     const app = JSON.parse(read('app.json'));
-    assert.equal(app.window.navigationBarBackgroundColor, '#49A373');
+    assert.equal(app.window.navigationBarBackgroundColor, '#FFFFFF');
+    assert.equal(app.window.navigationBarTextStyle, 'black');
     assert.equal(app.tabBar.selectedColor, '#49A373');
+    assert.equal(app.tabBar.borderStyle, 'black');
     assert.deepEqual(
         app.tabBar.list.map(function (item) { return item.text; }),
         ['首页', '工具箱', '文件', '我的']
@@ -29,23 +31,29 @@ test('all declared mini program pages and Qingzhu tabbar icons exist', () => {
     });
 });
 
-test('home follows the hero + dual primary cards + hot grid + recent files layout', () => {
+test('home follows the full-bleed white brand hero + dual primary cards + 4x2 hot grid + recent files layout', () => {
     const markup = read('pages/home/home.wxml');
     const styles = read('pages/home/home.wxss');
     const script = read('pages/home/home.js');
+    const homeConfig = JSON.parse(read('pages/home/home.json'));
     const toolRegistry = require('../utils/pdf-tool-registry');
 
-    assert.match(markup, /禁止提交涉及国家秘密\/违反法律法规内容/);
-    assert.match(markup, /class="hero-swiper"/);
+    assert.equal(homeConfig.navigationStyle, 'custom');
+    assert.equal(homeConfig.navigationBarTextStyle, 'black');
+    assert.doesNotMatch(markup, /class="free-bar"|class="hero-swiper"|class="hot-swiper"|&gt;|class="recent-btn"|brand-mark/);
+    assert.match(markup, /class="hero-band"/);
+    assert.match(markup, /class="hero-brand-name"/);
+    assert.match(markup, /查看更多文档/);
     assert.match(markup, /class="primary-cards"/);
     assert.match(markup, /文档扫描/);
     assert.match(markup, /PDF转换/);
     assert.match(markup, /热门推荐/);
     assert.match(markup, /class="hot-grid"/);
+    assert.doesNotMatch(markup, /class="hot-icon-wrap"/);
     assert.match(markup, /最近文件/);
     assert.match(markup, /更多文件/);
-    assert.match(markup, /onViewAllTools/);
-    assert.match(styles, /background:\s*linear-gradient\(180deg, #DFF3E8 0%, #ECF7F1 330rpx, #E7F3EC 100%\);/);
+    assert.match(styles, /\.hero-band\s*\{[^}]*background:\s*#FFFFFF;/);
+    assert.match(script, /RECENT_LIMIT = 6/);
     assert.match(script, /\/pages\/tools\/tools/);
     assert.doesNotMatch(script, /\/pages\/capture\/capture/);
     assert.match(script, /\/pages\/pdf\/pdf\?mode=/);

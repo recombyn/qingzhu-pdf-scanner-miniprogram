@@ -115,12 +115,16 @@
 }
 
 .local-list {
+    box-sizing: border-box;
+    width: 100%;
     max-height: 460rpx;
-    padding: 8rpx 26rpx 16rpx;
+    padding: 8rpx 30rpx 16rpx;
 }
 
 .local-row {
     display: flex;
+    box-sizing: border-box;
+    width: 100%;
     min-height: 104rpx;
     align-items: center;
     border-bottom: 1rpx solid #F0F4F1;
