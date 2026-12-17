@@ -9,7 +9,7 @@ const MAX_MULTI_FILES = 30;
 const ALLOWED_FORMATS = new Set([
     'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx',
     'wps', 'et', 'dps',
-    'jpg', 'jpeg', 'png', 'webp', 'svg', 'txt', 'html', 'md',
+    'jpg', 'jpeg', 'png', 'webp', 'img', 'svg', 'txt', 'html', 'md',
     'dxf', 'dwg', 'caj', 'ofd', 'rtf', 'epub',
 ]);
 
@@ -24,18 +24,37 @@ class DuhuiConvertError extends Error {
 
 function buildTencentMarketHeaders(secretId, secretKey, source, dateValue) {
     const xDate = dateValue || new Date().toUTCString();
-    const xSource = String(source || 'market').trim() || 'market';
-    const signStr = 'x-date: ' + xDate + '\nx-source: ' + xSource;
+    const signStr = 'x-date: ' + xDate;
     const signature = crypto
         .createHmac('sha1', secretKey)
         .update(signStr)
         .digest('base64');
     return {
         'Content-Type': 'application/json',
-        'X-Date': xDate,
-        'X-Source': xSource,
-        Authorization: 'hmac id="' + secretId + '", algorithm="hmac-sha1", headers="x-date x-source", signature="' + signature + '"',
+        'request-id': crypto.randomUUID(),
+        Authorization: JSON.stringify({
+            id: secretId,
+            'x-date': xDate,
+            signature: signature,
+        }),
     };
+}
+
+function normalizeDuhuiOptions(rawOptions, outputFormat) {
+    const source = rawOptions && typeof rawOptions === 'object' ? Object.assign({}, rawOptions) : {};
+    if (Object.prototype.hasOwnProperty.call(source, 'ocr')) {
+        if (source.ocr && !source.ocrMode) source.ocrMode = 'auto';
+        delete source.ocr;
+    }
+    if (Object.prototype.hasOwnProperty.call(source, 'longImage')) {
+        if (source.longImage && !source.imageOutputMode) source.imageOutputMode = 'longImage';
+        delete source.longImage;
+    }
+    if (outputFormat === 'pdf' && Object.prototype.hasOwnProperty.call(source, 'imageMaxDimension')) {
+        if (!source.compressionLevel) source.compressionLevel = 'medium';
+        delete source.imageMaxDimension;
+    }
+    return source;
 }
 
 function normalizeFormat(value) {
@@ -203,13 +222,10 @@ function createDuhuiClient(options = {}) {
 
         const sourceFormat = normalizeFormat(input && input.sourceFormat || 'pdf');
         const outputFormat = normalizeFormat(input && input.outputFormat || 'pdf');
-        const customOptions = input && input.options && typeof input.options === 'object'
-            ? input.options
-            : {};
+        const customOptions = normalizeDuhuiOptions(input && input.options, outputFormat);
 
         const body = {
             input: inputValue,
-            type: sourceFormat,
             inputFormat: sourceFormat,
             outputFormat,
         };
@@ -254,7 +270,7 @@ function createDuhuiClient(options = {}) {
                 throw new DuhuiConvertError(
                     502,
                     'DUHUI_TASK_FAILED',
-                    resultObj.msg || resultObj.error || polled.msg || '文档转换失败，请检查文件是否损坏或加密'
+                    resultObj.reason || resultObj.msg || resultObj.error || polled.msg || '文档转换失败，请检查文件是否损坏或加密'
                 );
             }
             outputUrls = extractOutputUrls(resultObj);

@@ -66,10 +66,10 @@ const CATEGORIES = [
             {
                 key: 'image-pdf',
                 label: '图片转PDF',
-                description: '相册多图裁边增强合成PDF',
+                description: '选择多张图片直接合成为PDF',
                 icon: '/assets/icons/card-image-pdf.svg',
                 extensions: ['jpg', 'jpeg', 'png', 'webp'],
-                engine: 'local-editor',
+                engine: 'duhui',
                 outputFormat: 'pdf',
                 ready: true,
             },
@@ -81,7 +81,7 @@ const CATEGORIES = [
                 extensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
                 engine: 'duhui',
                 outputFormat: 'docx',
-                duhuiOptions: { ocr: true },
+                duhuiOptions: { ocrMode: 'auto', ocrLanguage: 'zh-CN' },
                 ready: true,
             },
             {
@@ -92,7 +92,7 @@ const CATEGORIES = [
                 extensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
                 engine: 'duhui',
                 outputFormat: 'xlsx',
-                duhuiOptions: { ocr: true },
+                duhuiOptions: { ocrMode: 'auto', ocrLanguage: 'zh-CN' },
                 ready: true,
             },
         ],
@@ -199,7 +199,7 @@ const CATEGORIES = [
                 extensions: ['pdf'],
                 engine: 'duhui',
                 outputFormat: 'jpg',
-                duhuiOptions: { longImage: true },
+                duhuiOptions: { imageOutputMode: 'longImage', longImageWidth: 1200 },
                 ready: true,
             },
             {
@@ -327,7 +327,7 @@ const CATEGORIES = [
                 extensions: ['pdf'],
                 engine: 'duhui',
                 outputFormat: 'pdf',
-                duhuiOptions: { imageMaxDimension: 1200 },
+                duhuiOptions: { compressionLevel: 'medium' },
                 ready: true,
             },
             {

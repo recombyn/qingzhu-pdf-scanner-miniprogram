@@ -2,7 +2,7 @@ const documentScan = require('./document-scan');
 const pdfClient = require('./pdf-client');
 const MAX_SIDE = 2200;
 const PAPER = { width: 210, height: 297 };
-const DEFAULT_MARGINS = { top: 10, bottom: 10, left: 10, right: 10 };
+const DEFAULT_MARGINS = { top: 0, bottom: 0, left: 0, right: 0 };
 const MAX_MARGIN = 60;
 
 const PIXELS_PER_MM = Math.floor(MAX_SIDE / PAPER.height);

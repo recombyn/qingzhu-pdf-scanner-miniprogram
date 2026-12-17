@@ -1,25 +1,13 @@
 .mine-page {
     min-height: 100vh;
     padding: 0 0 calc(38rpx + env(safe-area-inset-bottom));
-    background: linear-gradient(180deg, #DFF3E8 0%, #ECF7F1 330rpx, #E7F3EC 100%);
+    background: #F4F6F5;
 }
 
 .profile-hero {
     position: relative;
-    padding-bottom: 44rpx;
-    overflow: hidden;
-    background: linear-gradient(125deg, #3D8C64, #56AF7E);
-}
-
-.profile-hero::after {
-    content: '';
-    position: absolute;
-    top: -140rpx;
-    right: -100rpx;
-    width: 360rpx;
-    height: 360rpx;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.07);
+    padding-bottom: 12rpx;
+    background: #FFFFFF;
 }
 
 .custom-nav {
@@ -32,9 +20,9 @@
 }
 
 .nav-title {
-    color: #FFFFFF;
+    color: #1F2B24;
     font-size: 34rpx;
-    font-weight: 500;
+    font-weight: 600;
     line-height: 44rpx;
 }
 
@@ -44,47 +32,40 @@
     display: flex;
     align-items: center;
     box-sizing: border-box;
-    padding: 20rpx 48rpx 36rpx;
+    padding: 28rpx 36rpx 36rpx;
 }
 
 .profile-logo {
     display: block;
-    width: 108rpx;
-    height: 108rpx;
+    width: 118rpx;
+    height: 118rpx;
     flex: none;
     box-sizing: border-box;
     overflow: hidden;
-    border: 3rpx solid rgba(255, 255, 255, 0.36);
+    border: 2rpx solid #EAF1ED;
     border-radius: 50%;
-    background: #F5F7F9;
+    background: #F2F5F3;
 }
 
 .profile-copy {
     display: flex;
     min-width: 0;
     flex-direction: column;
-    margin-left: 26rpx;
+    margin-left: 28rpx;
 }
 
 .profile-name {
-    color: #FFFFFF;
-    font-family: "STSong", "Songti SC", serif;
-    font-size: 34rpx;
+    color: #1B2720;
+    font-size: 40rpx;
     font-weight: 700;
-}
-
-.profile-caption {
-    margin-top: 8rpx;
-    color: rgba(255, 255, 255, 0.78);
-    font-size: 22rpx;
-    line-height: 1.4;
+    line-height: 1.3;
 }
 
 .content {
     position: relative;
     z-index: 1;
-    margin-top: -36rpx;
-    padding: 0 24rpx;
+    margin-top: 18rpx;
+    padding: 0;
 }
 
 .menu-card {
@@ -92,7 +73,7 @@
     z-index: 1;
     overflow: hidden;
     margin-top: 0;
-    border-radius: 24rpx;
+    border-radius: 0;
     background: #FFFFFF;
 }
 
@@ -101,18 +82,18 @@
     display: flex;
     box-sizing: border-box;
     width: 100%;
-    min-height: 108rpx;
+    min-height: 110rpx;
     align-items: center;
-    padding: 0 26rpx;
+    padding: 0 36rpx;
 }
 
 .menu-row::after {
     position: absolute;
     right: 0;
     bottom: 0;
-    left: 80rpx;
-    height: 2rpx;
-    background: #F1F2F4;
+    left: 100rpx;
+    height: 1rpx;
+    background: #EFF2F0;
     content: '';
 }
 
@@ -121,7 +102,7 @@
 }
 
 .menu-row-hover {
-    background: #F6FAF8;
+    background: #F7FAF8;
 }
 
 .menu-icon {
@@ -132,10 +113,10 @@
 
 .menu-label {
     flex: 1;
-    margin-left: 18rpx;
-    color: #24352B;
-    font-size: 29rpx;
-    font-weight: 550;
+    margin-left: 24rpx;
+    color: #1F2B24;
+    font-size: 30rpx;
+    font-weight: 450;
 }
 
 .menu-arrow {
@@ -143,8 +124,8 @@
     height: 14rpx;
     flex: none;
     margin-left: 16rpx;
-    border-top: 3rpx solid #BBC5BF;
-    border-right: 3rpx solid #BBC5BF;
+    border-top: 3rpx solid #BDC5C0;
+    border-right: 3rpx solid #BDC5C0;
     transform: rotate(45deg);
 }
 

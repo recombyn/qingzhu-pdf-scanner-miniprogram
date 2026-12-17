@@ -16,43 +16,139 @@
         </view>
     </view>
 
+    <view class="hero-band">
+        <swiper
+            class="hero-swiper"
+            autoplay="{{true}}"
+            circular="{{true}}"
+            interval="{{4500}}"
+            duration="{{400}}"
+            indicator-dots="{{true}}"
+            indicator-color="rgba(73, 163, 115, 0.25)"
+            indicator-active-color="#49A373"
+        >
+            <swiper-item wx:for="{{banners}}" wx:key="action">
+                <view class="hero-slide" data-action="{{item.action}}" bindtap="onBannerTap">
+                    <view class="hero-copy">
+                        <text class="hero-title">{{item.title}}</text>
+                        <text class="hero-subtitle">{{item.subtitle}}</text>
+                        <view class="hero-cta" hover-class="hero-cta-hover">
+                            <text>{{item.cta}}</text>
+                        </view>
+                    </view>
+                    <view class="hero-art" aria-hidden="{{true}}">
+                        <view class="hero-art-sheet">
+                            <view class="hero-art-line hero-art-line-1"></view>
+                            <view class="hero-art-line hero-art-line-2"></view>
+                            <view class="hero-art-line hero-art-line-3"></view>
+                            <view class="hero-art-badge">
+                                <image class="hero-art-icon" src="{{item.icon}}" mode="aspectFit"></image>
+                            </view>
+                        </view>
+                    </view>
+                </view>
+            </swiper-item>
+        </swiper>
+    </view>
+
     <view class="home-body">
-        <view class="section-bar">
-            <text class="section-heading">常用功能</text>
-            <view class="section-all" hover-class="section-all-hover" bindtap="onViewAllTools">
-                <text>全部</text>
-                <view class="section-all-arrow"></view>
+        <view class="primary-cards">
+            <view
+                class="primary-card primary-card-scan"
+                data-action="scan"
+                bindtap="onToolTap"
+                hover-class="primary-card-hover"
+            >
+                <text class="primary-card-title">文档扫描</text>
+                <text class="primary-card-desc">拍照切边 · 高清导出PDF</text>
+                <view class="primary-card-go">GO&gt;</view>
+                <view class="primary-watermark watermark-scan" aria-hidden="{{true}}">
+                    <view class="wm-corner wm-tl"></view>
+                    <view class="wm-corner wm-tr"></view>
+                    <view class="wm-corner wm-bl"></view>
+                    <view class="wm-corner wm-br"></view>
+                    <view class="wm-scan-bar"></view>
+                </view>
+            </view>
+
+            <view
+                class="primary-card primary-card-pdf"
+                bindtap="onViewAllTools"
+                hover-class="primary-card-hover"
+            >
+                <text class="primary-card-title">PDF转换</text>
+                <text class="primary-card-desc">Word / Excel / PPT 互转</text>
+                <view class="primary-card-go">GO&gt;</view>
+                <view class="primary-watermark watermark-doc" aria-hidden="{{true}}">
+                    <view class="wm-doc-line wm-doc-l1"></view>
+                    <view class="wm-doc-line wm-doc-l2"></view>
+                    <view class="wm-doc-line wm-doc-l3"></view>
+                </view>
             </view>
         </view>
 
-        <view class="feature-grid">
-            <view
-                class="feature-card"
-                wx:for="{{featuredTools}}"
-                wx:key="key"
-                data-action="{{item.key}}"
-                bindtap="onToolTap"
-                hover-class="feature-card-hover"
-            >
-                <view class="feature-icon-box">
-                    <image class="feature-icon" src="{{item.icon}}" mode="aspectFit"></image>
+        <view class="panel-card hot-card">
+            <view class="panel-header">
+                <text class="panel-title">热门推荐</text>
+                <view class="panel-more" hover-class="panel-more-hover" bindtap="onViewAllTools">
+                    <text>全部</text>
+                    <view class="panel-more-arrow"></view>
                 </view>
-                <text class="feature-title">{{item.label}}</text>
-                <text class="feature-desc">{{item.description}}</text>
+            </view>
+
+            <view class="hot-grid">
+                <view
+                    class="hot-item"
+                    wx:for="{{hotTools}}"
+                    wx:key="key"
+                    data-action="{{item.key}}"
+                    bindtap="onToolTap"
+                    hover-class="hot-item-hover"
+                >
+                    <view class="hot-icon-wrap">
+                        <image class="hot-icon" src="{{item.icon}}" mode="aspectFit"></image>
+                    </view>
+                    <text class="hot-label">{{item.label}}</text>
+                </view>
+            </view>
+        </view>
+
+        <view class="panel-card recent-card">
+            <view class="panel-header">
+                <text class="panel-title">最近文件</text>
+                <view class="panel-more" hover-class="panel-more-hover" bindtap="onOpenFiles">
+                    <text>更多文件</text>
+                    <view class="panel-more-arrow"></view>
+                </view>
+            </view>
+
+            <view wx:if="{{recentFiles.length}}" class="recent-list">
+                <view
+                    class="recent-row"
+                    wx:for="{{recentFiles}}"
+                    wx:key="id"
+                    data-id="{{item.id}}"
+                    bindtap="onOpenRecentFile"
+                    hover-class="recent-row-hover"
+                >
+                    <view class="recent-icon-box">
+                        <image class="recent-icon" src="{{item.icon}}" mode="aspectFit"></image>
+                    </view>
+                    <view class="recent-copy">
+                        <text class="recent-name">{{item.name}}</text>
+                        <text class="recent-meta">{{item.metaText}}</text>
+                    </view>
+                    <view class="recent-btn" hover-class="recent-btn-hover">查看</view>
+                </view>
+            </view>
+
+            <view wx:else class="recent-empty">
+                <text class="recent-empty-text">暂无最近文件，扫描或转换后的文档会显示在这里</text>
+                <view class="recent-empty-btn" data-action="scan" bindtap="onToolTap" hover-class="recent-btn-hover">去扫描</view>
             </view>
         </view>
 
         <native-ad spacing="{{20}}"></native-ad>
-
-        <view class="tips-card">
-            <text class="tips-title">使用提示</text>
-            <view class="tips-list">
-                <view class="tips-item" wx:for="{{usageTips}}" wx:key="*this">
-                    <view class="tips-dot"></view>
-                    <text class="tips-text">{{item}}</text>
-                </view>
-            </view>
-        </view>
     </view>
 
     <source-sheet

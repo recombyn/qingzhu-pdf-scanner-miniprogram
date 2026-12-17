@@ -29,18 +29,22 @@ test('all declared mini program pages and Qingzhu tabbar icons exist', () => {
     });
 });
 
-test('home follows the 2-column card layout with safety notice, scanning, usage tips and Tools tab link', () => {
+test('home follows the hero + dual primary cards + hot grid + recent files layout', () => {
     const markup = read('pages/home/home.wxml');
     const styles = read('pages/home/home.wxss');
     const script = read('pages/home/home.js');
     const toolRegistry = require('../utils/pdf-tool-registry');
 
     assert.match(markup, /禁止提交涉及国家秘密\/违反法律法规内容/);
-    assert.match(markup, /常用功能/);
+    assert.match(markup, /class="hero-swiper"/);
+    assert.match(markup, /class="primary-cards"/);
+    assert.match(markup, /文档扫描/);
+    assert.match(markup, /PDF转换/);
+    assert.match(markup, /热门推荐/);
+    assert.match(markup, /class="hot-grid"/);
+    assert.match(markup, /最近文件/);
+    assert.match(markup, /更多文件/);
     assert.match(markup, /onViewAllTools/);
-    assert.match(markup, /class="feature-grid"/);
-    assert.match(markup, /class="feature-card"/);
-    assert.match(markup, /使用提示/);
     assert.match(styles, /background:\s*linear-gradient\(180deg, #DFF3E8 0%, #ECF7F1 330rpx, #E7F3EC 100%\);/);
     assert.match(script, /\/pages\/tools\/tools/);
     assert.doesNotMatch(script, /\/pages\/capture\/capture/);
@@ -71,7 +75,7 @@ test('home follows the 2-column card layout with safety notice, scanning, usage 
     assert.doesNotMatch(toolsMarkup, /category-tabs/);
 });
 
-test('home and tools hide the native tab bar before opening the image sheet and restore it on exit', (t) => {
+test('home and tools hide the native tab bar for scan and route image-pdf directly to pdf tool page', (t) => {
     const previousPage = global.Page;
     const previousWx = global.wx;
     const previousApp = global.getApp;
@@ -88,6 +92,7 @@ test('home and tools hide the native tab bar before opening the image sheet and 
         page.setData = data => Object.assign(page.data, data);
     };
     for (const name of ['home', 'tools']) {
+        delete require.cache[require.resolve('../pages/' + name + '/' + name)];
         require('../pages/' + name + '/' + name);
         const calls = [];
         let finishHiding;
@@ -99,7 +104,7 @@ test('home and tools hide the native tab bar before opening the image sheet and 
             chooseMessageFile(options) { picker = options; calls.push('wechat-image'); },
             navigateTo({ url }) { calls.push(url); },
         };
-        const open = (action = 'image-pdf') => page.onToolTap({ currentTarget: { dataset: { action } } });
+        const open = (action = 'scan') => page.onToolTap({ currentTarget: { dataset: { action } } });
         for (const source of ['camera', 'album', 'wechat-image']) {
             open('scan');
             finishHiding();
@@ -117,28 +122,23 @@ test('home and tools hide the native tab bar before opening the image sheet and 
             }
         }
         calls.length = 0;
-        open();
-        open();
+        open('image-pdf');
+        assert.deepEqual(calls, ['/pages/pdf/pdf?mode=image-pdf']);
+        calls.length = 0;
+        open('scan');
+        open('scan');
         assert.deepEqual(calls, ['hide']);
         assert.equal(page.data.imageSheetVisible, false);
         finishHiding();
         assert.equal(page.data.imageSheetVisible, true);
         page.onCloseImageSheet();
         assert.deepEqual(calls, ['hide', 'show']);
-        for (const source of ['album', 'camera', 'wechat-image']) {
-            open();
-            finishHiding();
-            page.onImageSourceSelect({ detail: { source } });
-            assert.equal(page.data.imageSheetVisible, false);
-            assert.deepEqual(calls.slice(-3), ['hide', 'show', source]);
-            assert.equal(picker.count, 9);
-        }
-        open();
+        open('scan');
         page.onHide();
         finishHiding();
         assert.equal(page.data.imageSheetVisible, false);
         assert.deepEqual(calls.slice(-2), ['hide', 'show']);
-        open();
+        open('scan');
         finishHiding();
         page.onHide();
         assert.equal(page.data.imageSheetVisible, false);
@@ -257,23 +257,23 @@ test('continuous preview tracks the visible sheet and supports scan additions an
     assert.equal(editor.data.draftSheet.width, editor.data.draftSheet.height);
     editor.onChangeMargin(event({}, 20));
     editor.onCloseMargins();
-    assert.equal(editor.data.currentPage.margins.top, 10);
+    assert.equal(editor.data.currentPage.margins.top, 0);
     editor.onOpenMargins();
     editor.onSelectMargin(event({ side: 'left' }));
     editor.onChangeMargin(event({ delta: 1 }));
     editor.onApplyMargins(event({ scope: 'current' }));
-    assert.deepEqual(editor.data.pages.map(page => page.margins.left), [10, 11]);
+    assert.deepEqual(editor.data.pages.map(page => page.margins.left), [0, 1]);
     editor.onOpenMargins();
     editor.onChangeMargin(event({}, 0));
     editor.onApplyMargins(event({ scope: 'all' }));
     for (const page of editor.data.pages) {
-        assert.deepEqual(page.margins, { top: 0, left: 11, bottom: 10, right: 10 });
+        assert.deepEqual(page.margins, { top: 0, left: 1, bottom: 0, right: 0 });
         assert.equal(editor.data.sheets[1].area.style, editor.data.draftSheet.area.style);
     }
     editor.onOpenMargins();
     editor.onResetMargins();
-    assert.equal(editor.data.draftMargins.left, 10);
-    assert.equal(editor.data.currentPage.margins.left, 11);
+    assert.equal(editor.data.draftMargins.left, 0);
+    assert.equal(editor.data.currentPage.margins.left, 1);
     editor.onCloseMargins();
     editor.setData({ singleScan: true });
     editor.onAddPages();
@@ -326,21 +326,22 @@ test('continuous preview tracks the visible sheet and supports scan additions an
     assert.equal(editor.data.sheetIndex, 0);
 });
 
-test('A4 layout fits exact heights, starts overflowing images on a new sheet and respects edits', () => {
-    const { layoutPages } = require('../utils/scan-pages');
-    const a = { width: 190, height: 100 };
-    const b = { width: 190, height: 177 };
+test('A4 layout defaults to zero margins, fits exact heights, and respects edits', () => {
+    const { layoutPages, DEFAULT_MARGINS } = require('../utils/scan-pages');
+    assert.deepEqual(DEFAULT_MARGINS, { top: 0, bottom: 0, left: 0, right: 0 });
+    const a = { width: 210, height: 100 };
+    const b = { width: 210, height: 197 };
     const individual = layoutPages([a, b, a]);
-    assert.deepEqual(individual.map(p => p.height), [840, 1379, 840]);
-    assert.equal(individual[0].items[0].y, 70);
-    assert.equal(individual[0].height - individual[0].items[0].height, 140);
+    assert.deepEqual(individual.map(p => p.height), [700, 1379, 700]);
+    assert.equal(individual[0].items[0].y, 0);
+    assert.equal(individual[0].height - individual[0].items[0].height, 0);
     const sheets = layoutPages([a, b, a], true);
     assert.deepEqual(sheets.map(sheet => sheet.items.map(item => item.index)), [[0, 1], [2]]);
-    assert.equal(sheets[0].items[0].y, 70);
-    assert.equal(sheets[0].items[1].y, 770);
-    assert.equal(sheets[1].items[0].y, 70);
-    assert.equal(layoutPages([a, { ...b, height: 178 }], true).length, 2);
-    assert.equal(layoutPages([a, { ...b, height: 200, crop: { bottom: 25 } }], true).length, 1);
+    assert.equal(sheets[0].items[0].y, 0);
+    assert.equal(sheets[0].items[1].y, 700);
+    assert.equal(sheets[1].items[0].y, 0);
+    assert.equal(layoutPages([a, { ...b, height: 198 }], true).length, 2);
+    assert.equal(layoutPages([a, { ...b, height: 220, crop: { bottom: 25 } }], true).length, 1);
     assert.equal(layoutPages([a, { ...a, rotation: 90 }], true).length, 2);
     const tall = layoutPages([{ width: 100, height: 500 }], true)[0];
     assert.equal(tall.items[0].height, tall.area.height);
@@ -458,16 +459,57 @@ test('files page matches Qingzhu ID photo 5-day cloud retention orders pattern',
     assert.match(markup, /\/assets\/images\/empty-files\.png/);
     assert.ok(fs.existsSync(path.join(root, 'assets/images/empty-files.png')));
     assert.match(markup, /暂无文件/);
-    assert.match(markup, /保留至 \{\{item\.expiresText\}\}/);
+    assert.doesNotMatch(markup, /保留至|fileCount|可分享|提取|order-footer|skeleton-footer/);
+    assert.match(markup, /\{\{item\.title\}\}<\/text>\s*<text[^>]*class="order-category">\{\{item\.category\}\}/);
+    assert.match(markup, /\{\{item\.createdText\}\}<\/text>\s*<view class="order-actions">/);
     assert.match(markup, /bindtap="onPreview"/);
-    assert.match(markup, /bindtap="onExtract"/);
+    assert.match(markup, /bindtap="onShare">分享/);
     assert.match(styles, /\.state-illustration\s*\{[^}]*width:\s*360rpx;[^}]*height:\s*220rpx;/);
     assert.match(styles, /\.files-page\s*\{[^}]*background:\s*linear-gradient\(180deg, #DFF3E8 0%, #ECF7F1 330rpx, #E7F3EC 100%\);/);
     assert.match(script, /orderApi\.listOrders/);
     assert.match(script, /orderApi\.downloadFile/);
+    assert.match(script, /computeSkeletonRows/);
     assert.match(script, /auth\.isSignedIn/);
     assert.match(script, /wx\.openDocument/);
     assert.match(script, /wx\.shareFileMessage/);
+});
+
+test('file cards open documents and share the selected file or image using WeChat', async t => {
+    const orderApi = require('../utils/order-api');
+    const original = { wx: global.wx, Page: global.Page, download: orderApi.downloadFile };
+    let page, menu;
+    const calls = [];
+    t.after(() => {
+        global.wx = original.wx;
+        global.Page = original.Page;
+        orderApi.downloadFile = original.download;
+    });
+    global.Page = definition => { page = definition; };
+    require('../pages/files/files');
+    page.setData = data => Object.assign(page.data, data);
+    orderApi.downloadFile = async url => url;
+    global.wx = {
+        showLoading() {}, hideLoading() {},
+        getFileSystemManager: () => ({ unlink() {} }),
+        openDocument(opts) { calls.push(['open', opts.filePath]); opts.complete(); },
+        shareFileMessage(opts) { calls.push(['file', opts.fileName]); opts.complete(); },
+        showShareImageMenu(opts) { calls.push(['image', opts.path]); opts.complete(); },
+        showActionSheet(opts) { menu = opts; },
+    };
+    const event = { currentTarget: { dataset: { id: 'doc' } } };
+    const files = [{ filename: '扫描.pdf', url: 'one.pdf', extension: 'pdf' }];
+    page.data.orders = [{ id: 'doc', files }];
+    await page.onPreview(event);
+    await page.onShare(event);
+    for (let i = 1; i < 7; i++) {
+        files.push({ filename: i + '.jpg', url: i + '.jpg', extension: 'jpg' });
+    }
+    page.onShare(event);
+    assert.equal(menu.itemList.length, 6);
+    menu.success({ tapIndex: 5 });
+    await menu.success({ tapIndex: 1 });
+    assert.deepEqual(calls, [['open', 'one.pdf'], ['file', '扫描.pdf'], ['image', '6.jpg']]);
+    assert.equal(page.data.busy, false);
 });
 
 test('local file records persist metadata and clean the saved file', async (t) => {
@@ -513,7 +555,8 @@ test('Mine and Settings pages match Qingzhu ID photo login, profile setup sheet 
     assert.match(mineMarkup, /open-type="chooseAvatar"/);
     assert.match(mineMarkup, /type="nickname"/);
     assert.match(mineMarkup, /onOpenSettings/);
-    assert.match(mineStyles, /linear-gradient\(125deg, #3D8C64, #56AF7E\)/);
+    assert.match(mineStyles, /\.profile-hero\s*\{[^}]*background:\s*#FFFFFF;/);
+    assert.match(mineStyles, /\.menu-card\s*\{[^}]*border-radius:\s*0;/);
     assert.match(mineScript, /auth\.loginWithWechat/);
     assert.match(mineScript, /auth\.updateProfile/);
     assert.match(settingsMarkup, /退出登录/);
@@ -523,9 +566,11 @@ test('Mine and Settings pages match Qingzhu ID photo login, profile setup sheet 
     assert.equal(appConfig.PDF_API_BASE, 'https://recombyn.com');
 });
 
-test('PDF tools page routes all conversion and PDF operations exclusively through Duhui 23731', () => {
+test('PDF tools page routes all conversion and PDF operations exclusively through Duhui 23731 without top intro card', () => {
     const markup = read('pages/pdf/pdf.wxml');
     const script = read('pages/pdf/pdf.js');
+    assert.doesNotMatch(markup, /class="tool-intro"/);
+    assert.match(markup, /选择多张图片/);
     assert.match(script, /pdfTools\.getTool\(options\.mode\)/);
     assert.match(script, /pdfClient\.convert/);
     assert.match(script, /pdfClient\.convertMany/);
@@ -533,6 +578,7 @@ test('PDF tools page routes all conversion and PDF operations exclusively throug
     assert.match(script, /pdfUserPassword/);
     assert.match(script, /watermarkText/);
     assert.match(script, /pageRanges/);
+    assert.match(script, /ocrMode/);
     assert.match(markup, /扫描版 OCR 识别/);
     assert.match(markup, /文档打开密码/);
     assert.match(markup, /水印文字/);

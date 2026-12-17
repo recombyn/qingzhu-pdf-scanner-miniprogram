@@ -10,7 +10,7 @@ Page({
 
     onToolTap(event) {
         const action = event.currentTarget.dataset.action;
-        if (action === 'scan' || action === 'image-pdf') return this.onChooseImages(action);
+        if (action === 'scan') return this.onChooseImages('scan');
         wx.navigateTo({ url: '/pages/pdf/pdf?mode=' + action });
     },
 

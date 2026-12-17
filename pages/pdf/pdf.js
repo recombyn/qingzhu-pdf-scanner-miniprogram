@@ -10,6 +10,7 @@ const OCR_MODES = ['ocr', 'ocr-excel', 'pdf-word', 'pdf-excel', 'pdf-txt', 'pdf-
 Page({
     data: {
         mode: 'merge',
+        multiFile: true,
         outputFormat: 'pdf',
         duhuiOptions: {},
         title: 'PDF合并',
@@ -46,6 +47,7 @@ Page({
         const mode = tool.key;
         const actionLabels = {
             merge: '合并并保存',
+            'image-pdf': '转为 PDF',
             split: '拆分并保存',
             'extract-pages': '提取并保存',
             compress: '压缩并保存',
@@ -61,12 +63,14 @@ Page({
             compress: '体积优化',
 
         };
+        const multiFile = mode === 'merge' || mode === 'image-pdf';
         const supportsOcr = OCR_MODES.includes(mode);
         const acceptsImage = (tool.extensions || []).some(function (ext) {
             return ['jpg', 'jpeg', 'png', 'webp'].includes(String(ext).toLowerCase());
         });
         this.setData({
             mode,
+            multiFile,
             outputFormat: tool.outputFormat || 'pdf',
             duhuiOptions: tool.duhuiOptions || {},
             title: tool.label,
@@ -80,7 +84,7 @@ Page({
             needsWatermark: !!tool.needsWatermark,
             supportsOcr,
             ocrEnabled: mode === 'ocr' || mode === 'ocr-excel',
-            sourceSheetMode: acceptsImage ? 'ocr' : 'file',
+            sourceSheetMode: mode === 'image-pdf' ? 'image' : (acceptsImage ? 'ocr' : 'file'),
         });
         wx.setNavigationBarTitle({ title: tool.label });
     },
@@ -98,7 +102,11 @@ Page({
         const source = event.detail && event.detail.source;
         this.setData({ sourceSheetVisible: false });
         if (source === 'wechat-file') {
-            this.onChooseMessageFiles();
+            this.onChooseMessageFiles('file');
+            return;
+        }
+        if (source === 'wechat-image') {
+            this.onChooseMessageFiles('image');
             return;
         }
         if (source === 'camera' || source === 'album') {
@@ -144,27 +152,42 @@ Page({
                 sizeText: formatSize(file.size),
             };
         });
-        if (this.data.mode !== 'merge') this.setData({ selectedFile: files[0] });
-        else this.setData({ files: this.data.files.concat(files) });
+        if (!this.data.multiFile) {
+            this.setData({ selectedFile: files[0] });
+            return;
+        }
+        const limit = this.data.mode === 'image-pdf' ? 30 : 9;
+        const merged = this.data.files.concat(files);
+        if (merged.length > limit) {
+            wx.showToast({ title: '最多选择 ' + limit + (this.data.mode === 'image-pdf' ? ' 张图片' : ' 个文件'), icon: 'none' });
+        }
+        this.setData({ files: merged.slice(0, limit) });
     },
 
     onChooseLocalImage(sourceType) {
         const page = this;
+        const isMulti = this.data.mode === 'image-pdf';
+        const remaining = isMulti ? Math.max(1, 30 - this.data.files.length) : 1;
         wx.chooseMedia({
-            count: 1,
+            count: isMulti ? Math.min(9, remaining) : 1,
             mediaType: ['image'],
             sourceType: [sourceType],
             sizeType: ['original'],
             success(result) {
-                const file = (result.tempFiles || [])[0];
-                if (!file || !file.tempFilePath) return;
-                const extMatch = file.tempFilePath.match(/\.([a-z0-9]+)$/i);
-                const ext = (extMatch && extMatch[1].toLowerCase()) || 'jpg';
-                page.applyPickedFiles([{
-                    name: (sourceType === 'camera' ? '拍照文档.' : '本地图片.') + ext,
-                    path: file.tempFilePath,
-                    size: Number(file.size || 0),
-                }]);
+                const picked = (result.tempFiles || []).filter(function (file) {
+                    return file && file.tempFilePath;
+                }).map(function (file, index) {
+                    const extMatch = file.tempFilePath.match(/\.([a-z0-9]+)$/i);
+                    const ext = (extMatch && extMatch[1].toLowerCase()) || 'jpg';
+                    const seq = page.data.files.length + index + 1;
+                    return {
+                        name: (sourceType === 'camera' ? '拍照图片-' : '图片-') + seq + '.' + ext,
+                        path: file.tempFilePath,
+                        size: Number(file.size || 0),
+                    };
+                });
+                if (!picked.length) return;
+                page.applyPickedFiles(picked);
             },
             fail(error) {
                 if (error && /cancel/i.test(error.errMsg || '')) return;
@@ -173,21 +196,33 @@ Page({
         });
     },
 
-    onChooseMessageFiles() {
+    onChooseMessageFiles(pickerType) {
         const page = this;
+        const type = pickerType || 'file';
         const extensions = fileFilter.normalizeExtensions(this.data.fileExtensions);
-        wx.chooseMessageFile({
-            count: this.data.mode === 'merge' ? 9 : 1,
-            type: 'file',
-            extension: extensions,
+        const options = {
+            count: this.data.multiFile ? 9 : 1,
+            type,
             success(result) {
-                page.applyPickedFiles(result.tempFiles || []);
+                const list = (result.tempFiles || []).map(function (file, index) {
+                    if (file.name) return file;
+                    const extMatch = String(file.path || '').match(/\.([a-z0-9]+)$/i);
+                    const ext = (extMatch && extMatch[1].toLowerCase()) || 'jpg';
+                    return Object.assign({}, file, {
+                        name: '微信图片-' + (page.data.files.length + index + 1) + '.' + ext,
+                    });
+                });
+                page.applyPickedFiles(list);
             },
             fail(error) {
                 if (error && /cancel/i.test(error.errMsg || '')) return;
                 wx.showToast({ title: '无法读取 ' + page.data.sourceFormat + ' 文件', icon: 'none' });
             },
-        });
+        };
+        if (type === 'file') {
+            options.extension = extensions;
+        }
+        wx.chooseMessageFile(options);
     },
 
     onChooseFiles() {
@@ -240,7 +275,11 @@ Page({
             wx.showToast({ title: '至少选择两个 PDF', icon: 'none' });
             return;
         }
-        if (mode !== 'merge' && !this.data.selectedFile) {
+        if (mode === 'image-pdf' && !this.data.files.length) {
+            wx.showToast({ title: '请至少选择一张图片', icon: 'none' });
+            return;
+        }
+        if (!this.data.multiFile && !this.data.selectedFile) {
             wx.showToast({
                 title: '请选择需要处理的 ' + this.data.sourceFormat,
                 icon: 'none',
@@ -300,13 +339,22 @@ Page({
                     sourceFormat: 'pdf',
                     outputFormat: 'pdf',
                 });
+            } else if (mode === 'image-pdf') {
+                const firstName = this.data.files[0].name.replace(/\.[a-z0-9]+$/i, '') + '-转PDF';
+                converted = await pdfClient.convertMany(this.data.files, {
+                    name: firstName,
+                    title: this.data.title + ' · ' + this.data.files.length + '张图片',
+                    category: this.data.title,
+                    sourceFormat: 'img',
+                    outputFormat: 'pdf',
+                });
             } else {
                 const customOptions = Object.assign({}, this.data.duhuiOptions || {});
                 if (normalizedRange) {
                     customOptions.pageRanges = normalizedRange;
                 }
                 if (this.data.supportsOcr && this.data.ocrEnabled) {
-                    customOptions.ocr = true;
+                    customOptions.ocrMode = 'auto';
                     customOptions.ocrLanguage = 'zh-CN';
                 }
                 if (this.data.needsPassword) {

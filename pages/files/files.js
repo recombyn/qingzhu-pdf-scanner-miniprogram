@@ -33,9 +33,26 @@ function decorate(order) {
     return Object.assign({}, order, {
         files,
         createdText: formatDate(order.createdAt),
-        expiresText: formatDate(order.expiresAt),
-        fileCount: files.length,
     });
+}
+
+function computeSkeletonRows() {
+    let windowHeight = 760;
+    let windowWidth = 375;
+    try {
+        const info = typeof wx !== 'undefined' && typeof wx.getWindowInfo === 'function'
+            ? wx.getWindowInfo()
+            : (typeof wx !== 'undefined' && typeof wx.getSystemInfoSync === 'function' ? wx.getSystemInfoSync() : null);
+        if (info && Number(info.windowHeight) > 0) windowHeight = Number(info.windowHeight);
+        if (info && Number(info.windowWidth) > 0) windowWidth = Number(info.windowWidth);
+    } catch (error) {
+        // use fallback viewport
+    }
+    const pxPerRpx = windowWidth / 750;
+    const noticePx = 96 * pxPerRpx;
+    const cardPx = 286 * pxPerRpx;
+    const count = Math.max(4, Math.min(12, Math.ceil((windowHeight - noticePx) / cardPx) + 1));
+    return Array.from({ length: count }, function (_, index) { return index + 1; });
 }
 
 Page({
@@ -45,7 +62,11 @@ Page({
         errorText: '',
         retentionDays: 5,
         busy: false,
-        skeletonRows: [1, 2],
+        skeletonRows: [1, 2, 3, 4, 5],
+    },
+
+    onLoad() {
+        this.setData({ skeletonRows: computeSkeletonRows() });
     },
 
     onShow() {
@@ -92,44 +113,43 @@ Page({
         return this.data.orders.find(function (order) { return order.id === id; });
     },
 
-    async openSingleFile(file) {
+    async handleFile(file, share = false) {
         if (!file || this.data.busy) return;
         const ext = String(file.extension || '').toLowerCase();
-        if (fileFilter.IMAGE_EXTENSIONS.includes(ext)) {
+        const image = fileFilter.IMAGE_EXTENSIONS.includes(ext);
+        if (!share && image) {
             wx.previewImage({ current: file.url, urls: [file.url] });
             return;
         }
         this.setData({ busy: true });
-        wx.showLoading({ title: '正在打开', mask: true });
+        wx.showLoading({ title: share ? '正在准备分享' : '正在打开', mask: true });
+        let filePath;
         try {
-            const localPath = await orderApi.downloadFile(file.url, file.filename);
-            wx.hideLoading();
-            const openable = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'];
-            if (openable.includes(ext)) {
-                await new Promise(function (resolve, reject) {
-                    wx.openDocument({
-                        filePath: localPath,
-                        fileType: ext,
-                        showMenu: true,
-                        success: resolve,
-                        fail: reject,
-                    });
-                });
-            } else {
-                wx.shareFileMessage({
-                    filePath: localPath,
-                    fileName: file.filename,
-                    fail(error) {
-                        if (error && /cancel/i.test(error.errMsg || '')) return;
-                        wx.showToast({ title: '请点击「提取文件」转发保存', icon: 'none' });
-                    },
-                });
-            }
+            filePath = await orderApi.downloadFile(file.url, file.filename);
         } catch (error) {
             wx.hideLoading();
-            wx.showToast({ title: error && error.message || '文件打开失败', icon: 'none' });
-        } finally {
             this.setData({ busy: false });
+            wx.showToast({ title: error.message || '文件下载失败', icon: 'none' });
+            return;
+        }
+        wx.hideLoading();
+        const preview = !share && ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'].includes(ext);
+        const options = {
+            fail(error) {
+                if (/cancel/i.test(error.errMsg || '')) return;
+                wx.showToast({ title: preview ? '文件打开失败' : '分享失败，请稍后重试', icon: 'none' });
+            },
+            complete: () => {
+                this.setData({ busy: false });
+                if (!preview) wx.getFileSystemManager().unlink({ filePath, fail() {} });
+            },
+        };
+        if (preview) {
+            wx.openDocument({ filePath, fileType: ext, showMenu: true, ...options });
+        } else if (image) {
+            wx.showShareImageMenu({ path: filePath, ...options });
+        } else {
+            wx.shareFileMessage({ filePath, fileName: file.filename, ...options });
         }
     },
 
@@ -137,56 +157,35 @@ Page({
         const order = this.findOrder(event.currentTarget.dataset.id);
         const fileId = event.currentTarget.dataset.fileId;
         const file = order && order.files.find(function (item) { return item.id === fileId; });
-        this.openSingleFile(file);
+        return this.handleFile(file);
     },
 
     onPreview(event) {
         const order = this.findOrder(event.currentTarget.dataset.id);
-        if (!order || !order.files.length) return;
-        this.openSingleFile(order.files[0]);
+        if (order) return this.handleFile(order.files[0]);
     },
 
-    async onExtract(event) {
+    onShare(event) {
         if (this.data.busy) return;
         const order = this.findOrder(event.currentTarget.dataset.id);
         if (!order || !order.files.length) return;
-        const first = order.files[0];
-        const allImages = order.files.every(function (file) {
-            return fileFilter.IMAGE_EXTENSIONS.includes(String(file.extension || '').toLowerCase());
-        });
+        if (order.files.length === 1) return this.handleFile(order.files[0], true);
+        this.chooseShareFile(order.files, 0);
+    },
 
-        this.setData({ busy: true });
-        wx.showLoading({ title: '正在提取文件', mask: true });
-        try {
-            if (allImages) {
-                for (const file of order.files) {
-                    const localPath = await orderApi.downloadFile(file.url, file.filename);
-                    await new Promise(function (resolve, reject) {
-                        wx.saveImageToPhotosAlbum({ filePath: localPath, success: resolve, fail: reject });
-                    });
-                }
-                wx.hideLoading();
-                wx.showToast({
-                    title: order.files.length > 1 ? '图片已全部保存到相册' : '图片已保存到相册',
-                    icon: 'success',
-                });
-            } else {
-                const localPath = await orderApi.downloadFile(first.url, first.filename);
-                wx.hideLoading();
-                wx.shareFileMessage({
-                    filePath: localPath,
-                    fileName: first.filename,
-                    fail(error) {
-                        if (error && /cancel/i.test(error.errMsg || '')) return;
-                        wx.showToast({ title: '文件提取失败，请稍后重试', icon: 'none' });
-                    },
-                });
-            }
-        } catch (error) {
-            wx.hideLoading();
-            wx.showToast({ title: error && error.message || '文件提取失败', icon: 'none' });
-        } finally {
-            this.setData({ busy: false });
-        }
+    chooseShareFile(files, start) {
+        // 微信操作菜单最多六项，多文件时为翻页预留一项。
+        const batch = files.length > 6 ? files.slice(start, start + 5) : files;
+        const itemList = batch.map(file => file.filename);
+        const next = start + batch.length;
+        if (files.length > 6) itemList.push(next < files.length ? '下一页' : '回到第一页');
+        wx.showActionSheet({
+            alertText: '选择要分享的文件',
+            itemList,
+            success: ({ tapIndex }) => {
+                if (tapIndex === batch.length) return this.chooseShareFile(files, next < files.length ? next : 0);
+                return this.handleFile(batch[tapIndex], true);
+            },
+        });
     },
 });

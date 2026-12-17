@@ -6,19 +6,18 @@ const {
     createDuhuiClient,
 } = require('../server/duhui-convert');
 
-test('Tencent Cloud Market 23731 HMAC-SHA1 signature header matches gateway specification', () => {
+test('Tencent Cloud Market 23731 JSON HMAC-SHA1 Authorization header matches gateway specification', () => {
     const headers = buildTencentMarketHeaders(
         'AKID_TEST_ID',
         'SECRET_TEST_KEY',
         'market',
         'Thu, 17 Dec 2026 05:00:00 GMT'
     );
-    assert.equal(headers['X-Date'], 'Thu, 17 Dec 2026 05:00:00 GMT');
-    assert.equal(headers['X-Source'], 'market');
-    assert.match(
-        headers.Authorization,
-        /^hmac id="AKID_TEST_ID", algorithm="hmac-sha1", headers="x-date x-source", signature="[A-Za-z0-9+/=]+"$/
-    );
+    const parsed = JSON.parse(headers.Authorization);
+    assert.equal(parsed.id, 'AKID_TEST_ID');
+    assert.equal(parsed['x-date'], 'Thu, 17 Dec 2026 05:00:00 GMT');
+    assert.match(parsed.signature, /^[A-Za-z0-9+/=]+$/);
+    assert.ok(headers['request-id']);
 });
 
 test('Duhui 23731 client submits async task, polls until Done and downloads converted file', async () => {
@@ -77,7 +76,13 @@ test('Duhui 23731 client submits async task, polls until Done and downloads conv
     assert.equal(output.files[0].extension, 'docx');
     assert.equal(Buffer.from(output.files[0].data, 'base64').toString(), 'mock-docx-content');
     assert.equal(calls.length, 4);
-    assert.match(calls[0].headers.Authorization, /algorithm="hmac-sha1"/);
+    const authJson = JSON.parse(calls[0].headers.Authorization);
+    assert.equal(authJson.id, 'AKID_DEMO');
+    assert.match(authJson.signature, /^[A-Za-z0-9+/=]+$/);
+    const submittedBody = JSON.parse(calls[0].body);
+    assert.equal(submittedBody.options.ocrMode, 'auto');
+    assert.equal(submittedBody.options.ocr, undefined);
+    assert.equal(submittedBody.type, undefined);
 });
 
 test('Duhui 23731 client supports multi-file input array for merge and scan-to-PDF', async () => {

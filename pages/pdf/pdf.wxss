@@ -31,7 +31,7 @@
     overflow: hidden;
     color: #1A2A21;
     font-family: "STSong", "Songti SC", serif;
-    font-size: 40rpx;
+    font-size: 31rpx;
     font-weight: 700;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -57,7 +57,7 @@
     align-items: center;
     flex-direction: column;
     justify-content: center;
-    margin-top: 22rpx;
+    margin-top: 0;
     border: 2rpx dashed #BED6C8;
     border-radius: 26rpx;
     background: #F8FCF9;
@@ -94,7 +94,7 @@
 }
 
 .workspace-card {
-    margin-top: 22rpx;
+    margin-top: 0;
     padding: 24rpx;
     border: 1rpx solid #E3EBE6;
     border-radius: 22rpx;
@@ -152,6 +152,14 @@
     width: 56rpx;
     height: 56rpx;
     flex: none;
+}
+
+.file-thumb {
+    width: 64rpx;
+    height: 64rpx;
+    flex: none;
+    border-radius: 10rpx;
+    background: #EFF4F1;
 }
 
 .selected-document {

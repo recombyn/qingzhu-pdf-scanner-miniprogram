@@ -1,5 +1,5 @@
 {
-  "navigationBarTitleText": "我的",
-  "navigationStyle": "custom",
-  "navigationBarTextStyle": "white"
+    "navigationBarTitleText": "我的",
+    "navigationStyle": "custom",
+    "navigationBarTextStyle": "black"
 }
