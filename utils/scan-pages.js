@@ -1,4 +1,54 @@
+const documentScan = require('./document-scan');
+const pdfClient = require('./pdf-client');
 const MAX_SIDE = 2200;
+const PAPER = { width: 210, height: 297 };
+const DEFAULT_MARGINS = { top: 10, bottom: 10, left: 10, right: 10 };
+const MAX_MARGIN = 60;
+
+const PIXELS_PER_MM = Math.floor(MAX_SIDE / PAPER.height);
+const SHEET_WIDTH = PAPER.width * PIXELS_PER_MM;
+const SHEET_HEIGHT = PAPER.height * PIXELS_PER_MM;
+
+function boxStyle(box, sheet) {
+    return 'left:' + box.x / sheet.width * 100 + '%;top:' + box.y / sheet.height * 100
+        + '%;width:' + box.width / sheet.width * 100 + '%;height:' + box.height / sheet.height * 100 + '%;';
+}
+
+// 默认一图一页，纸张高度等于图片等比缩放后的高度加上下边距。
+// 只有用户主动选择拼页时才使用 A4 的高度限制。
+function layoutPages(pages, combine = false) {
+    const sheets = [];
+    let sheet;
+    let cursor;
+    pages.forEach((page, index) => {
+        const source = imageGeometry(page);
+        const ratio = source.height / source.width;
+        if (!combine || !sheet || cursor + sheet.area.width * ratio > sheet.area.y + sheet.area.height + 1e-7) {
+            const margins = page.margins || DEFAULT_MARGINS;
+            const x = margins.left * PIXELS_PER_MM;
+            const y = margins.top * PIXELS_PER_MM;
+            const width = SHEET_WIDTH - x - margins.right * PIXELS_PER_MM;
+            const bottom = margins.bottom * PIXELS_PER_MM;
+            const height = combine ? SHEET_HEIGHT : Math.max(1, Math.round(width * ratio)) + y + bottom;
+            const area = { x, y, width, height: height - y - bottom };
+            sheet = {
+                first: index, margins, area, items: [], width: SHEET_WIDTH, height,
+                style: 'padding-top:' + height / SHEET_WIDTH * 100 + '%;',
+            };
+            area.style = boxStyle(area, sheet);
+            sheets.push(sheet);
+            cursor = y;
+        }
+        const area = sheet.area;
+        const width = combine ? Math.min(area.width, area.height / ratio) : area.width;
+        const height = combine ? width * ratio : area.height;
+        const item = { index, x: area.x + (area.width - width) / 2, y: cursor, width, height };
+        item.style = boxStyle(item, sheet);
+        sheet.items.push(item);
+        cursor += height;
+    });
+    return sheets;
+}
 
 function getImageInfo(src) {
     return new Promise(function (resolve, reject) {
@@ -27,11 +77,11 @@ function clampByte(value) {
     return Math.max(0, Math.min(255, Math.round(value)));
 }
 
-function enhancePixels(context, width, height, filter) {
+function enhancePixels(context, width, height, filter, x = 0, y = 0) {
     if (!filter || filter === 'original') return;
     let imageData;
     try {
-        imageData = context.getImageData(0, 0, width, height);
+        imageData = context.getImageData(x, y, width, height);
     } catch (error) {
         return;
     }
@@ -76,15 +126,14 @@ function enhancePixels(context, width, height, filter) {
             }
         }
     }
-    context.putImageData(imageData, 0, 0);
+    context.putImageData(imageData, x, y);
 }
 
-async function processPage(page) {
-    if (typeof wx.createOffscreenCanvas !== 'function') {
-        throw new Error('当前微信版本不支持本地扫描增强');
+function imageGeometry(page) {
+    if (page.processedPath) {
+        return { width: page.processedWidth, height: page.processedHeight };
     }
-    const sourcePath = page.sourcePath || page.path;
-    const info = await getImageInfo(sourcePath);
+    const info = page;
     const rotation = normalizeRotation(page.rotation);
     const crop = page.crop || {};
     const left = Math.max(0, Math.min(80, Number(crop.left) || 0)) / 100;
@@ -97,31 +146,49 @@ async function processPage(page) {
     const sourceHeight = info.height * validHeightRatio;
     const rotatedWidth = rotation === 90 || rotation === 270 ? sourceHeight : sourceWidth;
     const rotatedHeight = rotation === 90 || rotation === 270 ? sourceWidth : sourceHeight;
-    const scale = Math.min(1, MAX_SIDE / Math.max(rotatedWidth, rotatedHeight));
-    const width = Math.max(1, Math.round(rotatedWidth * scale));
-    const height = Math.max(1, Math.round(rotatedHeight * scale));
+    return {
+        rotation, width: rotatedWidth, height: rotatedHeight,
+        crop: [info.width * left, info.height * top, sourceWidth, sourceHeight],
+    };
+}
+
+function whiteCanvas(width, height) {
+    if (typeof wx.createOffscreenCanvas !== 'function') {
+        throw new Error('当前微信版本不支持本地扫描增强');
+    }
     const canvas = wx.createOffscreenCanvas({ type: '2d', width, height });
     const context = canvas.getContext('2d');
-    const image = await loadImage(canvas, sourcePath);
-
     context.fillStyle = '#FFFFFF';
     context.fillRect(0, 0, width, height);
-    context.translate(width / 2, height / 2);
-    context.rotate(rotation * Math.PI / 180);
-    context.drawImage(
-        image,
-        info.width * left,
-        info.height * top,
-        sourceWidth,
-        sourceHeight,
-        -sourceWidth * scale / 2,
-        -sourceHeight * scale / 2,
-        sourceWidth * scale,
-        sourceHeight * scale
-    );
-    context.setTransform(1, 0, 0, 1, 0, 0);
-    enhancePixels(context, width, height, page.filter);
+    return canvas;
+}
 
+async function drawImage(canvas, page, box) {
+    const context = canvas.getContext('2d');
+    if (page.processedPath) {
+        const ready = await loadImage(canvas, page.processedPath);
+        context.drawImage(ready, box.x, box.y, box.width, box.height);
+        return;
+    }
+    const source = imageGeometry(page);
+    const image = await loadImage(canvas, page.sourcePath);
+    const { x, y, width, height } = box;
+    const sideways = source.rotation === 90 || source.rotation === 270;
+    const w = sideways ? height : width;
+    const h = sideways ? width : height;
+    context.translate(x + width / 2, y + height / 2);
+    context.rotate(source.rotation * Math.PI / 180);
+    context.drawImage(image, ...source.crop, -w / 2, -h / 2, w, h);
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    // 同一页各张图的滤镜互不影响。
+    const left = Math.round(x);
+    const top = Math.round(y);
+    const pixelWidth = Math.round(x + width) - left;
+    const pixelHeight = Math.round(y + height) - top;
+    if (pixelWidth && pixelHeight) enhancePixels(context, pixelWidth, pixelHeight, page.filter, left, top);
+}
+
+async function saveCanvas(canvas, width, height) {
     const path = await new Promise(function (resolve, reject) {
         wx.canvasToTempFilePath({
             canvas,
@@ -137,24 +204,86 @@ async function processPage(page) {
             fail() { reject(new Error('扫描页面生成失败')); },
         });
     });
-    return { path, width, height, filter: page.filter || 'original' };
+    return { path, width, height };
 }
 
-async function processPages(pages, onProgress, shouldCancel) {
-    const output = [];
-    for (let index = 0; index < pages.length; index += 1) {
-        if (typeof shouldCancel === 'function' && shouldCancel()) {
-            const error = new Error('已取消处理');
-            error.cancelled = true;
-            throw error;
+async function sourcePixels(page, maxSide) {
+    const scale = Math.min(1, maxSide / Math.max(page.width, page.height));
+    const width = Math.max(1, Math.round(page.width * scale));
+    const height = Math.max(1, Math.round(page.height * scale));
+    const canvas = whiteCanvas(width, height);
+    const context = canvas.getContext('2d');
+    const image = await loadImage(canvas, page.sourcePath);
+    context.drawImage(image, 0, 0, width, height);
+    return context.getImageData(0, 0, width, height);
+}
+
+async function detectDocument(page) {
+    return documentScan.detectCorners(await sourcePixels(page, 384));
+}
+
+async function processPage(page, cancelled) {
+    // 重新编辑始终从原始图采样，避免重复裁切和增强。
+    page = { ...page, processedPath: '' };
+    if (page.corners && page.corners.some((p, i) =>
+        p.x !== documentScan.FULL[i].x || p.y !== documentScan.FULL[i].y)) {
+        const corrected = await pdfClient.correctImage(page.sourcePath, page.corners);
+        try {
+            if (cancelled && cancelled()) throw Object.assign(new Error('已取消处理'), { cancelled: true });
+            return await renderImage({
+                ...page, sourcePath: corrected.path, width: corrected.width, height: corrected.height,
+            });
+        } finally {
+            wx.getFileSystemManager().unlink({ filePath: corrected.path, fail() {} });
         }
-        if (typeof onProgress === 'function') onProgress(index + 1, pages.length);
-        output.push(await processPage(pages[index]));
+    }
+    return renderImage(page);
+}
+
+async function renderImage(page) {
+    const source = imageGeometry(page);
+    const scale = Math.min(1, MAX_SIDE / Math.max(source.width, source.height));
+    const width = Math.max(1, Math.round(source.width * scale));
+    const height = Math.max(1, Math.round(source.height * scale));
+    const canvas = whiteCanvas(width, height);
+    await drawImage(canvas, page, { x: 0, y: 0, width, height });
+    return saveCanvas(canvas, width, height);
+}
+
+async function processPages(pages, sheets, onProgress, shouldCancel) {
+    const output = [];
+    let current = 0;
+    for (const sheet of sheets) {
+        // 限制长图画布尺寸，预览与导出保持相同宽高比。
+        const scale = Math.min(1, 4096 / sheet.height);
+        const width = Math.max(1, Math.round(sheet.width * scale));
+        const height = Math.round(sheet.height * scale);
+        const canvas = whiteCanvas(width, height);
+        for (const item of sheet.items) {
+            if (shouldCancel && shouldCancel()) {
+                const error = new Error('已取消处理');
+                error.cancelled = true;
+                throw error;
+            }
+            if (onProgress) onProgress(++current);
+            const box = {
+                x: item.x * scale, y: item.y * scale,
+                width: item.width * scale, height: item.height * scale,
+            };
+            await drawImage(canvas, pages[item.index], box);
+        }
+        output.push(await saveCanvas(canvas, width, height));
     }
     return output;
 }
 
 module.exports = {
+    PAPER,
+    DEFAULT_MARGINS,
+    MAX_MARGIN,
+    getImageInfo,
+    detectDocument,
+    layoutPages,
     processPage,
     processPages,
     enhancePixels,

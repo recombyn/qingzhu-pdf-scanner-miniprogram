@@ -1,6 +1,8 @@
 {
   "navigationStyle": "custom",
   "navigationBarTitleText": "文档预览",
-  "navigationBarTextStyle": "black",
+  "navigationBarTextStyle": "white",
+  "navigationBarBackgroundColor": "#0D1114",
+  "backgroundColor": "#0D1114",
   "disableScroll": true
 }

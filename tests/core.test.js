@@ -43,7 +43,7 @@ test('home follows the 2-column card layout with safety notice, scanning, usage 
     assert.match(markup, /使用提示/);
     assert.match(styles, /background:\s*linear-gradient\(180deg, #DFF3E8 0%, #ECF7F1 330rpx, #E7F3EC 100%\);/);
     assert.match(script, /\/pages\/tools\/tools/);
-    assert.match(script, /\/pages\/capture\/capture/);
+    assert.doesNotMatch(script, /\/pages\/capture\/capture/);
     assert.match(script, /\/pages\/pdf\/pdf\?mode=/);
 
     const featuredKeys = toolRegistry.featuredTools.map(function (item) { return item.key; });
@@ -71,7 +71,82 @@ test('home follows the 2-column card layout with safety notice, scanning, usage 
     assert.doesNotMatch(toolsMarkup, /category-tabs/);
 });
 
-test('capture supports continuous camera pages and album imports', () => {
+test('home and tools hide the native tab bar before opening the image sheet and restore it on exit', (t) => {
+    const previousPage = global.Page;
+    const previousWx = global.wx;
+    const previousApp = global.getApp;
+    const globalData = {};
+    global.getApp = () => ({ globalData });
+    t.after(() => {
+        global.Page = previousPage;
+        global.wx = previousWx;
+        global.getApp = previousApp;
+    });
+    let page;
+    global.Page = definition => {
+        page = definition;
+        page.setData = data => Object.assign(page.data, data);
+    };
+    for (const name of ['home', 'tools']) {
+        require('../pages/' + name + '/' + name);
+        const calls = [];
+        let finishHiding;
+        let picker;
+        global.wx = {
+            hideTabBar(options) { calls.push('hide'); finishHiding = options.success; },
+            showTabBar() { calls.push('show'); },
+            chooseMedia(options) { picker = options; calls.push(options.sourceType[0]); },
+            chooseMessageFile(options) { picker = options; calls.push('wechat-image'); },
+            navigateTo({ url }) { calls.push(url); },
+        };
+        const open = (action = 'image-pdf') => page.onToolTap({ currentTarget: { dataset: { action } } });
+        for (const source of ['camera', 'album', 'wechat-image']) {
+            open('scan');
+            finishHiding();
+            assert.equal(page.data.imageSheetVisible, true);
+            assert.equal(calls.at(-1), 'hide');
+            page.onImageSourceSelect({ detail: { source } });
+            if (source === 'camera') {
+                assert.deepEqual(calls.slice(-2), ['show', '/pages/capture/capture']);
+            } else {
+                assert.equal(picker.count, 1);
+                assert.equal(calls.at(-1), source);
+                picker.success({ tempFiles: ['a.jpg', 'b.jpg'].map(path => ({ path, tempFilePath: path })) });
+                assert.deepEqual(globalData.pendingPages, ['a.jpg']);
+                assert.equal(calls.at(-1), '/pages/editor/editor?mode=scan');
+            }
+        }
+        calls.length = 0;
+        open();
+        open();
+        assert.deepEqual(calls, ['hide']);
+        assert.equal(page.data.imageSheetVisible, false);
+        finishHiding();
+        assert.equal(page.data.imageSheetVisible, true);
+        page.onCloseImageSheet();
+        assert.deepEqual(calls, ['hide', 'show']);
+        for (const source of ['album', 'camera', 'wechat-image']) {
+            open();
+            finishHiding();
+            page.onImageSourceSelect({ detail: { source } });
+            assert.equal(page.data.imageSheetVisible, false);
+            assert.deepEqual(calls.slice(-3), ['hide', 'show', source]);
+            assert.equal(picker.count, 9);
+        }
+        open();
+        page.onHide();
+        finishHiding();
+        assert.equal(page.data.imageSheetVisible, false);
+        assert.deepEqual(calls.slice(-2), ['hide', 'show']);
+        open();
+        finishHiding();
+        page.onHide();
+        assert.equal(page.data.imageSheetVisible, false);
+        assert.deepEqual(calls.slice(-2), ['hide', 'show']);
+    }
+});
+
+test('capture sends one photo directly to the single-page editor', (t) => {
     const markup = read('pages/capture/capture.wxml');
     const script = read('pages/capture/capture.js');
     assert.match(markup, /<camera\b/);
@@ -79,11 +154,28 @@ test('capture supports continuous camera pages and album imports', () => {
     assert.match(script, /createCameraContext\(\)/);
     assert.match(script, /takePhoto\(\{/);
     assert.match(script, /sourceType:\s*\['album'\]/);
-    assert.match(script, /MAX_SCAN_PAGES/);
-    assert.match(script, /pendingPages/);
+    assert.doesNotMatch(markup, /可连续拍摄|page-strip|onFinish/);
+    const { Page, getApp, wx } = global;
+    t.after(() => Object.assign(global, { Page, getApp, wx }));
+    const globalData = {};
+    const routes = [];
+    let page;
+    global.Page = definition => { page = definition; };
+    global.getApp = () => ({ globalData });
+    global.wx = {
+        createCameraContext: () => ({ takePhoto: ({ success }) => success({ tempImagePath: 'scan.jpg' }) }),
+        redirectTo: ({ url }) => routes.push(url),
+    };
+    require('../pages/capture/capture');
+    page.setData = data => Object.assign(page.data, data);
+    page.onReady();
+    page.onTakePhoto();
+    page.onTakePhoto();
+    assert.deepEqual(globalData.pendingPages, ['scan.jpg']);
+    assert.deepEqual(routes, ['/pages/editor/editor?mode=scan']);
 });
 
-test('editor provides Document Preview, Dark 8-handle Crop Editor, 5 filters and cloud Duhui PDF export', () => {
+test('editor provides document preview, dark 8-handle crop editor, 5 filters and cloud PDF export', () => {
     const markup = read('pages/editor/editor.wxml');
     const script = read('pages/editor/editor.js');
     const styles = read('pages/editor/editor.wxss');
@@ -91,6 +183,10 @@ test('editor provides Document Preview, Dark 8-handle Crop Editor, 5 filters and
         assert.match(script, new RegExp(label));
     });
     assert.match(markup, /普通预览/);
+    assert.doesNotMatch(markup, /swiper|onPrintDocument/);
+    assert.equal(require('../utils/pdf-tool-registry').getTool('print'), null);
+    assert.match(markup, /onToggleLayout/);
+    assert.match(markup, /bindscroll="onPaperScroll"/);
     assert.match(markup, /编辑图片/);
     assert.match(markup, /onEnterEditMode/);
     assert.match(markup, /onCropTouchStart/);
@@ -107,6 +203,230 @@ test('editor provides Document Preview, Dark 8-handle Crop Editor, 5 filters and
     assert.match(script, /scanPages\.processPages/);
     assert.match(script, /pdfClient\.convertMany/);
     assert.match(script, /filesStore\.addFile/);
+});
+
+test('editor processing uses a single full-screen mask without a dialog or crop handles', () => {
+    const markup = read('pages/editor/editor.wxml');
+    const styles = read('pages/editor/editor.wxss');
+    const mask = styles.match(/\.processing-mask\s*\{([^}]+)\}/)[1];
+    assert.match(mask, /position:\s*fixed/);
+    for (const edge of ['top', 'right', 'bottom', 'left']) {
+        assert.match(mask, new RegExp(edge + ':\\s*0;'));
+    }
+    assert.match(mask, /justify-content:\s*center/);
+    assert.match(mask, /align-items:\s*center/);
+    assert.doesNotMatch(markup + styles, /processing-box/);
+    assert.match(markup, /wx:if="{{!processing}}" class="crop-overlay"/);
+    assert.match(markup, /class="processing-cancel" catchtap="onCancelProcessing"/);
+});
+
+test('continuous preview tracks the visible sheet and supports scan additions and margin drafts', async (t) => {
+    const originalPage = global.Page;
+    const originalWx = global.wx;
+    let editor;
+    t.after(() => {
+        global.Page = originalPage;
+        global.wx = originalWx;
+    });
+    global.Page = (definition) => { editor = definition; };
+    global.wx = {
+        createSelectorQuery() {
+            return {
+                select() { return this; },
+                selectAll() { return this; },
+                scrollOffset() { return this; },
+                boundingClientRect(callback) { if (callback) callback({ width: 300, height: 297 }); return this; },
+                exec(done) {
+                    if (done) done([{ top: 0, height: 297 }, [{ top: 0, height: 300 }, { top: 308, height: 300 }], { scrollTop: 0 }]);
+                },
+            };
+        },
+    };
+    require('../pages/editor/editor');
+    editor.setData = function (data, done) {
+        Object.assign(this.data, data);
+        if (done) done();
+    };
+    editor.syncPages([{ sourcePath: 'one', width: 500, height: 500 }, { sourcePath: 'two', width: 500, height: 500 }], 0);
+    editor.setData({ editMode: false });
+    editor.focusSheet();
+    editor.onPaperScroll({ detail: { scrollTop: 300 } });
+    assert.equal(editor.data.sheetIndex, 1);
+    const event = (dataset, value) => ({ currentTarget: { dataset }, detail: { value } });
+    editor.onOpenMargins();
+    assert.equal(editor.data.draftSheet.width, editor.data.draftSheet.height);
+    editor.onChangeMargin(event({}, 20));
+    editor.onCloseMargins();
+    assert.equal(editor.data.currentPage.margins.top, 10);
+    editor.onOpenMargins();
+    editor.onSelectMargin(event({ side: 'left' }));
+    editor.onChangeMargin(event({ delta: 1 }));
+    editor.onApplyMargins(event({ scope: 'current' }));
+    assert.deepEqual(editor.data.pages.map(page => page.margins.left), [10, 11]);
+    editor.onOpenMargins();
+    editor.onChangeMargin(event({}, 0));
+    editor.onApplyMargins(event({ scope: 'all' }));
+    for (const page of editor.data.pages) {
+        assert.deepEqual(page.margins, { top: 0, left: 11, bottom: 10, right: 10 });
+        assert.equal(editor.data.sheets[1].area.style, editor.data.draftSheet.area.style);
+    }
+    editor.onOpenMargins();
+    editor.onResetMargins();
+    assert.equal(editor.data.draftMargins.left, 10);
+    assert.equal(editor.data.currentPage.margins.left, 11);
+    editor.onCloseMargins();
+    editor.setData({ singleScan: true });
+    editor.onAddPages();
+    assert.equal(editor.data.addSheetVisible, true);
+    let picker;
+    global.wx.chooseMedia = options => { picker = options; };
+    global.wx.showLoading = () => {};
+    global.wx.hideLoading = () => {};
+    global.wx.getImageInfo = ({ success }) => success({ width: 860, height: 540 });
+    const scan = require('../utils/scan-pages');
+    const detect = scan.detectDocument;
+    t.after(() => { scan.detectDocument = detect; });
+    scan.detectDocument = async () => require('../utils/document-scan').FULL;
+    editor.syncPages([{ sourcePath: 'front', width: 860, height: 540 }], 0);
+    editor.onAddSourceSelect({ detail: { source: 'album' } });
+    assert.equal(picker.count, 1);
+    picker.success({ tempFiles: [{ tempFilePath: 'back' }, { tempFilePath: 'extra' }] });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(editor.data.sheets.length, 2);
+    assert.equal(editor.data.sheetIndex, 1);
+    assert.equal(editor.data.editMode, true);
+    editor.onReady();
+    assert.equal(editor.data.photoReady, false);
+    assert.equal(editor.data.cropLines.length, 4);
+    assert.ok(editor.data.imageStyle.includes('width:300px'));
+    editor.onPhotoLoad({ currentTarget: { dataset: { id: editor.data.currentPage.id } } });
+    assert.equal(editor.data.photoReady, true);
+    editor.newScan = false;
+    editor.onExitEditMode();
+    let options;
+    global.wx.showActionSheet = config => { options = config.itemList; };
+    editor.onDownloadTap();
+    assert.equal(options[2], '导出全部页面为长图');
+    editor.onToggleLayout();
+    editor.onDownloadTap();
+    assert.equal(options.length, 2);
+    assert.equal(editor.data.sheets.length, 1);
+    assert.equal(editor.data.pages.length, 2);
+    assert.equal(editor.data.currentPage.sourcePath, 'back');
+    assert.equal(editor.data.sheetIndex, 0);
+    editor.onOpenMargins();
+    editor.onChangeMargin(event({}, 60));
+    assert.equal(editor.data.draftSheet.items.length, 1);
+    editor.onApplyMargins(event({ scope: 'current' }));
+    assert.equal(editor.data.sheets.length, 2);
+    assert.equal(editor.data.sheetIndex, 1);
+    assert.deepEqual(editor.data.pages.map(page => page.margins.top), [60, 60]);
+    editor.onRemoveGridPage(event({ index: 0 }));
+    assert.equal(editor.data.currentPage.sourcePath, 'back');
+    assert.equal(editor.data.sheetIndex, 0);
+});
+
+test('A4 layout fits exact heights, starts overflowing images on a new sheet and respects edits', () => {
+    const { layoutPages } = require('../utils/scan-pages');
+    const a = { width: 190, height: 100 };
+    const b = { width: 190, height: 177 };
+    const individual = layoutPages([a, b, a]);
+    assert.deepEqual(individual.map(p => p.height), [840, 1379, 840]);
+    assert.equal(individual[0].items[0].y, 70);
+    assert.equal(individual[0].height - individual[0].items[0].height, 140);
+    const sheets = layoutPages([a, b, a], true);
+    assert.deepEqual(sheets.map(sheet => sheet.items.map(item => item.index)), [[0, 1], [2]]);
+    assert.equal(sheets[0].items[0].y, 70);
+    assert.equal(sheets[0].items[1].y, 770);
+    assert.equal(sheets[1].items[0].y, 70);
+    assert.equal(layoutPages([a, { ...b, height: 178 }], true).length, 2);
+    assert.equal(layoutPages([a, { ...b, height: 200, crop: { bottom: 25 } }], true).length, 1);
+    assert.equal(layoutPages([a, { ...a, rotation: 90 }], true).length, 2);
+    const tall = layoutPages([{ width: 100, height: 500 }], true)[0];
+    assert.equal(tall.items[0].height, tall.area.height);
+    assert.equal(tall.items[0].y, tall.area.y);
+});
+
+test('PDF sheets and JPG share the portrait layout without padding the intermediate crop', async (t) => {
+    const scan = require('../utils/scan-pages');
+    const originalWx = global.wx;
+    t.after(() => { global.wx = originalWx; });
+    const draws = [];
+    let center;
+    const context = {
+        fillRect() {}, rotate() {}, setTransform() {},
+        translate(x, y) { center = [Math.round(x), Math.round(y)]; },
+        drawImage(...args) { draws.push({ center, size: args.slice(-2).map(Math.round) }); },
+    };
+    global.wx = {
+        getImageInfo({ success }) { success({ width: 800, height: 400 }); },
+        createOffscreenCanvas() {
+            return {
+                getContext() { return context; },
+                createImage() { return { set src(value) { this.onload(); } }; },
+            };
+        },
+        canvasToTempFilePath({ success }) { success({ tempFilePath: 'output.jpg' }); },
+    };
+    const page = { width: 800, height: 400, sourcePath: 'source.jpg', margins: { top: 17, bottom: 10, left: 20, right: 10 } };
+    const crop = await scan.processPage(page);
+    assert.deepEqual([crop.width, crop.height], [800, 400]);
+    const pages = [page, page, { ...page, rotation: 90 }];
+    const sheets = scan.layoutPages(pages, true);
+    const [pdf] = await scan.processPages(pages, sheets);
+    const [jpg] = await scan.processPages(pages, [sheets[0]]);
+    assert.equal(pdf.width * 297, pdf.height * 210);
+    assert.deepEqual(jpg, pdf);
+    assert.deepEqual(draws[1], { center: [770, 434], size: [1260, 630] });
+    assert.deepEqual(draws[2], { center: [770, 1064], size: [1260, 630] });
+    assert.deepEqual(draws[3], { center: [770, 1064], size: [1890, 945] });
+    assert.deepEqual(draws.slice(4), draws.slice(1, 3));
+});
+
+test('automatic document corners follow a slanted edge and reject a flat background', () => {
+    const { detectCorners, validQuad, moveHandle } = require('../utils/document-scan');
+    const image = { width: 160, height: 100, data: new Uint8Array(160 * 100 * 4) };
+    assert.equal(detectCorners(image), null);
+    for (let y = 10; y < 90; y++) {
+        const left = 10 + Math.floor(y / 5);
+        for (let x = left; x < left + 110; x++) {
+            const offset = (y * 160 + x) * 4;
+            image.data.fill(255, offset, offset + 4);
+        }
+    }
+    const corners = detectCorners(image);
+    assert.ok(validQuad(corners));
+    assert.ok(corners[3].x > corners[0].x + 0.08);
+    assert.equal(moveHandle(corners, 0, false, 1, 1), null);
+});
+
+test('scan client sends ordered pages and corners to the shared service and surfaces failures', async t => {
+    const original = global.wx;
+    t.after(() => { global.wx = original; });
+    const calls = [];
+    global.wx = {
+        env: { USER_DATA_PATH: 'tmp' },
+        getFileSystemManager: () => ({
+            readFile: ({ filePath, success }) => success({ data: filePath }),
+            writeFile: ({ success }) => success(),
+        }),
+        request(options) {
+            calls.push(options);
+            if (calls.length === 3) return options.success({ statusCode: 422, data: { message: '图片无效' } });
+            options.success({ statusCode: 200, data: { ok: true, width: 20, height: 80, data: 'YQ==' } });
+        },
+    };
+    const client = require('../utils/pdf-client');
+    const corners = require('../utils/document-scan').FULL;
+    await client.correctImage('source', corners);
+    assert.match(calls[0].url, /\/pdf\/scan\/correct$/);
+    assert.deepEqual(calls[0].data, { data: 'source', corners });
+    const output = await client.longImage([{ path: 'page2' }, { path: 'page1' }]);
+    assert.equal(output.height, 80);
+    assert.match(calls[1].url, /\/pdf\/scan\/long-image$/);
+    assert.deepEqual(calls[1].data.files.map(f => f.data), ['page2', 'page1']);
+    await assert.rejects(client.correctImage('bad', corners), /图片无效/);
+    assert.equal(calls.length, 3);
 });
 
 test('scan filters transform pixels locally for gray, bw, enhance and brighten', () => {

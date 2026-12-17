@@ -49,7 +49,7 @@ Page({
             split: '拆分并保存',
             'extract-pages': '提取并保存',
             compress: '压缩并保存',
-            print: '打开并打印',
+
             'pdf-encrypt': '加密并保存',
             watermark: '添加水印并保存',
             ocr: '开始 OCR 转 Word',
@@ -59,7 +59,7 @@ Page({
             split: '按页拆分',
             'extract-pages': '提取页面',
             compress: '体积优化',
-            print: '本地打开',
+
         };
         const supportsOcr = OCR_MODES.includes(mode);
         const acceptsImage = (tool.extensions || []).some(function (ext) {
@@ -266,15 +266,13 @@ Page({
             return;
         }
 
-        if (mode !== 'print') {
-            try {
-                await auth.requireLogin({ type: 'page', url: '/pages/pdf/pdf?mode=' + mode });
-            } catch (error) {
-                return;
-            }
+        try {
+            await auth.requireLogin({ type: 'page', url: '/pages/pdf/pdf?mode=' + mode });
+        } catch (error) {
+            return;
         }
 
-        const reward = await ad.requestReward(mode === 'print' ? 'pdf-print' : 'pdf-cloud');
+        const reward = await ad.requestReward('pdf-cloud');
         if (reward.error) {
             wx.showToast({ title: reward.error.message || '广告暂时不可用', icon: 'none' });
             return;
@@ -285,25 +283,7 @@ Page({
         }
 
         this.setData({ busy: true });
-        if (mode === 'print') {
-            const filePath = this.data.selectedFile.path;
-            try {
-                await new Promise(function (resolve, reject) {
-                    wx.openDocument({
-                        filePath,
-                        fileType: 'pdf',
-                        showMenu: true,
-                        success: resolve,
-                        fail: reject,
-                    });
-                });
-            } catch (error) {
-                wx.showToast({ title: 'PDF 无法打开', icon: 'none' });
-            } finally {
-                this.setData({ busy: false });
-            }
-            return;
-        }
+
 
         wx.showLoading({
             title: mode === 'merge' ? '正在合并' : (mode === 'split' || mode === 'extract-pages') ? '正在处理页码' : mode === 'compress' ? '正在压缩' : '正在转换',

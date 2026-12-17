@@ -28,18 +28,6 @@
     </view>
 
     <view class="capture-tools">
-        <view class="page-strip" wx:if="{{pages.length}}">
-            <scroll-view scroll-x enhanced show-scrollbar="{{false}}">
-                <view class="page-thumbnails">
-                    <view class="page-thumb" wx:for="{{pages}}" wx:key="id">
-                        <image src="{{item.path}}" mode="aspectFill"></image>
-                        <text class="thumb-index">{{index + 1}}</text>
-                        <view class="thumb-remove" data-id="{{item.id}}" catchtap="onRemovePage">×</view>
-                    </view>
-                </view>
-            </scroll-view>
-        </view>
-
         <view class="capture-controls">
             <view class="side-action" bindtap="onChooseImages" hover-class="action-hover">
                 <view class="side-circle">
@@ -47,17 +35,10 @@
                 </view>
                 <text>相册</text>
             </view>
-            <view class="shutter {{capturing ? 'shutter-busy' : ''}}" bindtap="onTakePhoto">
+            <view class="shutter {{capturing || cameraError ? 'shutter-busy' : ''}}" bindtap="onTakePhoto">
                 <view class="shutter-inner"></view>
             </view>
-            <view class="side-action {{pages.length ? 'side-action-ready' : 'side-action-disabled'}}" bindtap="onFinish" hover-class="action-hover">
-                <view class="done-circle {{pages.length ? 'done-circle-active' : ''}}">
-                    <image src="/assets/icons/capture-done.svg" mode="aspectFit"></image>
-                    <view wx:if="{{pages.length}}" class="done-badge">{{pages.length}}</view>
-                </view>
-                <text>完成</text>
-            </view>
+            <view class="side-action"></view>
         </view>
-        <text class="capture-hint">{{pages.length}} / {{maxPages}} 页 · 可连续拍摄</text>
     </view>
 </view>

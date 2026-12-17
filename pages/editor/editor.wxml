@@ -1,3 +1,12 @@
+<template name="paperImages">
+    <view wx:for="{{sheet.items}}" wx:key="index" wx:for-item="pic"
+        class="paper-content {{selected === pic.index && sheet.items.length > 1 ? 'paper-selected' : ''}}"
+        style="{{pic.style}}" data-index="{{pic.index}}" catchtap="{{tapHandler}}">
+        <image class="doc-sheet-image" src="{{pages[pic.index].displayPath}}" mode="aspectFit"
+            style="filter: {{pages[pic.index].liveFilterStyle}};"></image>
+    </view>
+</template>
+
 <view class="editor-root {{editMode ? 'editor-root-dark' : ''}}">
     <!-- 文档预览模式 (Screenshot 2) -->
     <block wx:if="{{!editMode}}">
@@ -6,12 +15,18 @@
                 <view class="nav-back" bindtap="onNavigateBack" hover-class="icon-hover">
                     <view class="nav-back-chevron"></view>
                 </view>
-                <view class="nav-doc-title" bindtap="onRenameDoc">{{docTitle}}</view>
+                <view wx:if="{{marginOpen}}" class="nav-doc-title">图片边距</view>
+                <view wx:else class="nav-doc-title" bindtap="onRenameDoc">{{docTitle}}</view>
                 <view class="nav-right-spacer"></view>
             </view>
-            <view class="preview-subbar">
-                <view class="subbar-icon-btn" bindtap="onPrintDocument" hover-class="icon-hover">
-                    <image src="/assets/icons/editor-print.svg" mode="aspectFit"></image>
+            <view wx:if="{{!marginOpen}}" class="preview-subbar">
+                <view class="margin-entry" bindtap="onOpenMargins" hover-class="icon-hover">
+                    <view class="margin-icon"></view>
+                    <text>图片边距</text>
+                </view>
+                <view class="layout-switch" bindtap="onToggleLayout" hover-class="icon-hover">
+                    <text>{{combine ? 'A4 拼页' : '一图一页'}}</text>
+                    <view class="mode-caret"></view>
                 </view>
                 <view class="subbar-icon-btn" bindtap="onShareDocument" hover-class="icon-hover">
                     <image src="/assets/icons/editor-wechat.svg" mode="aspectFit"></image>
@@ -20,60 +35,77 @@
         </view>
 
         <!-- 普通预览 -->
-        <view wx:if="{{previewMode === 'single'}}" class="preview-stage">
-            <swiper
-                class="doc-swiper"
-                current="{{currentIndex}}"
-                bindchange="onSwiperChange"
-            >
-                <swiper-item wx:for="{{pages}}" wx:key="id" class="doc-swiper-item">
-                    <view class="doc-sheet-card" bindtap="onPreviewImage">
-                        <view class="page-badge">{{index + 1}}/{{pages.length}}</view>
-                        <image
-                            class="doc-sheet-image"
-                            src="{{item.displayPath}}"
-                            mode="aspectFit"
-                            style="filter: {{item.liveFilterStyle}}; transform: rotate({{item.liveRotation}}deg);"
-                        ></image>
-                    </view>
-                </swiper-item>
-            </swiper>
-        </view>
+        <scroll-view wx:if="{{marginOpen}}" class="preview-stage" scroll-y>
+            <view class="paper-list">
+                <view class="doc-sheet-card" style="{{draftSheet.style}}">
+                    <template is="paperImages" data="{{sheet: draftSheet, pages: pages, tapHandler: 'onPreviewImage'}}"/>
+                    <view class="margin-guide" style="{{draftSheet.area.style}}"></view>
+                </view>
+            </view>
+        </scroll-view>
+        <scroll-view wx:elif="{{previewMode === 'single'}}" class="preview-stage" scroll-y
+            scroll-into-view="{{scrollTarget}}" bindscroll="onPaperScroll">
+            <view class="paper-list">
+                <view wx:for="{{sheets}}" wx:key="first" id="sheet-{{index}}" class="doc-sheet-card" style="{{item.style}}">
+                    <view wx:if="{{sheets.length > 1}}" class="page-badge">{{index + 1}}/{{sheets.length}}</view>
+                    <template is="paperImages" data="{{sheet: item, pages: pages, selected: currentIndex, tapHandler: 'onPreviewImage'}}"/>
+                </view>
+            </view>
+        </scroll-view>
 
         <!-- 网格预览（调整页序/删除） -->
         <scroll-view wx:else class="grid-stage" scroll-y>
             <view class="grid-list">
                 <view
-                    class="grid-page-card {{index === currentIndex ? 'grid-page-card-active' : ''}}"
-                    wx:for="{{pages}}"
-                    wx:key="id"
-                    data-index="{{index}}"
+                    class="grid-page-card {{index === sheetIndex ? 'grid-page-card-active' : ''}}"
+                    wx:for="{{sheets}}"
+                    wx:key="first"
+                    data-index="{{item.first}}"
                     bindtap="onSelectGridPage"
                 >
-                    <view class="grid-page-thumb">
-                        <image
-                            src="{{item.displayPath}}"
-                            mode="aspectFit"
-                            style="filter: {{item.liveFilterStyle}}; transform: rotate({{item.liveRotation}}deg);"
-                        ></image>
+                    <view class="grid-page-thumb" style="{{item.style}}">
+                        <template is="paperImages" data="{{sheet: item, pages: pages, selected: currentIndex, tapHandler: 'onSelectGridPage'}}"/>
                         <text class="grid-page-num">{{index + 1}}</text>
                     </view>
-                    <view class="grid-page-ops">
-                        <text class="grid-op" data-index="{{index}}" data-direction="-1" catchtap="onMoveGridPage">前移</text>
-                        <text class="grid-op" data-index="{{index}}" data-direction="1" catchtap="onMoveGridPage">后移</text>
-                        <text class="grid-op grid-op-danger" data-index="{{index}}" catchtap="onRemoveGridPage">删除</text>
+                    <view class="grid-page-ops" wx:for="{{item.items}}" wx:for-item="pic" wx:for-index="position" wx:key="index" data-index="{{pic.index}}" catchtap="onSelectGridPage">
+                        <text wx:if="{{item.items.length > 1}}" class="grid-image-index">图{{position + 1}}</text>
+                        <text class="grid-op" data-index="{{pic.index}}" data-direction="-1" catchtap="onMoveGridPage">前移</text>
+                        <text class="grid-op" data-index="{{pic.index}}" data-direction="1" catchtap="onMoveGridPage">后移</text>
+                        <text class="grid-op grid-op-danger" data-index="{{pic.index}}" catchtap="onRemoveGridPage">删除</text>
                     </view>
                 </view>
             </view>
         </scroll-view>
 
-        <view class="preview-bottom-bar">
+        <view wx:if="{{marginOpen}}" class="margin-panel">
+            <view class="margin-heading">
+                <text>第 {{sheetIndex + 1}} 页 · {{combine ? 'A4 拼页' : '随图高度'}}</text>
+                <text class="margin-reset" bindtap="onResetMargins">恢复默认</text>
+            </view>
+            <view class="margin-sides">
+                <view wx:for="{{marginSides}}" wx:key="key" class="margin-side {{marginSide === item.key ? 'margin-active' : ''}}"
+                    data-side="{{item.key}}" bindtap="onSelectMargin">{{item.label}} {{draftMargins[item.key]}} mm</view>
+            </view>
+            <view class="margin-controls">
+                <view class="margin-step" data-delta="-1" bindtap="onChangeMargin">−</view>
+                <slider class="margin-slider" min="0" max="{{maxMargin}}" step="1" value="{{draftMargins[marginSide]}}"
+                    activeColor="#49A373" backgroundColor="#E3EBE6" block-size="20"
+                    bindchanging="onChangeMargin" bindchange="onChangeMargin"/>
+                <view class="margin-step" data-delta="1" bindtap="onChangeMargin">＋</view>
+            </view>
+            <view class="margin-actions">
+                <view class="margin-cancel" bindtap="onCloseMargins">取消</view>
+                <view wx:if="{{pages.length > 1}}" class="margin-all" data-scope="all" bindtap="onApplyMargins">应用到全部</view>
+                <view class="margin-apply" data-scope="current" bindtap="onApplyMargins">应用到本页</view>
+            </view>
+        </view>
+        <view wx:else class="preview-bottom-bar">
             <view class="preview-mode-btn" bindtap="onTogglePreviewMode" hover-class="icon-hover">
                 <text>{{previewMode === 'single' ? '普通预览' : '网格预览'}}</text>
                 <view class="mode-caret"></view>
             </view>
             <view class="preview-action-group">
-                <view class="bottom-icon-btn" bindtap="onAddPages" hover-class="icon-hover">
+                <view class="bottom-icon-btn" bindtap="onAddPages" hover-class="icon-hover" aria-label="添加图片">
                     <image src="/assets/icons/editor-add-page.svg" mode="aspectFit"></image>
                 </view>
                 <view class="bottom-icon-btn" bindtap="onShareDocument" hover-class="icon-hover">
@@ -91,7 +123,7 @@
 
     <!-- 编辑图片暗色模式 (Screenshot 3) -->
     <block wx:else>
-        <view class="dark-header" style="padding-top: {{statusBarHeight}}px;">
+        <view class="dark-header {{processing ? 'dark-header-processing' : ''}}" style="padding-top: {{statusBarHeight}}px;">
             <view class="dark-nav" style="height: {{navBarHeight}}px;">
                 <view class="dark-back" bindtap="onExitEditMode" hover-class="icon-hover">
                     <view class="dark-back-chevron"></view>
@@ -104,36 +136,22 @@
 
         <view class="dark-canvas-stage">
             <view id="cropStageBox" class="crop-stage-box">
-                <image
-                    wx:if="{{currentPage}}"
-                    class="crop-source-image"
-                    src="{{currentPage.sourcePath}}"
-                    mode="aspectFit"
-                    style="filter: {{draftFilterStyle}}; transform: rotate({{draftRotation}}deg);"
-                ></image>
-
-                <!-- 四周暗色遮罩与 8 手柄可拖拽裁切框 -->
-                <view class="crop-overlay">
-                    <view class="crop-mask-piece" style="top: 0; left: 0; right: 0; height: {{draftCrop.top}}%;"></view>
-                    <view class="crop-mask-piece" style="bottom: 0; left: 0; right: 0; height: {{draftCrop.bottom}}%;"></view>
-                    <view class="crop-mask-piece" style="top: {{draftCrop.top}}%; bottom: {{draftCrop.bottom}}%; left: 0; width: {{draftCrop.left}}%;"></view>
-                    <view class="crop-mask-piece" style="top: {{draftCrop.top}}%; bottom: {{draftCrop.bottom}}%; right: 0; width: {{draftCrop.right}}%;"></view>
-
-                    <view
-                        class="crop-frame"
-                        style="top: {{draftCrop.top}}%; right: {{draftCrop.right}}%; bottom: {{draftCrop.bottom}}%; left: {{draftCrop.left}}%;"
-                    >
-                        <view class="crop-handle handle-tl" data-handle="tl" catchtouchstart="onCropTouchStart" catchtouchmove="onCropTouchMove" catchtouchend="onCropTouchEnd"></view>
-                        <view class="crop-handle handle-tr" data-handle="tr" catchtouchstart="onCropTouchStart" catchtouchmove="onCropTouchMove" catchtouchend="onCropTouchEnd"></view>
-                        <view class="crop-handle handle-bl" data-handle="bl" catchtouchstart="onCropTouchStart" catchtouchmove="onCropTouchMove" catchtouchend="onCropTouchEnd"></view>
-                        <view class="crop-handle handle-br" data-handle="br" catchtouchstart="onCropTouchStart" catchtouchmove="onCropTouchMove" catchtouchend="onCropTouchEnd"></view>
-                        <view class="crop-pill handle-t" data-handle="t" catchtouchstart="onCropTouchStart" catchtouchmove="onCropTouchMove" catchtouchend="onCropTouchEnd"></view>
-                        <view class="crop-pill handle-b" data-handle="b" catchtouchstart="onCropTouchStart" catchtouchmove="onCropTouchMove" catchtouchend="onCropTouchEnd"></view>
-                        <view class="crop-pill-v handle-l" data-handle="l" catchtouchstart="onCropTouchStart" catchtouchmove="onCropTouchMove" catchtouchend="onCropTouchEnd"></view>
-                        <view class="crop-pill-v handle-r" data-handle="r" catchtouchstart="onCropTouchStart" catchtouchmove="onCropTouchMove" catchtouchend="onCropTouchEnd"></view>
+                <view wx:if="{{currentPage && imageStyle}}" class="scan-photo {{photoReady ? 'photo-ready' : ''}}" style="{{imageStyle}}">
+                    <image class="crop-source-image" src="{{currentPage.sourcePath}}" mode="scaleToFill"
+                        data-id="{{currentPage.id}}" bindload="onPhotoLoad" binderror="onPhotoError" style="filter: {{draftFilterStyle}};"></image>
+                    <view wx:if="{{!processing}}" class="crop-overlay">
+                        <view class="crop-mask-piece" style="{{maskStyle}}"></view>
+                        <view class="crop-line" wx:for="{{cropLines}}" wx:key="index" style="{{item.line}}">
+                            <view class="crop-pill" data-index="{{index}}" data-edge="{{true}}" catchtouchstart="onCropTouchStart" catchtouchmove="onCropTouchMove" catchtouchend="onCropTouchEnd" catchtouchcancel="onCropTouchEnd"></view>
+                        </view>
+                        <view class="crop-handle" wx:for="{{cropLines}}" wx:key="index" style="{{item.position}}" data-index="{{index}}" catchtouchstart="onCropTouchStart" catchtouchmove="onCropTouchMove" catchtouchend="onCropTouchEnd" catchtouchcancel="onCropTouchEnd"></view>
                     </view>
                 </view>
             </view>
+        </view>
+        <view class="scan-tip" wx:if="{{singleScan}}">
+            <text>{{currentPage.detectedCorners ? '已识别文档边缘，保存时自动拉正' : '请确认文档边缘'}}</text>
+            <text wx:if="{{currentPage.detectedCorners}}" class="scan-reset" bindtap="onRestoreCorners">恢复识别</text>
         </view>
 
         <view class="dark-panel">
@@ -182,33 +200,25 @@
         bind:close="onCloseAddSheet"
     ></source-sheet>
 
-    <!-- 图片正在处理遮罩 (Screenshot 4) -->
     <view wx:if="{{processing}}" class="processing-mask">
-        <view class="processing-box">
-            <view class="scan-flow-icons">
-                <view class="flow-pic-card">
-                    <view class="flow-sun"></view>
-                    <view class="flow-mount"></view>
-                </view>
-                <view class="flow-pic-card flow-pic-scanning">
-                    <view class="flow-sun"></view>
-                    <view class="flow-mount"></view>
-                    <view class="flow-scan-bar"></view>
-                </view>
-                <view class="flow-doc-card">
-                    <view class="flow-doc-line"></view>
-                    <view class="flow-doc-line"></view>
-                    <view class="flow-doc-line short"></view>
-                </view>
-                <view class="flow-doc-card">
-                    <view class="flow-doc-line"></view>
-                    <view class="flow-doc-line"></view>
-                    <view class="flow-doc-line short"></view>
-                </view>
+        <view class="scan-flow-icons">
+            <view class="flow-pic-card">
+                <view class="flow-sun"></view>
+                <view class="flow-mount"></view>
             </view>
-            <text class="processing-percent">{{processingPercent}}%</text>
-            <text class="processing-label">{{processingText}}</text>
-            <view class="processing-cancel" bindtap="onCancelProcessing">取消</view>
+            <view class="flow-pic-card flow-pic-scanning">
+                <view class="flow-sun"></view>
+                <view class="flow-mount"></view>
+                <view class="flow-scan-bar"></view>
+            </view>
+            <view class="flow-doc-card" wx:for="{{[1, 2]}}" wx:key="*this">
+                <view class="flow-doc-line"></view>
+                <view class="flow-doc-line"></view>
+                <view class="flow-doc-line short"></view>
+            </view>
         </view>
+        <text class="processing-percent">{{processingPercent}}%</text>
+        <text class="processing-label">{{processingText}}</text>
+        <view class="processing-cancel" catchtap="onCancelProcessing">取消</view>
     </view>
 </view>

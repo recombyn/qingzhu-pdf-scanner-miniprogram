@@ -4,6 +4,7 @@ const config = require('../../utils/config');
 const filesStore = require('../../utils/files');
 const fileFilter = require('../../utils/file-filter');
 const scanPages = require('../../utils/scan-pages');
+const documentScan = require('../../utils/document-scan');
 const pdfClient = require('../../utils/pdf-client');
 
 const FILTERS = [
@@ -14,7 +15,6 @@ const FILTERS = [
     { key: 'gray', label: '灰度', style: 'grayscale(1) contrast(1.08)' },
 ];
 
-const DEFAULT_CROP = { top: 0, right: 0, bottom: 0, left: 0 };
 
 Page({
     data: {
@@ -22,6 +22,21 @@ Page({
         navBarHeight: 44,
         docTitle: createDefaultTitle(),
         previewMode: 'single',
+        singleScan: false,
+        combine: false,
+        scrollTarget: '',
+        photoReady: false,
+        marginOpen: false,
+        marginSides: [
+            { key: 'top', label: '上' }, { key: 'bottom', label: '下' },
+            { key: 'left', label: '左' }, { key: 'right', label: '右' },
+        ],
+        marginSide: 'top',
+        maxMargin: scanPages.MAX_MARGIN,
+        draftMargins: scanPages.DEFAULT_MARGINS,
+        draftSheet: null,
+        sheets: [],
+        sheetIndex: 0,
         editMode: true,
         pages: [],
         currentIndex: 0,
@@ -30,7 +45,10 @@ Page({
         draftFilter: 'enhance',
         draftFilterStyle: FILTERS[1].style,
         draftRotation: 0,
-        draftCrop: Object.assign({}, DEFAULT_CROP),
+        draftCorners: documentScan.FULL,
+        cropLines: [],
+        imageStyle: '',
+        maskStyle: '',
         addSheetVisible: false,
         processing: false,
         processingPercent: 0,
@@ -38,40 +56,48 @@ Page({
         rewardMode: !config.FREE_ACCESS_MODE,
     },
 
-    onLoad() {
+    async onLoad(options = {}) {
         this.updateNavMetrics();
-        const paths = (getApp().globalData.pendingPages || []).slice();
-        if (!paths.length) {
-            wx.showToast({ title: '没有可整理的页面', icon: 'none' });
-            setTimeout(function () { wx.navigateBack(); }, 350);
-            return;
+        const singleScan = options.mode === 'scan';
+        const paths = (getApp().globalData.pendingPages || []).slice(0, singleScan ? 1 : config.MAX_SCAN_PAGES);
+        this.setData({ singleScan });
+        if (!await this.appendImages(paths) && !this.unloaded) this.onNavigateBack();
+    },
+
+    async appendImages(paths) {
+        if (!paths.length) return false;
+        wx.showLoading({ title: '正在读取图片', mask: true });
+        try {
+            const additions = await Promise.all(paths.map(async (path, index) => {
+                const { width, height } = await scanPages.getImageInfo(path);
+                if (!(width > 0 && height > 0)) throw new Error('图片尺寸无效');
+                return {
+                    id: 'page-' + Date.now() + '-' + index,
+                    width, height, sourcePath: path, processedPath: '',
+                    filter: 'enhance', rotation: 0,
+                };
+            }));
+            if (this.data.singleScan) {
+                additions[0].detectedCorners = await scanPages.detectDocument(additions[0]);
+                this.newScan = true;
+            }
+            const pages = this.data.pages.concat(additions);
+            if (this.unloaded) return false;
+            this.syncPages(pages, this.data.pages.length);
+            if (this.data.singleScan || this.data.editMode) this.onEnterEditMode();
+            else this.focusSheet();
+            return true;
+        } catch (error) {
+            wx.showModal({ title: '无法添加图片', content: error.message || '请重新选择图片', showCancel: false });
+            return false;
+        } finally {
+            wx.hideLoading();
         }
-        const pages = paths.map(function (path, index) {
-            return {
-                id: 'page-' + Date.now() + '-' + index,
-                sourcePath: path,
-                displayPath: path,
-                processedPath: '',
-                filter: 'enhance',
-                rotation: 0,
-                crop: Object.assign({}, DEFAULT_CROP),
-            };
-        });
-        this.syncPages(pages, 0);
-        this.setData({
-            editMode: true,
-            draftFilter: 'enhance',
-            draftFilterStyle: FILTERS[1].style,
-            draftRotation: 0,
-            draftCrop: Object.assign({}, DEFAULT_CROP),
-        });
-        this.syncStatusBarColor(true);
     },
 
     onReady() {
-        if (this.data.editMode) {
-            this.measureCropStage();
-        }
+        this.viewReady = true;
+        if (this.waitingForStage) this.measureCropStage();
     },
 
     syncStatusBarColor(isDark) {
@@ -105,15 +131,20 @@ Page({
         const decorated = pages.map(function (page, index) {
             const filterItem = FILTERS.find(function (item) { return item.key === page.filter; }) || FILTERS[0];
             const hasProcessed = !!page.processedPath;
+            const margins = page.margins || scanPages.DEFAULT_MARGINS;
             return Object.assign({}, page, {
+                margins,
                 number: index + 1,
                 displayPath: page.processedPath || page.sourcePath,
                 liveFilterStyle: hasProcessed ? 'none' : filterItem.style,
-                liveRotation: hasProcessed ? 0 : (Number(page.rotation) || 0),
             });
         });
         const safeIndex = Math.max(0, Math.min(currentIndex, decorated.length - 1));
+        const sheets = scanPages.layoutPages(decorated, this.data.combine);
+        const sheetIndex = sheets.findIndex(sheet => sheet.items.some(item => item.index === safeIndex));
         this.setData({
+            sheets,
+            sheetIndex,
             pages: decorated,
             currentIndex: safeIndex,
             currentPage: decorated[safeIndex] || null,
@@ -121,6 +152,7 @@ Page({
     },
 
     onNavigateBack() {
+        if (this.data.marginOpen) return this.onCloseMargins();
         wx.navigateBack({
             fail() { wx.switchTab({ url: '/pages/home/home' }); },
         });
@@ -140,21 +172,118 @@ Page({
         });
     },
 
-    onSwiperChange(event) {
-        const index = Number(event.detail && event.detail.current || 0);
-        this.syncPages(this.data.pages, index);
+    onResize() {
+        if (this.data.editMode) this.measureCropStage();
+        else this.focusSheet();
+    },
+
+    focusSheet() {
+        if (this.data.editMode || this.data.marginOpen || this.data.previewMode !== 'single') return;
+        this.sheetBounds = null;
+        this.setData({ scrollTarget: '' }, () => {
+            const query = wx.createSelectorQuery();
+            query.select('.preview-stage').boundingClientRect();
+            query.selectAll('.doc-sheet-card').boundingClientRect();
+            query.select('.preview-stage').scrollOffset();
+            query.exec(([stage, cards, scroll]) => {
+                if (!stage || !cards || !scroll || cards.length !== this.data.sheets.length) return;
+                this.viewportHeight = stage.height;
+                this.sheetBounds = cards.map(card => ({
+                    top: card.top - stage.top + scroll.scrollTop, height: card.height,
+                }));
+                this.setData({ scrollTarget: 'sheet-' + this.data.sheetIndex });
+            });
+        });
+    },
+
+    onPaperScroll(event) {
+        if (!this.sheetBounds || this.data.marginOpen || this.data.editMode) return;
+        const top = event.detail.scrollTop;
+        const bottom = top + this.viewportHeight;
+        let best = 0;
+        let sheetIndex = this.data.sheetIndex;
+        this.sheetBounds.forEach((box, index) => {
+            const visible = Math.min(bottom, box.top + box.height) - Math.max(top, box.top);
+            if (visible > best) {
+                best = visible;
+                sheetIndex = index;
+            }
+        });
+        const sheet = this.data.sheets[sheetIndex];
+        if (sheet && sheetIndex !== this.data.sheetIndex) {
+            this.setData({ sheetIndex, currentIndex: sheet.first, currentPage: this.data.pages[sheet.first] });
+        }
+    },
+
+    onOpenMargins() {
+        const sheet = this.data.sheets[this.data.sheetIndex];
+        if (!sheet || this.data.processing) return;
+        this.setData({
+            marginOpen: true,
+            marginSide: 'top',
+            draftMargins: { ...sheet.margins },
+            draftSheet: sheet,
+        });
+    },
+
+    pagesWithMargins(margins, all) {
+        const { sheets, sheetIndex, pages } = this.data;
+        const sheet = sheets[sheetIndex];
+        return pages.map((page, index) => {
+            if (!all && (index < sheet.first || index >= sheet.first + sheet.items.length)) return page;
+            return { ...page, margins: { ...margins } };
+        });
+    },
+
+    previewMargins(margins) {
+        const sheets = scanPages.layoutPages(this.pagesWithMargins(margins, false), this.data.combine);
+        this.setData({ draftMargins: margins, draftSheet: sheets[this.data.sheetIndex] });
+    },
+
+    onSelectMargin(event) {
+        this.setData({ marginSide: event.currentTarget.dataset.side });
+    },
+
+    onChangeMargin(event) {
+        const side = this.data.marginSide;
+        const delta = Number(event.currentTarget.dataset.delta);
+        const value = delta ? this.data.draftMargins[side] + delta : Number(event.detail.value);
+        if (!Number.isFinite(value)) return;
+        const margins = { ...this.data.draftMargins, [side]: Math.max(0, Math.min(this.data.maxMargin, Math.round(value))) };
+        this.previewMargins(margins);
+    },
+
+    onResetMargins() {
+        const margins = { ...scanPages.DEFAULT_MARGINS };
+        this.previewMargins(margins);
+    },
+
+    onApplyMargins(event) {
+        const all = event.currentTarget.dataset.scope === 'all';
+        this.syncPages(this.pagesWithMargins(this.data.draftMargins, all), this.data.currentIndex);
+        this.onCloseMargins();
+    },
+
+    onCloseMargins() {
+        this.setData({ marginOpen: false }, () => this.focusSheet());
+    },
+
+    onToggleLayout() {
+        this.setData({ combine: !this.data.combine });
+        this.syncPages(this.data.pages, this.data.currentIndex);
+        this.focusSheet();
     },
 
     onTogglePreviewMode() {
         this.setData({
             previewMode: this.data.previewMode === 'single' ? 'grid' : 'single',
-        });
+        }, () => this.focusSheet());
     },
 
     onSelectGridPage(event) {
         const index = Number(event.currentTarget.dataset.index || 0);
         this.syncPages(this.data.pages, index);
-        this.setData({ previewMode: 'single' });
+        this.setData({ previewMode: 'single' }, () => this.focusSheet());
     },
 
     onMoveGridPage(event) {
@@ -170,7 +299,7 @@ Page({
 
     onRemoveGridPage(event) {
         if (this.data.pages.length === 1) {
-            wx.showToast({ title: '至少保留一页', icon: 'none' });
+            wx.showToast({ title: '至少保留一张图片', icon: 'none' });
             return;
         }
         const index = Number(event.currentTarget.dataset.index);
@@ -178,7 +307,15 @@ Page({
         this.syncPages(pages, Math.max(0, index - 1));
     },
 
-    onPreviewImage() {
+    onPreviewImage(event) {
+        if (this.data.marginOpen) return;
+        if (this.data.previewMode === 'grid') return this.onSelectGridPage(event);
+        const index = Number(event.currentTarget.dataset.index);
+        if (index !== this.data.currentIndex) {
+            const sheetIndex = this.data.sheets.findIndex(sheet => sheet.items.some(pic => pic.index === index));
+            this.setData({ sheetIndex, currentIndex: index, currentPage: this.data.pages[index] });
+            return;
+        }
         if (!this.data.currentPage) return;
         wx.previewImage({
             current: this.data.currentPage.displayPath,
@@ -187,9 +324,8 @@ Page({
     },
 
     onAddPages() {
-        const remaining = config.MAX_SCAN_PAGES - this.data.pages.length;
-        if (remaining <= 0) {
-            wx.showToast({ title: '最多添加 ' + config.MAX_SCAN_PAGES + ' 页', icon: 'none' });
+        if (this.data.pages.length >= config.MAX_SCAN_PAGES) {
+            wx.showToast({ title: '最多添加 ' + config.MAX_SCAN_PAGES + ' 张图片', icon: 'none' });
             return;
         }
         this.setData({ addSheetVisible: true });
@@ -201,30 +337,15 @@ Page({
 
     onAddSourceSelect(event) {
         const source = event.detail && event.detail.source;
-        this.setData({ addSheetVisible: false });
+        this.onCloseAddSheet();
         const remaining = config.MAX_SCAN_PAGES - this.data.pages.length;
         if (remaining <= 0) return;
-
-        const appendPaths = (paths) => {
-            const additions = paths.map(function (path, index) {
-                return {
-                    id: 'page-' + Date.now() + '-' + index,
-                    sourcePath: path,
-                    displayPath: path,
-                    processedPath: '',
-                    filter: 'enhance',
-                    rotation: 0,
-                    crop: Object.assign({}, DEFAULT_CROP),
-                };
-            });
-            if (!additions.length) return;
-            const nextPages = this.data.pages.concat(additions);
-            this.syncPages(nextPages, nextPages.length - 1);
-        };
+        const count = this.data.singleScan ? 1 : Math.min(9, remaining);
+        const appendPaths = paths => this.appendImages(paths.slice(0, count));
 
         if (source === 'wechat-image') {
             wx.chooseMessageFile({
-                count: Math.min(9, remaining),
+                count,
                 type: 'image',
                 success(result) {
                     const checked = fileFilter.filterPickedFiles(result.tempFiles || [], fileFilter.IMAGE_EXTENSIONS);
@@ -239,7 +360,7 @@ Page({
         }
 
         wx.chooseMedia({
-            count: Math.min(9, remaining),
+            count,
             mediaType: ['image'],
             sourceType: [source === 'camera' ? 'camera' : 'album'],
             sizeType: ['original'],
@@ -257,68 +378,102 @@ Page({
         const page = this.data.currentPage;
         if (!page) return;
         const filterObj = FILTERS.find(function (item) { return item.key === page.filter; }) || FILTERS[1];
+        this.cropStageRect = null;
+        this.dragState = null;
         this.setData({
             editMode: true,
             draftFilter: filterObj.key,
             draftFilterStyle: filterObj.style,
             draftRotation: Number(page.rotation) || 0,
-            draftCrop: Object.assign({}, DEFAULT_CROP, page.crop || {}),
-        }, () => {
-            this.measureCropStage();
-        });
+            draftCorners: page.corners || page.detectedCorners || documentScan.FULL,
+            imageStyle: '',
+            photoReady: false,
+            cropLines: [],
+        }, () => this.measureCropStage());
         this.syncStatusBarColor(true);
     },
 
     onExitEditMode() {
-        this.setData({ editMode: false });
+        if (this.newScan) {
+            this.newScan = false;
+            if (this.data.pages.length === 1) return this.onNavigateBack();
+            this.syncPages(this.data.pages.slice(0, -1), this.data.pages.length - 2);
+        }
+        this.setData({ editMode: false }, () => this.focusSheet());
         this.syncStatusBarColor(false);
     },
 
+    onPhotoLoad(event) {
+        if (this.data.currentPage && event.currentTarget.dataset.id === this.data.currentPage.id) {
+            this.setData({ photoReady: true });
+        }
+    },
+
+    onPhotoError() {
+        wx.showToast({ title: '图片加载失败，请重新选择', icon: 'none' });
+    },
+
     measureCropStage() {
-        const query = wx.createSelectorQuery();
-        query.select('#cropStageBox').boundingClientRect((rect) => {
-            if (rect && rect.width && rect.height) {
-                this.cropStageRect = rect;
-            }
+        if (!this.data.currentPage || !this.data.editMode) return;
+        this.waitingForStage = !this.viewReady;
+        if (this.waitingForStage) return;
+        const ticket = this.layoutTicket = (this.layoutTicket || 0) + 1;
+        wx.createSelectorQuery().select('#cropStageBox').boundingClientRect(rect => {
+            if (ticket !== this.layoutTicket || this.unloaded || !this.data.editMode) return;
+            const { currentPage, draftRotation } = this.data;
+            if (!rect || !rect.width || !rect.height || !currentPage) return;
+            const sideways = draftRotation % 180 !== 0;
+            const scale = Math.min(
+                (sideways ? rect.height : rect.width) / currentPage.width,
+                (sideways ? rect.width : rect.height) / currentPage.height
+            );
+            const width = currentPage.width * scale, height = currentPage.height * scale;
+            this.cropStageRect = { width, height };
+            const imageStyle = 'width:' + width + 'px;height:' + height + 'px;transform:rotate(' + draftRotation + 'deg);';
+            this.updateCorners(this.data.draftCorners, { imageStyle });
         }).exec();
     },
 
+    updateCorners(points, extra = {}) {
+        if (!points || !this.cropStageRect) return;
+        const { width, height } = this.cropStageRect;
+        const lines = points.map((point, i) => {
+            const next = points[(i + 1) % 4];
+            const dx = (next.x - point.x) * width;
+            const dy = (next.y - point.y) * height;
+            const position = 'left:' + point.x * 100 + '%;top:' + point.y * 100 + '%;';
+            const angle = Math.atan2(dy, dx);
+            return {
+                index: i, position,
+                line: position + 'width:' + Math.hypot(dx, dy) + 'px;transform:rotate(' + angle + 'rad);',
+            };
+        });
+        const polygon = points.map(p => p.x * 100 + '% ' + p.y * 100 + '%');
+        const clip = 'polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,' + polygon.join(',') + ',' + polygon[0] + ')';
+        this.setData({ ...extra, draftCorners: points, cropLines: lines, maskStyle: 'clip-path:' + clip + ';' });
+    },
+
     onCropTouchStart(event) {
-        const touch = event.touches && event.touches[0];
-        if (!touch) return;
+        const touch = event.touches[0];
+        if (!touch || !this.cropStageRect) return;
+        const { index, edge } = event.currentTarget.dataset;
         this.dragState = {
-            handle: event.currentTarget.dataset.handle,
-            startX: touch.clientX,
-            startY: touch.clientY,
-            startCrop: Object.assign({}, this.data.draftCrop),
+            index: Number(index), edge: !!edge, x: touch.clientX, y: touch.clientY, points: this.data.draftCorners,
         };
-        if (!this.cropStageRect) this.measureCropStage();
     },
 
     onCropTouchMove(event) {
-        const touch = event.touches && event.touches[0];
+        const touch = event.touches[0];
         const state = this.dragState;
-        const rect = this.cropStageRect;
-        if (!touch || !state || !rect || !rect.width || !rect.height) return;
-        const dx = ((touch.clientX - state.startX) / rect.width) * 100;
-        const dy = ((touch.clientY - state.startY) / rect.height) * 100;
-        const next = Object.assign({}, state.startCrop);
-        const minSpan = 16;
-        const h = state.handle;
-
-        if (h === 'tl' || h === 'bl' || h === 'l') {
-            next.left = clampPercent(state.startCrop.left + dx, 0, 100 - next.right - minSpan);
-        }
-        if (h === 'tr' || h === 'br' || h === 'r') {
-            next.right = clampPercent(state.startCrop.right - dx, 0, 100 - next.left - minSpan);
-        }
-        if (h === 'tl' || h === 'tr' || h === 't') {
-            next.top = clampPercent(state.startCrop.top + dy, 0, 100 - next.bottom - minSpan);
-        }
-        if (h === 'bl' || h === 'br' || h === 'b') {
-            next.bottom = clampPercent(state.startCrop.bottom - dy, 0, 100 - next.top - minSpan);
-        }
-        this.setData({ draftCrop: next });
+        if (!touch || !state) return;
+        const angle = this.data.draftRotation * Math.PI / 180;
+        const dx = touch.clientX - state.x, dy = touch.clientY - state.y;
+        const { width, height } = this.cropStageRect;
+        this.updateCorners(documentScan.moveHandle(
+            state.points, state.index, state.edge,
+            (dx * Math.cos(angle) + dy * Math.sin(angle)) / width,
+            (dy * Math.cos(angle) - dx * Math.sin(angle)) / height
+        ));
     },
 
     onCropTouchEnd() {
@@ -336,26 +491,30 @@ Page({
     },
 
     onSelectAllCrop() {
-        this.setData({ draftCrop: Object.assign({}, DEFAULT_CROP) });
+        this.updateCorners(documentScan.FULL);
+    },
+
+    onRestoreCorners() {
+        this.updateCorners(this.data.currentPage.detectedCorners);
     },
 
     onDraftRotate(event) {
         const delta = Number(event.currentTarget.dataset.delta || 90);
         const next = ((this.data.draftRotation + delta) % 360 + 360) % 360;
-        this.setData({ draftRotation: next });
+        this.setData({ draftRotation: next }, () => this.measureCropStage());
     },
 
     async onSaveEditPage() {
-        if (this.data.processing || !this.data.currentPage) return;
+        if (this.data.processing || !this.data.currentPage || !this.data.photoReady) return;
         const page = Object.assign({}, this.data.currentPage, {
             filter: this.data.draftFilter,
             rotation: this.data.draftRotation,
-            crop: Object.assign({}, this.data.draftCrop),
+            corners: this.data.draftCorners,
         });
         this.cancelRequested = false;
         this.startProcessing('图片正在处理...', 18);
         try {
-            const processed = await scanPages.processPage(page);
+            const processed = await scanPages.processPage(page, () => this.cancelRequested);
             if (this.cancelRequested) {
                 this.stopProcessing();
                 return;
@@ -364,17 +523,17 @@ Page({
             const pages = this.data.pages.slice();
             pages[this.data.currentIndex] = Object.assign({}, page, {
                 processedPath: processed.path,
+                processedWidth: processed.width,
+                processedHeight: processed.height,
                 displayPath: processed.path,
             });
+            this.newScan = false;
             this.syncPages(pages, this.data.currentIndex);
-            setTimeout(() => {
-                this.stopProcessing();
-                this.setData({ editMode: false });
-                this.syncStatusBarColor(false);
-            }, 180);
+            this.stopProcessing();
+            this.onExitEditMode();
         } catch (error) {
             this.stopProcessing();
-            if (!error || !error.cancelled) {
+            if (!this.cancelRequested && (!error || !error.cancelled)) {
                 wx.showToast({ title: (error && error.message) || '图片处理失败', icon: 'none' });
             }
         }
@@ -415,10 +574,12 @@ Page({
     },
 
     onUnload() {
+        this.unloaded = true;
+        this.cancelRequested = true;
         this.stopProgressTimer();
     },
 
-    /* ====== Export / Share / Print ====== */
+    /* ====== Export / Share ====== */
     async requestExportAccess() {
         const reward = await ad.requestReward('pdf-export');
         if (reward.error) throw new Error(reward.error.message || '广告暂时不可用');
@@ -436,6 +597,7 @@ Page({
         const total = this.data.pages.length;
         const processed = await scanPages.processPages(
             this.data.pages,
+            this.data.sheets,
             (current) => {
                 const percent = Math.min(82, Math.round((current / total) * 75) + 10);
                 this.setData({
@@ -463,6 +625,7 @@ Page({
             category: '文档扫描',
             sourceFormat: 'jpg',
             outputFormat: 'pdf',
+            duhuiOptions: { scanSheets: true },
         });
         const first = converted.files[0];
         if (!first) throw new Error('云端未返回 PDF 文件');
@@ -478,11 +641,14 @@ Page({
     },
 
     onDownloadTap() {
+        const itemList = ['保存为 PDF 文档', '导出当前页 JPG 到相册'];
+        if (this.data.sheets.length > 1) itemList.push('导出全部页面为长图');
         wx.showActionSheet({
-            itemList: ['保存为 PDF 文档', '导出当前页 JPG 到相册'],
+            itemList,
             success: (result) => {
                 if (result.tapIndex === 0) this.onExportPdf();
                 else if (result.tapIndex === 1) this.onExportImage();
+                else if (result.tapIndex === 2) this.onExportImage(true);
             },
         });
     },
@@ -510,23 +676,7 @@ Page({
         }
     },
 
-    async onPrintDocument() {
-        if (this.data.processing || !this.data.pages.length) return;
-        try {
-            const output = await this.buildCurrentPdf();
-            wx.openDocument({
-                filePath: output.filePath,
-                fileType: 'pdf',
-                showMenu: true,
-                fail() { wx.showToast({ title: '无法打开打印预览', icon: 'none' }); },
-            });
-        } catch (error) {
-            this.stopProcessing();
-            if (error && !error.cancelled) {
-                wx.showToast({ title: error.message || '准备打印失败', icon: 'none' });
-            }
-        }
-    },
+
 
     async onShareDocument() {
         if (this.data.processing || !this.data.pages.length) return;
@@ -548,13 +698,22 @@ Page({
         }
     },
 
-    async onExportImage() {
+    async onExportImage(long = false) {
         if (this.data.processing || !this.data.currentPage) return;
+        let temporaryPath;
         try {
             await this.requestExportAccess();
             this.cancelRequested = false;
             this.startProcessing('图片正在处理...', 25);
-            const page = await scanPages.processPage(this.data.currentPage);
+            const sheets = long ? this.data.sheets : [this.data.sheets[this.data.sheetIndex]];
+            const rendered = await scanPages.processPages(this.data.pages, sheets, null, () => this.cancelRequested);
+            if (this.cancelRequested) return;
+            let page = rendered[0];
+            if (long) {
+                this.setData({ processingText: '正在合成长图…' });
+                page = await pdfClient.longImage(rendered);
+                temporaryPath = page.path;
+            }
             if (this.cancelRequested) {
                 this.stopProcessing();
                 return;
@@ -581,13 +740,13 @@ Page({
                 return;
             }
             wx.showToast({ title: error.message || '图片导出失败', icon: 'none' });
+        } finally {
+            if (temporaryPath) wx.getFileSystemManager().unlink({ filePath: temporaryPath, fail() {} });
         }
     },
 });
 
-function clampPercent(value, min, max) {
-    return Math.round(Math.max(min, Math.min(max, value)) * 10) / 10;
-}
+
 
 function createDefaultTitle() {
     const now = new Date();

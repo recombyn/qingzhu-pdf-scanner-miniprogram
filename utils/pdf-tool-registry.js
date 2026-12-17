@@ -2,7 +2,7 @@ const FEATURED_TOOLS = [
     {
         key: 'scan',
         label: '文档扫描',
-        description: '相机连续拍纸张扫描成PDF',
+        description: '拍照或选图扫描成PDF',
         icon: '/assets/icons/card-scan.svg',
     },
     {
@@ -57,7 +57,7 @@ const CATEGORIES = [
             {
                 key: 'scan',
                 label: '文档扫描',
-                description: '相机拍纸张裁边增强成PDF',
+                description: '拍照或选图扫描成PDF',
                 icon: '/assets/icons/card-scan.svg',
                 extensions: ['jpg', 'jpeg', 'png'],
                 engine: 'camera',
@@ -361,15 +361,6 @@ const CATEGORIES = [
                 engine: 'duhui',
                 outputFormat: 'pdf',
                 needsWatermark: true,
-                ready: true,
-            },
-            {
-                key: 'print',
-                label: 'PDF打印',
-                description: '本地打开PDF并发送打印',
-                icon: '/assets/icons/card-pdf-print.svg',
-                extensions: ['pdf'],
-                engine: 'local-print',
                 ready: true,
             },
         ],

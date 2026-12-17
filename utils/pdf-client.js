@@ -122,8 +122,7 @@ async function convert(file, configOptions) {
     return saveConvertedResult(result, outputFormat);
 }
 
-async function convertMany(files, configOptions) {
-    const opts = configOptions || {};
+async function readFiles(files) {
     const inputs = [];
     for (const file of files) {
         inputs.push({
@@ -131,6 +130,28 @@ async function convertMany(files, configOptions) {
             data: await readBase64(file.path),
         });
     }
+    return inputs;
+}
+
+async function scanImage(operation, payload) {
+    const token = auth.getAuthToken();
+    const result = await httpRequestPdf('/api/v1/pdf/scan/' + operation, payload,
+        token ? { Authorization: 'Bearer ' + token } : {});
+    if (!result.data || !(result.width > 0 && result.height > 0)) throw new Error('扫描结果无效');
+    return { path: await writeBase64(result.data, 'jpg'), width: result.width, height: result.height };
+}
+
+async function correctImage(path, corners) {
+    return scanImage('correct', { data: await readBase64(path), corners });
+}
+
+async function longImage(files) {
+    return scanImage('long-image', { files: await readFiles(files) });
+}
+
+async function convertMany(files, configOptions) {
+    const opts = configOptions || {};
+    const inputs = await readFiles(files);
     const first = files[0] || {};
     const sourceMatch = String(first.name || '').match(/\.([a-z0-9]{1,8})$/i);
     const sourceFormat = opts.sourceFormat || (sourceMatch && sourceMatch[1].toLowerCase()) || 'pdf';
@@ -151,6 +172,8 @@ module.exports = {
     createUserPath,
     writeBase64,
     requestPdf,
+    correctImage,
+    longImage,
     convert,
     convertMany,
 };
