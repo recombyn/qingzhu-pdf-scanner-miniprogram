@@ -77,7 +77,7 @@ async function withSession(task) {
 
 async function listOrders() {
     const payload = await withSession(function (token) {
-        return requestApi('GET', '/api/v1/orders?scope=pdf', {}, token);
+        return requestApi('GET', '/api/v1/pdf/orders', {}, token);
     });
     return {
         retentionDays: Number(payload.retentionDays || 5),
