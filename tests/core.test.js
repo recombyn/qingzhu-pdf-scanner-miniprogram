@@ -852,6 +852,25 @@ test('pdf tool option schemas build verified Duhui options and validate inputs a
         grayscale: true,
     });
 
+    // 图片矫正：增强模式、JPG/PDF 导出与切边扶正选项
+    const dewarpDefault = toolOptions.buildConvertParams('image-dewarp', registry.getTool('image-dewarp'), {});
+    assert.equal(dewarpDefault.outputFormat, 'jpg');
+    assert.deepEqual(dewarpDefault.duhuiOptions, {
+        enhanceMode: 5,
+        correctDirection: true,
+        cropImage: true,
+        removeBlackBorder: true,
+        roundImage: false,
+    });
+    const dewarpPdf = toolOptions.buildConvertParams('image-dewarp', registry.getTool('image-dewarp'), {
+        enhanceMode: '-1',
+        outputFormat: 'pdf',
+        roundImage: true,
+    });
+    assert.equal(dewarpPdf.outputFormat, 'pdf');
+    assert.equal(dewarpPdf.duhuiOptions.enhanceMode, -1);
+    assert.equal(dewarpPdf.duhuiOptions.roundImage, true);
+
     // 服务端 normalizeDuhuiOptions 对 CAD 补齐 1- 且过滤未知参数
     const normalizedCad = normalizeDuhuiOptions({ bogusField: 123 }, 'dxf', 'pdf');
     assert.deepEqual(normalizedCad, { pageRanges: '1-' });

@@ -47,6 +47,7 @@ Page({
         const actionLabels = {
             merge: '合并并保存',
             'image-pdf': '转为 PDF',
+            'image-dewarp': '自动切边矫正',
             split: '拆分并保存',
             'extract-pages': '提取并保存',
             compress: '压缩并保存',
@@ -85,7 +86,7 @@ Page({
             sourceFormat: formatExtensions(tool.extensions || ['pdf']),
             modeTag: modeTags[mode] || ('目标格式 ' + String(effectiveOutput).toUpperCase()),
             actionLabel: actionLabels[mode] || '开始转换',
-            sourceSheetMode: mode === 'image-pdf' ? 'image' : (acceptsImage ? 'ocr' : 'file'),
+            sourceSheetMode: (mode === 'image-pdf' || mode === 'image-dewarp') ? 'image' : (acceptsImage ? 'ocr' : 'file'),
             optionValues: initialValues,
             primaryFields: visible.primaryFields,
             advancedFields: visible.advancedFields,
@@ -130,6 +131,17 @@ Page({
         const index = current.indexOf(value);
         if (index >= 0) {
             current.splice(index, 1);
+        } else if (mode === 'image-dewarp') {
+            runner = function () {
+                return pdfClient.dewarpDocument(selectedSnapshot, {
+                    title: title + ' · ' + selectedSnapshot.name,
+                    category: title,
+                    outputFormat,
+                    duhuiOptions,
+                    async: true,
+                    notifySubscribed,
+                });
+            };
         } else {
             current.push(value);
         }
@@ -399,6 +411,17 @@ Page({
                     category: title,
                     sourceFormat: 'img',
                     outputFormat: 'pdf',
+                    duhuiOptions,
+                    async: true,
+                    notifySubscribed,
+                });
+            };
+        } else if (mode === 'image-dewarp') {
+            runner = function () {
+                return pdfClient.dewarpDocument(selectedSnapshot, {
+                    title: title + ' · ' + selectedSnapshot.name,
+                    category: title,
+                    outputFormat,
                     duhuiOptions,
                     async: true,
                     notifySubscribed,

@@ -294,23 +294,60 @@ async function sourcePixels(page, maxSide) {
     return context.getImageData(0, 0, width, height);
 }
 
+const FILTER_TO_DEWARP_MODE = {
+    original: -1,
+    brighten: 1,
+    enhance: 2,
+    bw: 3,
+    gray: 4,
+    shadow: 5,
+};
+
 async function detectDocument(page) {
+    if (typeof pdfClient.detectScanCorners === 'function') {
+        const remote = await pdfClient.detectScanCorners(page.sourcePath);
+        if (remote && remote.corners && documentScan.validQuad(remote.corners)) {
+            return remote.corners;
+        }
+    }
     return documentScan.detectCorners(await sourcePixels(page, 384));
 }
 
 async function processPage(page, cancelled) {
     // 重新编辑始终从原始图采样，避免重复裁切和增强。
     page = { ...page, processedPath: '' };
-    if (page.corners && page.corners.some((p, i) =>
-        p.x !== documentScan.FULL[i].x || p.y !== documentScan.FULL[i].y)) {
-        const corrected = await pdfClient.correctImage(page.sourcePath, page.corners);
+    const hasCustomCorners = page.corners && page.corners.some((p, i) =>
+        p.x !== documentScan.FULL[i].x || p.y !== documentScan.FULL[i].y);
+    const needsDewarp = hasCustomCorners || page.filter === 'shadow';
+    if (needsDewarp) {
+        const enhanceMode = Object.prototype.hasOwnProperty.call(FILTER_TO_DEWARP_MODE, page.filter)
+            ? FILTER_TO_DEWARP_MODE[page.filter]
+            : -1;
+        const corrected = await pdfClient.dewarpImage(page.sourcePath, {
+            corners: hasCustomCorners ? page.corners : null,
+            enhanceMode,
+            removeBlackBorder: true,
+            cropImage: true,
+        });
         try {
             if (cancelled && cancelled()) throw Object.assign(new Error('已取消处理'), { cancelled: true });
-            return await renderImage({
-                ...page, sourcePath: corrected.path, width: corrected.width, height: corrected.height,
-            });
-        } finally {
+            const isDuhuiResult = corrected.provider === 'duhui-dewarp';
+            if (isDuhuiResult && !normalizeRotation(page.rotation)) {
+                return { path: corrected.path, width: corrected.width, height: corrected.height };
+            }
+            const nextPage = {
+                ...page,
+                sourcePath: corrected.path,
+                width: corrected.width,
+                height: corrected.height,
+                filter: isDuhuiResult ? 'original' : page.filter,
+            };
+            const rendered = await renderImage(nextPage);
             wx.getFileSystemManager().unlink({ filePath: corrected.path, fail() {} });
+            return rendered;
+        } catch (error) {
+            wx.getFileSystemManager().unlink({ filePath: corrected.path, fail() {} });
+            throw error;
         }
     }
     return renderImage(page);

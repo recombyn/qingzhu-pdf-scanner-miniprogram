@@ -155,6 +155,79 @@ async function correctImage(path, corners) {
     return scanImage('correct', { data: await readBase64(path), corners });
 }
 
+async function detectScanCorners(path) {
+    try {
+        const result = await requestPdf('/api/v1/pdf/scan/detect', {
+            data: await readBase64(path),
+        });
+        return {
+            corners: Array.isArray(result && result.corners) && result.corners.length === 4 ? result.corners : null,
+            configured: !!(result && result.configured),
+            provider: (result && result.provider) || '',
+        };
+    } catch (error) {
+        return { corners: null, configured: false, provider: '' };
+    }
+}
+
+async function dewarpImage(path, options) {
+    const opts = options || {};
+    const payload = {
+        data: await readBase64(path),
+        cropImage: opts.cropImage !== false,
+        correctDirection: !!opts.correctDirection,
+        removeBlackBorder: !!opts.removeBlackBorder,
+        roundImage: !!opts.roundImage,
+    };
+    if (Array.isArray(opts.corners) && opts.corners.length === 4) {
+        payload.corners = opts.corners;
+    }
+    if (opts.enhanceMode !== undefined && opts.enhanceMode !== null && opts.enhanceMode !== '') {
+        payload.enhanceMode = Number(opts.enhanceMode);
+    }
+    const result = await requestPdf('/api/v1/pdf/scan/dewarp', payload);
+    if (!result || !result.data || !(result.width > 0 && result.height > 0)) {
+        throw new Error('图片矫正结果无效');
+    }
+    return {
+        path: await writeBase64(result.data, 'jpg'),
+        width: result.width,
+        height: result.height,
+        corners: result.corners || null,
+        provider: result.provider || 'duhui-dewarp',
+    };
+}
+
+async function dewarpDocument(file, configOptions) {
+    const opts = configOptions || {};
+    const duhuiOpts = opts.duhuiOptions || {};
+    const outputFormat = opts.outputFormat || 'jpg';
+    const result = await requestPdf('/api/v1/pdf/scan/dewarp', {
+        name: file.name || '图片矫正',
+        title: opts.title || file.name || '图片矫正',
+        category: opts.category || '图片矫正',
+        data: await readBase64(file.path),
+        outputFormat,
+        enhanceMode: duhuiOpts.enhanceMode !== undefined ? Number(duhuiOpts.enhanceMode) : 5,
+        correctDirection: duhuiOpts.correctDirection !== false,
+        cropImage: duhuiOpts.cropImage !== false,
+        removeBlackBorder: duhuiOpts.removeBlackBorder !== false,
+        roundImage: !!duhuiOpts.roundImage,
+        saveOrder: true,
+        async: !!opts.async,
+        notifySubscribed: !!opts.notifySubscribed,
+    });
+    if (result && result.accepted) {
+        return {
+            accepted: true,
+            taskId: result.taskId || '',
+            notifyConfigured: !!result.notifyConfigured,
+            files: [],
+        };
+    }
+    return saveConvertedResult(result, outputFormat);
+}
+
 async function longImage(files) {
     return scanImage('long-image', { files: await readFiles(files) });
 }
@@ -193,6 +266,9 @@ module.exports = {
     writeBase64,
     requestPdf,
     correctImage,
+    detectScanCorners,
+    dewarpImage,
+    dewarpDocument,
     longImage,
     convert,
     convertMany,

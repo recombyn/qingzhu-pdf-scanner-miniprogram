@@ -20,6 +20,7 @@ const EDIT_ACTIONS = [
 const FILTERS = [
     { key: 'original', label: '原图', style: 'none' },
     { key: 'enhance', label: '增强并锐化', style: 'brightness(1.06) contrast(1.22) saturate(1.08)' },
+    { key: 'shadow', label: '去阴影', style: 'brightness(1.12) contrast(1.16)' },
     { key: 'bw', label: '黑白', style: 'grayscale(1) contrast(1.75) brightness(1.08)' },
     { key: 'brighten', label: '增亮', style: 'brightness(1.18) contrast(1.05)' },
     { key: 'gray', label: '灰度', style: 'grayscale(1) contrast(1.08)' },

@@ -64,6 +64,16 @@ const CATEGORIES = [
                 ready: true,
             },
             {
+                key: 'image-dewarp',
+                label: '图片矫正',
+                description: '拍照文档自动裁切、扶正与去阴影',
+                icon: '/assets/icons/card-image-dewarp.svg',
+                extensions: ['jpg', 'jpeg', 'png', 'webp'],
+                engine: 'duhui',
+                outputFormat: 'jpg',
+                ready: true,
+            },
+            {
                 key: 'image-pdf',
                 label: '图片转PDF',
                 description: '选择多张图片直接合成为PDF',
