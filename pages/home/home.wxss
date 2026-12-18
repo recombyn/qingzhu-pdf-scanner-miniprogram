@@ -389,6 +389,7 @@
     display: flex;
     align-items: flex-end;
     background: rgba(0, 0, 0, 0.45);
+    animation: recent-sheet-mask-fade 0.2s ease-out;
 }
 
 .recent-sheet {
@@ -398,6 +399,7 @@
     padding-bottom: env(safe-area-inset-bottom);
     border-radius: 30rpx 30rpx 0 0;
     background: #FFFFFF;
+    animation: recent-sheet-up 0.2s ease-out;
 }
 
 .recent-sheet-title {
@@ -415,13 +417,13 @@
 .recent-sheet-grid {
     display: flex;
     align-items: flex-start;
-    justify-content: space-evenly;
-    padding: 40rpx 48rpx 44rpx;
+    justify-content: space-around;
+    padding: 40rpx 28rpx 44rpx;
 }
 
 .recent-sheet-item {
     display: flex;
-    min-width: 150rpx;
+    min-width: 140rpx;
     flex-direction: column;
     align-items: center;
 }
@@ -471,4 +473,14 @@
 
 .recent-sheet-cancel-hover {
     background: #F7FAF8;
+}
+
+@keyframes recent-sheet-mask-fade {
+    from { background: rgba(0, 0, 0, 0); }
+    to { background: rgba(0, 0, 0, 0.45); }
+}
+
+@keyframes recent-sheet-up {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
 }

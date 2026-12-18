@@ -1,4 +1,3 @@
-const ad = require('../../utils/ad');
 const auth = require('../../utils/auth');
 const config = require('../../utils/config');
 const convertQueue = require('../../utils/convert-queue');
@@ -7,6 +6,7 @@ const fileFilter = require('../../utils/file-filter');
 const scanPages = require('../../utils/scan-pages');
 const documentScan = require('../../utils/document-scan');
 const pdfClient = require('../../utils/pdf-client');
+const wallet = require('../../utils/wallet');
 
 const EDIT_ACTIONS = [
     { key: 'to-word', label: '转 Word', icon: '/assets/icons/edit-word.svg' },
@@ -443,12 +443,16 @@ Page({
         if (this.data.processing || !this.data.pages.length) return;
         try {
             await auth.requireLogin({ type: 'tab', url: '/pages/files/files' });
-            await this.requestExportAccess();
         } catch (error) {
             if (error && !error.cancelled) {
-                wx.showToast({ title: error.message || '请先完成授权', icon: 'none' });
+                wx.showToast({ title: error.message || '请先完成登录', icon: 'none' });
             }
             return;
+        }
+        const costInfo = wallet.classifyPdfMode(taskConfig.mode, taskConfig.duhuiOptions);
+        if (costInfo.coins > 0) {
+            const coinCheck = await wallet.ensureSufficientCoins(costInfo.operation);
+            if (!coinCheck.ok) return;
         }
 
         const notifySubscribed = await convertQueue.requestNotifyPermission();
@@ -732,6 +736,13 @@ Page({
 
     async onAiAutoDewarp() {
         if (this.data.processing || !this.data.currentPage || !this.data.photoReady) return;
+        try {
+            await auth.requireLogin({ type: 'tab', url: '/pages/files/files' });
+        } catch (error) {
+            return;
+        }
+        const coinCheck = await wallet.ensureSufficientCoins('pdf-dewarp');
+        if (!coinCheck.ok) return;
         this.cancelRequested = false;
         this.startProcessing('AI 自动切边扶正中...', 18);
         try {
@@ -766,6 +777,10 @@ Page({
             wx.showToast({ title: '已完成 AI 切边扶正', icon: 'success' });
         } catch (error) {
             this.stopProcessing();
+            if (error && error.code === 'INSUFFICIENT_STAR_COINS') {
+                wallet.promptInsufficientCoins(error);
+                return;
+            }
             if (!this.cancelRequested && (!error || !error.cancelled)) {
                 wx.showToast({ title: (error && error.message) || 'AI 切边矫正失败', icon: 'none' });
             }
@@ -849,13 +864,7 @@ Page({
 
     /* ====== Export / Share ====== */
     async requestExportAccess() {
-        const reward = await ad.requestReward('pdf-export');
-        if (reward.error) throw new Error(reward.error.message || '广告暂时不可用');
-        if (!reward.completed) {
-            const error = new Error('完整观看广告后才能导出');
-            error.cancelled = true;
-            throw error;
-        }
+        return { completed: true };
     },
 
     async buildCurrentPdf() {

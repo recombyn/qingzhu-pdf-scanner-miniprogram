@@ -19,6 +19,7 @@ Page({
         userId: initialUser && initialUser.id || '',
         displayName: initialUser && initialUser.name || defaultUserName(),
         avatarUrl: initialUser && initialUser.avatarData || DEFAULT_AVATAR,
+        starCoins: initialUser ? Number(initialUser.starCoins || 0) : 0,
         draftName: defaultUserName(),
         draftAvatarUrl: DEFAULT_AVATAR,
         profileSetupVisible: false,
@@ -37,6 +38,7 @@ Page({
             userId: cachedUser && cachedUser.id || '',
             displayName: cachedUser && cachedUser.name || defaultUserName(),
             avatarUrl: cachedUser && cachedUser.avatarData || DEFAULT_AVATAR,
+            starCoins: cachedUser ? Number(cachedUser.starCoins || 0) : 0,
         });
         this.restoreAuth();
     },
@@ -50,6 +52,7 @@ Page({
             userId: profile.id || '',
             displayName: profile.name || defaultUserName(),
             avatarUrl: profile.avatarData || DEFAULT_AVATAR,
+            starCoins: signedIn ? Number(profile.starCoins || 0) : 0,
         });
         if (signedIn && loginFlow.shouldOpenLoginSheet()) loginFlow.completeLogin();
         if (!signedIn && loginFlow.shouldOpenLoginSheet()) this.onLogin();
@@ -94,6 +97,7 @@ Page({
             userId: profile.id || '',
             displayName: draftName,
             avatarUrl: profile.avatarData || DEFAULT_AVATAR,
+            starCoins: Number(profile.starCoins || 0),
             profileSetupVisible: true,
             initialProfileSetup: true,
             draftName,
@@ -201,6 +205,14 @@ Page({
         } catch (error) {
             this.setData({ statusBarHeight: 20, navigationHeight: 64 });
         }
+    },
+
+    onOpenRecharge() {
+        if (this.data.authState !== 'signed-in') {
+            this.onLogin();
+            return;
+        }
+        wx.navigateTo({ url: '/pages/recharge/recharge' });
     },
 
     onOpenFiles() {

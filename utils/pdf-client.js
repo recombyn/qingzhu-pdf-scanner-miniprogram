@@ -50,7 +50,12 @@ function httpRequestPdf(path, payload, header) {
                     resolve(data);
                     return;
                 }
-                reject(new Error(data.message || '文档转换服务暂时不可用'));
+                const httpError = new Error(data.message || '文档转换服务暂时不可用');
+                httpError.statusCode = result.statusCode;
+                httpError.code = data.code || '';
+                httpError.requiredCoins = data.requiredCoins;
+                httpError.balance = data.balance;
+                reject(httpError);
             },
             fail() { reject(new Error('文档转换服务无法连接，请检查网络或服务地址')); },
         });
@@ -76,6 +81,9 @@ async function requestPdf(path, payload) {
             }
             const httpError = new Error(data.message || '文档转换服务暂时不可用');
             httpError.statusCode = Number(result && result.statusCode) || 500;
+            httpError.code = data.code || '';
+            httpError.requiredCoins = data.requiredCoins;
+            httpError.balance = data.balance;
             throw httpError;
         } catch (cloudError) {
             if (cloudError && cloudError.statusCode) {

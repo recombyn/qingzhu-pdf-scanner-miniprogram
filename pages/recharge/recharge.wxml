@@ -1,0 +1,70 @@
+<view class="recharge-page">
+    <view class="balance-hero">
+        <view class="balance-top">
+            <image class="balance-coin-icon" src="/assets/icons/star-coin.svg" mode="aspectFit"></image>
+            <text class="balance-caption">当前星币余额</text>
+        </view>
+        <view class="balance-row">
+            <text class="balance-value">{{balance}}</text>
+            <text class="balance-unit">星币</text>
+        </view>
+        <text class="balance-note">1 元 = 10 星币 · 青竹旗下小程序账号与星币通用</text>
+    </view>
+
+    <view class="section-card">
+        <view class="section-head">
+            <text class="section-title">选择充值档位</text>
+            <text class="section-sub">充值即时到账</text>
+        </view>
+        <view class="pack-grid">
+            <view
+                class="pack-card {{selectedPackId === item.id ? 'pack-card-active' : ''}}"
+                wx:for="{{packs}}"
+                wx:key="id"
+                data-id="{{item.id}}"
+                bindtap="onSelectPack"
+            >
+                <text wx:if="{{item.tag}}" class="pack-tag">{{item.tag}}</text>
+                <view class="pack-coins-row">
+                    <image class="pack-coin-mini" src="/assets/icons/star-coin.svg" mode="aspectFit"></image>
+                    <text class="pack-coins">{{item.totalCoins}}</text>
+                </view>
+                <text wx:if="{{item.bonusCoins > 0}}" class="pack-bonus">含赠 {{item.bonusCoins}} 星币</text>
+                <text wx:else class="pack-bonus pack-bonus-muted">{{item.baseCoins}} 星币</text>
+                <text class="pack-price">{{item.priceText}}</text>
+            </view>
+        </view>
+
+        <button
+            class="recharge-submit {{recharging ? 'recharge-submit-disabled' : ''}}"
+            disabled="{{recharging || loading}}"
+            bindtap="onRecharge"
+        >{{recharging ? '正在支付…' : ('立即充值 ' + selectedPackPrice)}}</button>
+
+        <text wx:if="{{!loading && !rechargeAvailable}}" class="recharge-tip">当前小程序充值通道配置中，您也可在青竹证件照生成器内充值后自动同步余额</text>
+    </view>
+
+    <view class="section-card">
+        <view class="section-head">
+            <text class="section-title">星币明细</text>
+            <text class="section-sub">最近 30 条</text>
+        </view>
+        <view wx:if="{{ledger.length}}" class="ledger-list">
+            <view class="ledger-row" wx:for="{{ledger}}" wx:key="id">
+                <view class="ledger-copy">
+                    <text class="ledger-title">{{item.title}}</text>
+                    <text class="ledger-time">{{item.timeText}}</text>
+                </view>
+                <text class="ledger-delta {{item.delta > 0 ? 'ledger-delta-plus' : 'ledger-delta-minus'}}">{{item.deltaText}}</text>
+            </view>
+        </view>
+        <view wx:else class="ledger-empty">暂无星币变动记录</view>
+    </view>
+
+    <view class="rules-box">
+        <text class="rules-title">星币使用说明</text>
+        <text class="rules-item">1. 1 元 = 10 星币，常规格式转换 2 星币/次，OCR 与 CAD 转换 5 星币/次，基础文档扫描与合并免费。</text>
+        <text class="rules-item">2. 同一微信登录青竹证件照生成器、青竹PDF转换助手等系列小程序，资料与星币实时互通。</text>
+        <text class="rules-item">3. 若云端转换失败，扣除的星币会自动全额退回原账户。</text>
+    </view>
+</view>

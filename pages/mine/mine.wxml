@@ -20,6 +20,20 @@
     </view>
 
     <view class="content">
+        <view class="wallet-card" hover-class="menu-row-hover" bindtap="onOpenRecharge">
+            <view class="wallet-left">
+                <image class="wallet-icon" src="/assets/icons/star-coin.svg" mode="aspectFit"></image>
+                <view class="wallet-copy">
+                    <view class="wallet-balance-line">
+                        <text class="wallet-label">星币余额</text>
+                        <text class="wallet-amount">{{authState === 'signed-in' ? starCoins : '--'}}</text>
+                    </view>
+                    <text class="wallet-sub">1元=10星币 · 青竹旗下小程序通用</text>
+                </view>
+            </view>
+            <view class="wallet-btn">去充值</view>
+        </view>
+
         <view class="menu-card">
             <view class="menu-row" hover-class="menu-row-hover" bindtap="onOpenFiles">
                 <image class="menu-icon" src="/assets/icons/menu-order.svg" mode="aspectFit"></image>

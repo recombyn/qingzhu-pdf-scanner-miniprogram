@@ -125,7 +125,7 @@
             <view class="recent-sheet-grid">
                 <view class="recent-sheet-item" hover-class="recent-sheet-item-hover" bindtap="onRecentActionOpen">
                     <view class="recent-sheet-circle">
-                        <image class="recent-sheet-icon" src="/assets/icons/action-open.svg" mode="aspectFit"></image>
+                        <image class="recent-sheet-icon" src="{{activeRecentFile.icon}}" mode="aspectFit"></image>
                     </view>
                     <text class="recent-sheet-label">打开</text>
                 </view>

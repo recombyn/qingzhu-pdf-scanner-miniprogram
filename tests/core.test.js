@@ -51,6 +51,12 @@ test('home follows the full-bleed white brand hero + dual primary cards + 4x2 ho
     assert.match(markup, /class="hot-grid"/);
     assert.doesNotMatch(markup, /class="hot-icon-wrap"/);
     assert.match(markup, /最近文件/);
+    assert.match(markup, /class="recent-sheet-mask"/);
+    assert.match(markup, /class="recent-sheet-icon" src="\{\{activeRecentFile\.icon\}\}"/);
+    assert.match(styles, /animation:\s*recent-sheet-mask-fade 0.2s ease-out/);
+    assert.match(styles, /animation:\s*recent-sheet-up 0.2s ease-out/);
+    assert.match(styles, /\.recent-sheet-grid\s*\{[\s\S]*justify-content:\s*space-around;[\s\S]*padding:\s*40rpx 28rpx 44rpx;/);
+    assert.match(styles, /\.recent-sheet-item\s*\{[\s\S]*min-width:\s*140rpx;/);
     assert.match(markup, /\/assets\/images\/empty-files\.png/);
     assert.match(markup, /暂无文件/);
     assert.match(styles, /background:\s*linear-gradient\(180deg, #D8F1E3/);
@@ -224,7 +230,7 @@ test('editor provides document preview, dark 8-handle crop editor, 5 filters and
     assert.doesNotMatch(markup, /class="grid-page-thumb" style=/);
     assert.match(markup, /class="grid-page-sheet" style="\{\{item\.gridStyle\}\}"/);
     assert.match(styles, /\.grid-page-thumb\s*\{[^}]*height:\s*420rpx/);
-    assert.match(script, /requestReward\('pdf-export'\)/);
+    assert.match(script, /wallet\.ensureSufficientCoins/);
     assert.match(script, /scanPages\.processPages/);
     assert.match(script, /pdfClient\.convertMany/);
     assert.match(script, /filesStore\.addFile/);
@@ -881,6 +887,21 @@ test('pdf tool option schemas build verified Duhui options and validate inputs a
 
     const normalizedDewarp = normalizeDuhuiOptions({ dewarp: true, deskew: true, splitSpreadPages: true }, 'png', 'jpg');
     assert.deepEqual(normalizedDewarp, { dewarp: true, deskew: true, splitSpreadPages: true });
+
+    // 星币阶梯定价与充值入口检查
+    const wallet = require('../utils/wallet');
+    assert.equal(wallet.classifyPdfMode('merge', {}).coins, 0);
+    assert.equal(wallet.classifyPdfMode('scan', {}).coins, 0);
+    assert.equal(wallet.classifyPdfMode('compress', {}).coins, 2);
+    assert.equal(wallet.classifyPdfMode('image-dewarp', {}).coins, 2);
+    assert.equal(wallet.classifyPdfMode('pdf-word', { ocrMode: 'off' }).coins, 2);
+    assert.equal(wallet.classifyPdfMode('pdf-word', { ocrMode: 'auto' }).coins, 5);
+    assert.equal(wallet.classifyPdfMode('ocr', {}).coins, 5);
+    assert.equal(wallet.classifyPdfMode('pdf-cad', {}).coins, 5);
+    assert.match(read('pages/mine/mine.wxml'), /星币余额/);
+    assert.match(read('pages/mine/mine.wxml'), /onOpenRecharge/);
+    assert.ok(fs.existsSync(path.join(root, 'pages/recharge/recharge.wxml')));
+    assert.ok(fs.existsSync(path.join(root, 'assets/icons/star-coin.svg')));
 
     // 服务端 normalizeDuhuiOptions 对 CAD 补齐 1- 且过滤未知参数
     const normalizedCad = normalizeDuhuiOptions({ bogusField: 123 }, 'dxf', 'pdf');

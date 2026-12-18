@@ -1,0 +1,243 @@
+const auth = require('./auth');
+const config = require('./config');
+
+const PDF_OPERATION_COINS = {
+    'pdf-scan': 0,
+    'pdf-merge': 0,
+    'pdf-convert': 2,
+    'pdf-dewarp': 2,
+    'pdf-ocr': 5,
+    'pdf-cad': 5,
+};
+
+function apiBase() {
+    return String(config.PDF_API_BASE || '').trim().replace(/\/+$/, '');
+}
+
+function classifyPdfMode(mode, duhuiOptions) {
+    const key = String(mode || '');
+    if (key === 'merge') return { operation: 'pdf-merge', coins: PDF_OPERATION_COINS['pdf-merge'] };
+    if (key === 'scan') return { operation: 'pdf-scan', coins: PDF_OPERATION_COINS['pdf-scan'] };
+    if (key === 'pdf-cad' || key === 'cad-pdf') return { operation: 'pdf-cad', coins: PDF_OPERATION_COINS['pdf-cad'] };
+    if (key === 'ocr' || key === 'ocr-excel') return { operation: 'pdf-ocr', coins: PDF_OPERATION_COINS['pdf-ocr'] };
+    const ocrMode = String(duhuiOptions && duhuiOptions.ocrMode || '').toLowerCase();
+    if (ocrMode && ocrMode !== 'off') return { operation: 'pdf-ocr', coins: PDF_OPERATION_COINS['pdf-ocr'] };
+    if (key === 'image-dewarp') return { operation: 'pdf-dewarp', coins: PDF_OPERATION_COINS['pdf-dewarp'] };
+    return { operation: 'pdf-convert', coins: PDF_OPERATION_COINS['pdf-convert'] };
+}
+
+function httpRequest(method, path, data, header) {
+    return new Promise(function (resolve, reject) {
+        const base = apiBase();
+        if (!base) {
+            reject(new Error('星币服务地址尚未配置'));
+            return;
+        }
+        wx.request({
+            url: base + path,
+            method,
+            header,
+            data: data || {},
+            timeout: 20000,
+            success(result) {
+                const payload = result.data && typeof result.data === 'object' ? result.data : {};
+                if (result.statusCode >= 200 && result.statusCode < 300 && payload.ok) {
+                    resolve(payload);
+                    return;
+                }
+                const err = new Error(payload.message || '星币服务暂时不可用');
+                err.statusCode = result.statusCode;
+                err.code = payload.code || '';
+                err.requiredCoins = payload.requiredCoins;
+                err.balance = payload.balance;
+                err.shortfall = payload.shortfall;
+                reject(err);
+            },
+            fail() {
+                reject(new Error('星币服务暂时无法连接，请检查网络'));
+            },
+        });
+    });
+}
+
+function request(method, path, data, requireAuth) {
+    const token = auth.getAuthToken();
+    if (requireAuth && !token) {
+        const err = new Error('请先登录后使用星币服务');
+        err.statusCode = 401;
+        err.code = 'LOGIN_REQUIRED';
+        return Promise.reject(err);
+    }
+    const header = { 'content-type': 'application/json' };
+    if (token) header.Authorization = 'Bearer ' + token;
+
+    const app = typeof getApp === 'function' ? getApp() : null;
+    if (app && typeof app.callCloudContainer === 'function'
+        && config.CLOUD_RUN_ENV_ID && config.CLOUD_RUN_SERVICE_NAME) {
+        return app.callCloudContainer({
+            path,
+            method,
+            header,
+            data: data || {},
+            timeout: 20000,
+        }).then(function (result) {
+            const payload = result && result.data && typeof result.data === 'object' ? result.data : {};
+            if (Number(result && result.statusCode) >= 200 && Number(result && result.statusCode) < 300 && payload.ok) {
+                return payload;
+            }
+            const err = new Error(payload.message || '星币服务暂时不可用');
+            err.statusCode = Number(result && result.statusCode) || 500;
+            err.code = payload.code || '';
+            err.requiredCoins = payload.requiredCoins;
+            err.balance = payload.balance;
+            err.shortfall = payload.shortfall;
+            throw err;
+        }).catch(function (cloudError) {
+            if (cloudError && cloudError.statusCode) throw cloudError;
+            return httpRequest(method, path, data, header);
+        });
+    }
+    return httpRequest(method, path, data, header);
+}
+
+function getWallet() {
+    return request('GET', '/api/v1/wallet', {}, true).then(function (payload) {
+        return payload.wallet;
+    });
+}
+
+function getQuote(operation, quantity) {
+    const query = '?operation=' + encodeURIComponent(String(operation || 'pdf-convert'))
+        + '&quantity=' + encodeURIComponent(String(Math.max(1, Number(quantity || 1))));
+    return request('GET', '/api/v1/wallet/quote' + query, {}, false).then(function (payload) {
+        return payload.quote;
+    });
+}
+
+function getWechatLoginCode() {
+    return new Promise(function (resolve, reject) {
+        wx.login({
+            success(res) {
+                if (res && res.code) resolve(res.code);
+                else reject(new Error('获取微信登录凭证失败'));
+            },
+            fail() { reject(new Error('微信登录失败，请重试')); },
+        });
+    });
+}
+
+function wait(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+}
+
+function confirmRechargeWithRetry(orderId, attempts) {
+    const maxAttempts = Math.max(1, Number(attempts || 6));
+    let count = 0;
+    function step() {
+        return request('POST', '/api/v1/wallet/recharges/' + encodeURIComponent(orderId) + '/confirm', {}, true)
+            .then(function (res) {
+                if (res && res.credited) return res;
+                count += 1;
+                if (count >= maxAttempts) return res;
+                return wait(1000).then(step);
+            })
+            .catch(function (err) {
+                count += 1;
+                if (count >= maxAttempts || (err && err.statusCode && err.statusCode < 500)) throw err;
+                return wait(1000).then(step);
+            });
+    }
+    return step();
+}
+
+function recharge(packId) {
+    if (typeof wx.requestVirtualPayment !== 'function') {
+        return Promise.reject(new Error('当前微信版本不支持星币充值，请升级微信'));
+    }
+    let createdOrder = null;
+    return getWechatLoginCode()
+        .then(function (code) {
+            return request('POST', '/api/v1/wallet/recharges', { packId, code }, true);
+        })
+        .then(function (order) {
+            createdOrder = order;
+            return new Promise(function (resolve, reject) {
+                wx.requestVirtualPayment({
+                    signData: order.signData,
+                    paySig: order.paySig,
+                    signature: order.signature,
+                    mode: order.mode,
+                    success: resolve,
+                    fail(error) {
+                        const msg = String(error && error.errMsg || '');
+                        const cancelled = Number(error && error.errCode) === -2 || /cancel/i.test(msg);
+                        const payError = new Error(cancelled ? '已取消充值' : (msg || '充值失败，请稍后重试'));
+                        payError.cancelled = cancelled;
+                        reject(payError);
+                    },
+                });
+            });
+        })
+        .then(function () {
+            return confirmRechargeWithRetry(createdOrder.orderId, 6);
+        })
+        .then(function (res) {
+            if (!res || !res.credited) {
+                throw new Error('充值结果确认中，请稍后刷新余额');
+            }
+            return res;
+        });
+}
+
+function promptInsufficientCoins(info) {
+    const required = Number(info && info.requiredCoins || 0);
+    const balance = Number(info && info.balance || 0);
+    return new Promise(function (resolve) {
+        wx.showModal({
+            title: '星币余额不足',
+            content: '本次操作需要 ' + required + ' 星币，当前余额 ' + balance + ' 星币。充值后青竹旗下小程序通用。',
+            confirmText: '去充值',
+            cancelText: '取消',
+            success(res) {
+                if (res && res.confirm) {
+                    wx.navigateTo({ url: '/pages/recharge/recharge' });
+                }
+                resolve(!!(res && res.confirm));
+            },
+            fail() { resolve(false); },
+        });
+    });
+}
+
+async function ensureSufficientCoins(operation) {
+    const op = String(operation || 'pdf-convert');
+    const localCost = Object.prototype.hasOwnProperty.call(PDF_OPERATION_COINS, op)
+        ? PDF_OPERATION_COINS[op]
+        : 2;
+    if (localCost <= 0) {
+        return { ok: true, coins: 0, balance: 0 };
+    }
+    try {
+        const quote = await getQuote(op, 1);
+        const required = Number(quote && quote.coins !== undefined ? quote.coins : localCost);
+        const balance = Number(quote && quote.balance || 0);
+        if (required > 0 && balance < required) {
+            await promptInsufficientCoins({ requiredCoins: required, balance });
+            return { ok: false, insufficient: true, coins: required, balance };
+        }
+        return { ok: true, coins: required, balance };
+    } catch (error) {
+        // 报价接口暂时波动时交给服务端原子扣费接口做最终校验
+        return { ok: true, coins: localCost, balance: 0 };
+    }
+}
+
+module.exports = {
+    PDF_OPERATION_COINS,
+    classifyPdfMode,
+    getWallet,
+    getQuote,
+    recharge,
+    promptInsufficientCoins,
+    ensureSufficientCoins,
+};

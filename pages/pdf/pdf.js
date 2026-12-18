@@ -1,10 +1,10 @@
-const ad = require('../../utils/ad');
 const auth = require('../../utils/auth');
 const convertQueue = require('../../utils/convert-queue');
 const fileFilter = require('../../utils/file-filter');
 const pdfClient = require('../../utils/pdf-client');
 const pdfTools = require('../../utils/pdf-tool-registry');
 const toolOptions = require('../../utils/pdf-tool-options');
+const wallet = require('../../utils/wallet');
 
 Page({
     data: {
@@ -74,6 +74,13 @@ Page({
         const visible = toolOptions.computeVisibleFields(schema.fields, initialValues);
         const effectiveOutput = (initialValues.outputFormat || tool.outputFormat || 'pdf');
 
+        const baseActionLabel = actionLabels[mode] || '开始转换';
+        this._baseActionLabel = baseActionLabel;
+        const initialCost = wallet.classifyPdfMode(mode, initialValues);
+        const formattedActionLabel = initialCost.coins > 0
+            ? (baseActionLabel + '（' + initialCost.coins + ' 星币）')
+            : (baseActionLabel + '（免费）');
+
         this.setData({
             mode,
             multiFile,
@@ -85,7 +92,7 @@ Page({
             fileExtensions: tool.extensions || ['pdf'],
             sourceFormat: formatExtensions(tool.extensions || ['pdf']),
             modeTag: modeTags[mode] || ('目标格式 ' + String(effectiveOutput).toUpperCase()),
-            actionLabel: actionLabels[mode] || '开始转换',
+            actionLabel: formattedActionLabel,
             sourceSheetMode: (mode === 'image-pdf' || mode === 'image-dewarp') ? 'image' : (acceptsImage ? 'ocr' : 'file'),
             optionValues: initialValues,
             primaryFields: visible.primaryFields,
@@ -111,6 +118,11 @@ Page({
             patch.outputFormat = value;
             patch.modeTag = '目标格式 ' + String(value).toUpperCase();
         }
+        const costInfo = wallet.classifyPdfMode(this.data.mode, nextValues);
+        const baseLabel = this._baseActionLabel || '开始转换';
+        patch.actionLabel = costInfo.coins > 0
+            ? (baseLabel + '（' + costInfo.coins + ' 星币）')
+            : (baseLabel + '（免费）');
         this.setData(patch);
     },
 
@@ -366,14 +378,10 @@ Page({
             return;
         }
 
-        const reward = await ad.requestReward('pdf-cloud');
-        if (reward.error) {
-            wx.showToast({ title: reward.error.message || '广告暂时不可用', icon: 'none' });
-            return;
-        }
-        if (!reward.completed) {
-            wx.showToast({ title: '完整观看广告后才能处理', icon: 'none' });
-            return;
+        const costInfo = wallet.classifyPdfMode(mode, builtParams.duhuiOptions);
+        if (costInfo.coins > 0) {
+            const coinCheck = await wallet.ensureSufficientCoins(costInfo.operation);
+            if (!coinCheck.ok) return;
         }
 
         const notifySubscribed = await convertQueue.requestNotifyPermission();

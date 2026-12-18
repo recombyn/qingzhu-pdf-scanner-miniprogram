@@ -1,0 +1,117 @@
+const auth = require('../../utils/auth');
+const wallet = require('../../utils/wallet');
+
+const FALLBACK_PACKS = [
+    { id: 'pack_1', buyQuantity: 1, baseCoins: 10, bonusCoins: 0, totalCoins: 10, priceCents: 100, priceText: '¥1', tag: '' },
+    { id: 'pack_5', buyQuantity: 5, baseCoins: 50, bonusCoins: 0, totalCoins: 50, priceCents: 500, priceText: '¥5', tag: '' },
+    { id: 'pack_10', buyQuantity: 10, baseCoins: 100, bonusCoins: 10, totalCoins: 110, priceCents: 1000, priceText: '¥10', tag: '热门' },
+    { id: 'pack_30', buyQuantity: 30, baseCoins: 300, bonusCoins: 50, totalCoins: 350, priceCents: 3000, priceText: '¥30', tag: '超值' },
+    { id: 'pack_50', buyQuantity: 50, baseCoins: 500, bonusCoins: 100, totalCoins: 600, priceCents: 5000, priceText: '¥50', tag: '推荐' },
+    { id: 'pack_100', buyQuantity: 100, baseCoins: 1000, bonusCoins: 250, totalCoins: 1250, priceCents: 10000, priceText: '¥100', tag: '最划算' },
+];
+
+function pad(n) {
+    return String(n).padStart(2, '0');
+}
+
+function formatTime(ms) {
+    const d = new Date(Number(ms || 0));
+    if (Number.isNaN(d.getTime())) return '';
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
+        + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+
+Page({
+    data: {
+        loading: true,
+        recharging: false,
+        balance: 0,
+        rechargeAvailable: true,
+        packs: FALLBACK_PACKS,
+        selectedPackId: 'pack_10',
+        selectedPackPrice: '¥10',
+        ledger: [],
+    },
+
+    onShow() {
+        this.loadWallet();
+    },
+
+    async loadWallet() {
+        if (!auth.isSignedIn()) {
+            this.setData({ loading: false, balance: 0, ledger: [] });
+            wx.showModal({
+                title: '请先登录',
+                content: '登录后即可查看和充值星币（新用户首次登录赠送 10 星币）。',
+                confirmText: '去登录',
+                cancelText: '返回',
+                success(res) {
+                    if (res && res.confirm) wx.switchTab({ url: '/pages/mine/mine' });
+                    else wx.navigateBack({ fail() { wx.switchTab({ url: '/pages/mine/mine' }); } });
+                },
+            });
+            return;
+        }
+        this.setData({ loading: true });
+        try {
+            const info = await wallet.getWallet();
+            const packs = Array.isArray(info.packs) && info.packs.length ? info.packs : FALLBACK_PACKS;
+            const current = packs.find((p) => p.id === this.data.selectedPackId) || packs[2] || packs[0];
+            const ledger = (info.ledger || []).map(function (item) {
+                const delta = Number(item.delta || 0);
+                return {
+                    id: item.id,
+                    title: item.title || '星币变动',
+                    timeText: formatTime(item.createdAt),
+                    delta,
+                    deltaText: (delta > 0 ? '+' : '') + delta + ' 星币',
+                };
+            });
+            this.setData({
+                loading: false,
+                balance: Number(info.balance || 0),
+                rechargeAvailable: !!info.rechargeAvailable,
+                packs,
+                selectedPackId: current.id,
+                selectedPackPrice: current.priceText,
+                ledger,
+            });
+        } catch (error) {
+            this.setData({ loading: false });
+            wx.showToast({ title: error && error.message || '星币加载失败', icon: 'none' });
+        }
+    },
+
+    onSelectPack(event) {
+        const id = event.currentTarget.dataset.id;
+        const pack = this.data.packs.find(function (item) { return item.id === id; });
+        if (!pack) return;
+        this.setData({
+            selectedPackId: pack.id,
+            selectedPackPrice: pack.priceText,
+        });
+    },
+
+    async onRecharge() {
+        if (this.data.recharging || this.data.loading) return;
+        if (!auth.isSignedIn()) {
+            wx.switchTab({ url: '/pages/mine/mine' });
+            return;
+        }
+        this.setData({ recharging: true });
+        try {
+            const res = await wallet.recharge(this.data.selectedPackId);
+            wx.showToast({
+                title: '充值成功，+' + (res.addedCoins || 0) + ' 星币',
+                icon: 'success',
+            });
+            await this.loadWallet();
+        } catch (error) {
+            if (!error || !error.cancelled) {
+                wx.showToast({ title: error && error.message || '充值失败，请重试', icon: 'none' });
+            }
+        } finally {
+            this.setData({ recharging: false });
+        }
+    },
+});

@@ -289,7 +289,11 @@ function enqueue(spec) {
             task.statusText = task.error;
             task.dismissed = false;
             emit({ type: 'error', taskId: task.id });
-            notifyTaskFailed(task, error);
+            if (error && error.code === 'INSUFFICIENT_STAR_COINS') {
+                require('./wallet').promptInsufficientCoins(error);
+            } else {
+                notifyTaskFailed(task, error);
+            }
             return task;
         });
 

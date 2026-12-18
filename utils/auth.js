@@ -18,6 +18,7 @@ function sessionPayload(session) {
             id: String(profile.userId || ''),
             name: String(profile.name || ''),
             avatarData: String(profile.avatarData || ''),
+            starCoins: Number(profile.starCoins || 0),
         },
         local: false,
     };

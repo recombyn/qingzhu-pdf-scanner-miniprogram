@@ -62,7 +62,7 @@
 
 .logout-button {
     display: flex;
-    height: 96rpx;
+    height: 84rpx;
     align-items: center;
     justify-content: center;
     color: #D34F48;

@@ -7,7 +7,8 @@
     "pages/settings/settings",
     "pages/capture/capture",
     "pages/editor/editor",
-    "pages/pdf/pdf"
+    "pages/pdf/pdf",
+    "pages/recharge/recharge"
   ],
   "window": {
     "navigationBarTitleText": "青竹PDF转换助手",
