@@ -219,7 +219,7 @@ test('editor provides document preview, dark 8-handle crop editor, 5 filters and
     assert.match(markup, /onCropTouchStart/);
     assert.match(markup, /onCropTouchMove/);
     assert.match(markup, /onAiAutoDewarp/);
-    assert.match(markup, /AI 切边/);
+    assert.match(markup, /自动矫正/);
     assert.match(markup, /选择全部/);
     assert.match(markup, /左转90°/);
     assert.match(markup, /右转90°/);

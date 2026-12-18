@@ -135,8 +135,8 @@
     padding: 0;
     border: 0;
     border-radius: 999rpx;
-    background: linear-gradient(90deg, #121D17 0%, #1B442F 100%);
-    color: #F4EB9E;
+    background: linear-gradient(90deg, #52BA82 0%, #379865 100%);
+    color: #FFFFFF;
     font-size: 30rpx;
     font-weight: 600;
     letter-spacing: 1rpx;

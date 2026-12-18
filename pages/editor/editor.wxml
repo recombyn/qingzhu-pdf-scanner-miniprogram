@@ -180,7 +180,7 @@
             <view class="dark-toolbar">
                 <view class="dark-tool-btn" bindtap="onAiAutoDewarp" hover-class="icon-hover">
                     <image src="/assets/icons/editor-ai-dewarp.svg" mode="aspectFit"></image>
-                    <text>AI 切边</text>
+                    <text>自动矫正</text>
                 </view>
                 <view class="dark-tool-btn" bindtap="onSelectAllCrop" hover-class="icon-hover">
                     <image src="/assets/icons/editor-select-all.svg" mode="aspectFit"></image>

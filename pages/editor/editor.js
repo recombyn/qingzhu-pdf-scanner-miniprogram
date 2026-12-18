@@ -744,7 +744,7 @@ Page({
         const coinCheck = await wallet.ensureSufficientCoins('pdf-dewarp');
         if (!coinCheck.ok) return;
         this.cancelRequested = false;
-        this.startProcessing('AI 自动切边扶正中...', 18);
+        this.startProcessing('自动矫正中...', 18);
         try {
             const dewarped = await pdfClient.dewarpImage(this.data.currentPage.sourcePath, {
                 aiDewarp: true,
@@ -774,7 +774,7 @@ Page({
             this.syncPages(pages, this.data.currentIndex);
             this.stopProcessing();
             this.onExitEditMode();
-            wx.showToast({ title: '已完成 AI 切边扶正', icon: 'success' });
+            wx.showToast({ title: '已完成自动矫正', icon: 'success' });
         } catch (error) {
             this.stopProcessing();
             if (error && error.code === 'INSUFFICIENT_STAR_COINS') {
@@ -782,7 +782,7 @@ Page({
                 return;
             }
             if (!this.cancelRequested && (!error || !error.cancelled)) {
-                wx.showToast({ title: (error && error.message) || 'AI 切边矫正失败', icon: 'none' });
+                wx.showToast({ title: (error && error.message) || '自动矫正失败', icon: 'none' });
             }
         }
     },
