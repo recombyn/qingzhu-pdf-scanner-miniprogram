@@ -272,8 +272,8 @@
                         <text class="dock-tool-label">签章</text>
                     </view>
                     <view class="dock-tool-item" bindtap="onDownloadTap" hover-class="icon-hover">
-                        <image class="dock-tool-icon" src="/assets/icons/editor-download.svg" mode="aspectFit"></image>
-                        <text class="dock-tool-label">导出</text>
+                        <image class="dock-tool-icon" src="/assets/icons/editor-share.svg" mode="aspectFit"></image>
+                        <text class="dock-tool-label">分享</text>
                     </view>
                 </view>
             </scroll-view>
@@ -459,42 +459,32 @@
         </view>
     </view>
 
-    <!-- 导出菜单弹窗 -->
+    <!-- 分享与导出圆底弹窗 -->
     <view wx:if="{{exportSheetVisible}}" class="editor-sheet-backdrop" bindtap="onCloseSheets">
-        <view class="editor-sheet editor-sheet-menu" catchtap="onNoop">
-            <view class="editor-sheet-header editor-sheet-header-muted">
-                <text class="editor-sheet-title">导出 PDF</text>
-                <view class="editor-sheet-close" bindtap="onCloseSheets">×</view>
-            </view>
-            <view class="editor-menu-list">
-                <view
-                    class="editor-menu-row"
-                    hover-class="editor-menu-row-hover"
-                    data-action="preview-pdf"
-                    bindtap="onExportSheetAction"
-                >
-                    <image class="editor-menu-icon" src="/assets/icons/editor-preview.svg" mode="aspectFit"></image>
-                    <text class="editor-menu-label">预览 PDF</text>
+        <view class="share-action-sheet" catchtap="onNoop">
+            <text class="share-sheet-title">{{docTitle}}</text>
+            <view class="share-sheet-grid">
+                <view class="share-sheet-item" hover-class="icon-hover" data-action="preview-pdf" bindtap="onExportSheetAction">
+                    <view class="share-sheet-circle">
+                        <image class="share-sheet-icon" src="/assets/icons/action-open.svg" mode="aspectFit"></image>
+                    </view>
+                    <text class="share-sheet-label">预览 PDF</text>
                 </view>
-                <view
-                    class="editor-menu-row"
-                    hover-class="editor-menu-row-hover"
-                    data-action="share-pdf"
-                    bindtap="onExportSheetAction"
-                >
-                    <image class="editor-menu-icon" src="/assets/icons/editor-share.svg" mode="aspectFit"></image>
-                    <text class="editor-menu-label">分享 PDF</text>
+                <view class="share-sheet-item" hover-class="icon-hover" data-action="share-pdf" bindtap="onExportSheetAction">
+                    <view class="share-sheet-circle">
+                        <image class="share-sheet-icon" src="/assets/icons/action-share.svg" mode="aspectFit"></image>
+                    </view>
+                    <text class="share-sheet-label">微信分享</text>
                 </view>
-                <view
-                    class="editor-menu-row"
-                    hover-class="editor-menu-row-hover"
-                    data-action="pdf"
-                    bindtap="onExportSheetAction"
-                >
-                    <image class="editor-menu-icon" src="/assets/icons/export-pdf.svg" mode="aspectFit"></image>
-                    <text class="editor-menu-label">保存为 PDF 文档</text>
+                <view class="share-sheet-item" hover-class="icon-hover" data-action="pdf" bindtap="onExportSheetAction">
+                    <view class="share-sheet-circle">
+                        <image class="share-sheet-icon" src="/assets/icons/export-pdf.svg" mode="aspectFit"></image>
+                    </view>
+                    <text class="share-sheet-label">保存 PDF</text>
                 </view>
             </view>
+            <view class="share-sheet-divider"></view>
+            <view class="share-sheet-cancel" hover-class="icon-hover" bindtap="onCloseSheets">取消</view>
         </view>
     </view>
 

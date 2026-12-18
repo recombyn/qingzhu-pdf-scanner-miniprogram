@@ -1467,6 +1467,76 @@
     font-weight: 600;
 }
 
+.share-action-sheet {
+    width: 100%;
+    padding-top: 32rpx;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-radius: 28rpx 28rpx 0 0;
+    background: #FFFFFF;
+}
+
+.share-sheet-title {
+    display: block;
+    padding: 0 36rpx;
+    overflow: hidden;
+    color: #93A099;
+    font-size: 24rpx;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.share-sheet-grid {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    padding: 42rpx 32rpx 46rpx;
+}
+
+.share-sheet-item {
+    display: flex;
+    width: 180rpx;
+    flex-direction: column;
+    align-items: center;
+}
+
+.share-sheet-circle {
+    display: flex;
+    width: 112rpx;
+    height: 112rpx;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #F4F6F5;
+}
+
+.share-sheet-icon {
+    width: 52rpx;
+    height: 52rpx;
+}
+
+.share-sheet-label {
+    margin-top: 16rpx;
+    color: #223028;
+    font-size: 26rpx;
+    font-weight: 400;
+}
+
+.share-sheet-divider {
+    height: 14rpx;
+    background: #F4F6F5;
+}
+
+.share-sheet-cancel {
+    display: flex;
+    height: 104rpx;
+    align-items: center;
+    justify-content: center;
+    color: #223028;
+    font-size: 30rpx;
+    font-weight: 400;
+}
+
 /* 拼页入口与案例示意图弹窗 */
 .collage-entry {
     display: inline-flex;
