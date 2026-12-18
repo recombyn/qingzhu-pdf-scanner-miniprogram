@@ -356,3 +356,9 @@
     font-size: 21rpx;
     line-height: 1.55;
 }
+
+.rules-link {
+    color: #2E8B5A;
+    font-weight: 500;
+    text-decoration: underline;
+}

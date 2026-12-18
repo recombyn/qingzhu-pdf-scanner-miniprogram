@@ -1,6 +1,12 @@
 const auth = require('../../utils/auth');
 const wallet = require('../../utils/wallet');
 
+const CURRENT_APP_KEY = 'pdf';
+const MINI_APPS = {
+    'id-photo': { appId: 'wx93579c884f88b5e4', name: '青竹证件照生成器', path: 'pages/home/home' },
+    pdf: { appId: 'wx2dfc7670fdf010aa', name: '青竹PDF转换助手', path: 'pages/home/home' },
+};
+
 const FALLBACK_PACKS = [
     { id: 'pack_1', buyQuantity: 1, baseCoins: 10, bonusCoins: 0, totalCoins: 10, priceCents: 100, priceText: '¥1', tag: '' },
     { id: 'pack_5', buyQuantity: 5, baseCoins: 50, bonusCoins: 0, totalCoins: 50, priceCents: 500, priceText: '¥5', tag: '' },
@@ -72,6 +78,26 @@ Page({
         wx.navigateBack({
             fail() {
                 wx.switchTab({ url: '/pages/mine/mine' });
+            },
+        });
+    },
+
+    onOpenMiniApp(event) {
+        const dataset = event && event.currentTarget && event.currentTarget.dataset || {};
+        const key = String(dataset.app || '');
+        const target = MINI_APPS[key];
+        if (!target) return;
+        if (key === CURRENT_APP_KEY) {
+            wx.showToast({ title: '当前已在' + target.name + '中', icon: 'none' });
+            return;
+        }
+        wx.navigateToMiniProgram({
+            appId: target.appId,
+            path: String(dataset.path || target.path),
+            envVersion: 'release',
+            fail(error) {
+                if (error && /cancel/i.test(error.errMsg || '')) return;
+                wx.showToast({ title: '暂无法打开' + target.name, icon: 'none' });
             },
         });
     },

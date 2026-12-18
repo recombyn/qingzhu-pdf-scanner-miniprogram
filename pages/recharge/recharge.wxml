@@ -65,7 +65,11 @@
                 bindtap="onRecharge"
             >{{recharging ? '正在支付…' : ('立即充值 ' + selectedPackPrice)}}</button>
 
-            <text wx:if="{{!loading && !rechargeAvailable}}" class="recharge-tip">当前小程序充值通道配置中，您也可在青竹证件照生成器内充值后自动同步余额</text>
+            <view wx:if="{{!loading && !rechargeAvailable}}" class="recharge-tip">
+                <text>当前小程序充值通道配置中，您也可前往</text>
+                <text class="rules-link" data-app="id-photo" data-path="pages/recharge/recharge" bindtap="onOpenMiniApp">青竹证件照生成器</text>
+                <text>充值后自动同步余额</text>
+            </view>
         </view>
 
         <view class="section-card">
@@ -88,7 +92,13 @@
         <view class="rules-box">
             <text class="rules-title">星币使用说明</text>
             <text class="rules-item">1. 1 元 = 10 星币，常规格式转换 2 星币/次，OCR 与 CAD 转换 5 星币/次，基础文档扫描与合并免费。</text>
-            <text class="rules-item">2. 同一微信登录青竹证件照生成器、青竹PDF转换助手等系列小程序，资料与星币实时互通。</text>
+            <view class="rules-item">
+                <text>2. 同一微信登录</text>
+                <text class="rules-link" data-app="id-photo" bindtap="onOpenMiniApp">青竹证件照生成器</text>
+                <text>、</text>
+                <text class="rules-link" data-app="pdf" bindtap="onOpenMiniApp">青竹PDF转换助手</text>
+                <text>等系列小程序，资料与星币实时互通。</text>
+            </view>
             <text class="rules-item">3. 若云端转换失败，扣除的星币会自动全额退回原账户。</text>
         </view>
     </view>

@@ -58,6 +58,9 @@
     "native-ad": "/components/native-ad/index",
     "source-sheet": "/components/source-sheet/index"
   },
+  "navigateToMiniProgramAppIdList": [
+    "wx93579c884f88b5e4"
+  ],
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents",
   "style": "v2"
