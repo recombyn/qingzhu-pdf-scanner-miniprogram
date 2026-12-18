@@ -1525,16 +1525,44 @@
 .paper-add-btn {
     display: flex;
     flex: 1;
-    height: 82rpx;
+    height: 112rpx;
     align-items: center;
     justify-content: center;
-    gap: 8rpx;
-    border: 2rpx dashed #C5D9CE;
+    gap: 10rpx;
+    border: 2rpx dashed #BDCFC5;
     border-radius: 16rpx;
-    background: #FFFFFF;
-    color: #3E594A;
-    font-size: 25rpx;
+    background: transparent;
+    color: #51685B;
+    font-size: 26rpx;
     font-weight: 500;
+}
+
+.stamp-create-bar {
+    display: flex;
+    gap: 16rpx;
+    padding: 20rpx 28rpx 6rpx;
+    background: #FFFFFF;
+}
+
+.stamp-create-btn {
+    display: flex;
+    flex: 1;
+    height: 76rpx;
+    align-items: center;
+    justify-content: center;
+    border: 2rpx solid #D5E3DB;
+    border-radius: 14rpx;
+    background: #FFFFFF;
+    color: #2E463A;
+    font-size: 26rpx;
+    font-weight: 500;
+}
+
+.stamp-create-primary {
+    border-color: #49A373;
+    background: #49A373;
+    color: #FFFFFF;
+    font-weight: 600;
 }
 
 .paper-add-plus {

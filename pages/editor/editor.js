@@ -150,6 +150,18 @@ Page({
         if (this.waitingForStage) this.measureCropStage();
     },
 
+    onShow() {
+        const app = typeof getApp === 'function' ? getApp() : null;
+        if (app && app.globalData && app.globalData.justCreatedStamp) {
+            const created = app.globalData.justCreatedStamp;
+            app.globalData.justCreatedStamp = null;
+            this.setData({ customStamps: stampStore.listStamps() });
+            if (created && created.id && this.data.sheets.length) {
+                this.onPlaceStampCurrent({ currentTarget: { dataset: { id: created.id } } });
+            }
+        }
+    },
+
     syncStatusBarColor(isDark) {
         if (typeof wx.setNavigationBarColor !== 'function') return;
         wx.setNavigationBarColor({
@@ -1463,214 +1475,36 @@ Page({
         });
     },
 
-    onSwitchStampTab(event) {
-        const tab = event.currentTarget.dataset.tab;
-        this.setData({ stampTab: tab }, () => {
-            if (tab === 'sign') this.initSignaturePad();
-        });
+    onOpenSignaturePage() {
+        this.setData({ stampSheetVisible: false });
+        wx.navigateTo({ url: '/pages/signature/signature' });
     },
 
-    onSelectStampKind(event) { this.setData({ stampDraftKind: event.currentTarget.dataset.kind }); },
-    onSelectStampColor(event) { this.setData({ stampDraftColor: event.currentTarget.dataset.color }); },
-    onStampTitleInput(event) { this.setData({ stampDraftTitle: event.detail.value }); },
-    onStampSubInput(event) { this.setData({ stampDraftSub: event.detail.value }); },
-    onSelectSignColor(event) { this.setData({ signColor: event.currentTarget.dataset.color }); },
-
-    async onGenerateCustomStamp() {
-        const title = String(this.data.stampDraftTitle || '').trim();
-        const sub = String(this.data.stampDraftSub || '').trim();
-        if (!title) {
-            wx.showToast({ title: '请输入印章主文字', icon: 'none' });
-            return;
-        }
-        wx.showLoading({ title: '正在生成印章...' });
-        try {
-            const path = await this.renderStampToFile({
-                kind: this.data.stampDraftKind,
-                color: this.data.stampDraftColor,
-                title,
-                sub,
-            });
-            const saved = await stampStore.saveStamp({
-                name: title.slice(0, 8),
-                kind: this.data.stampDraftKind,
-                tempFilePath: path,
-            });
-            this.setData({ customStamps: stampStore.listStamps(), stampTab: 'library' });
-            wx.hideLoading();
-            wx.showToast({ title: '已保存到签章库', icon: 'success' });
-            return saved;
-        } catch (error) {
-            wx.hideLoading();
-            wx.showToast({ title: error.message || '生成印章失败', icon: 'none' });
-        }
-    },
-
-    renderStampToFile({ kind, color, title, sub }) {
-        return new Promise((resolve, reject) => {
-            wx.createSelectorQuery().select('#stampGeneratorCanvas').fields({ node: true }).exec(res => {
-                const canvas = res && res[0] && res[0].node;
-                if (!canvas) return reject(new Error('印章画布未就绪'));
-                const size = 360;
-                canvas.width = size;
-                canvas.height = size;
-                const ctx = canvas.getContext('2d');
-                ctx.clearRect(0, 0, size, size);
-                ctx.strokeStyle = color;
-                ctx.fillStyle = color;
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-
-                if (kind === 'circle') {
-                    const cx = size / 2;
-                    const cy = size / 2;
-                    ctx.lineWidth = 10;
-                    ctx.beginPath();
-                    ctx.arc(cx, cy, 158, 0, Math.PI * 2);
-                    ctx.stroke();
-                    ctx.lineWidth = 3;
-                    ctx.beginPath();
-                    ctx.arc(cx, cy, 146, 0, Math.PI * 2);
-                    ctx.stroke();
-                    // Arc top text
-                    const chars = title.split('');
-                    const span = Math.min(Math.PI * 1.35, Math.max(Math.PI * 0.55, chars.length * 0.24));
-                    const startAngle = -Math.PI / 2 - span / 2;
-                    const step = chars.length > 1 ? span / (chars.length - 1) : 0;
-                    ctx.font = 'bold 30px sans-serif';
-                    chars.forEach((ch, idx) => {
-                        const a = startAngle + idx * step;
-                        ctx.save();
-                        ctx.translate(cx + Math.cos(a) * 116, cy + Math.sin(a) * 116);
-                        ctx.rotate(a + Math.PI / 2);
-                        ctx.fillText(ch, 0, 0);
-                        ctx.restore();
+    onImportStampImage() {
+        wx.chooseMedia({
+            count: 1,
+            mediaType: ['image'],
+            sourceType: ['album'],
+            sizeType: ['original'],
+            success: async (res) => {
+                const file = res && res.tempFiles && res.tempFiles[0];
+                if (!file || !file.tempFilePath) return;
+                try {
+                    const saved = await stampStore.saveStamp({
+                        name: '导入印章',
+                        kind: 'image',
+                        tempFilePath: file.tempFilePath,
                     });
-                    // Center star
-                    ctx.font = 'bold 58px sans-serif';
-                    ctx.fillText('★', cx, cy - 4);
-                    if (sub) {
-                        ctx.font = 'bold 28px sans-serif';
-                        ctx.fillText(sub, cx, cy + 72);
+                    this.setData({ customStamps: stampStore.listStamps() });
+                    if (saved && saved.id) {
+                        this.onPlaceStampCurrent({ currentTarget: { dataset: { id: saved.id } } });
                     }
-                } else if (kind === 'oval') {
-                    const cx = size / 2;
-                    const cy = size / 2;
-                    ctx.lineWidth = 9;
-                    ctx.beginPath();
-                    ctx.ellipse(cx, cy, 162, 108, 0, 0, Math.PI * 2);
-                    ctx.stroke();
-                    ctx.lineWidth = 3;
-                    ctx.beginPath();
-                    ctx.ellipse(cx, cy, 150, 96, 0, 0, Math.PI * 2);
-                    ctx.stroke();
-                    ctx.font = 'bold 32px sans-serif';
-                    ctx.fillText(title, cx, sub ? cy - 22 : cy);
-                    if (sub) {
-                        ctx.font = 'bold 28px sans-serif';
-                        ctx.fillText(sub, cx, cy + 32);
-                    }
-                } else {
-                    ctx.lineWidth = 10;
-                    ctx.strokeRect(24, 24, size - 48, size - 48);
-                    ctx.lineWidth = 3;
-                    ctx.strokeRect(38, 38, size - 76, size - 76);
-                    ctx.font = 'bold 54px sans-serif';
-                    if (title.length <= 4) {
-                        ctx.fillText(title.slice(0, 2), size / 2, size / 2 - 44);
-                        ctx.fillText(title.slice(2, 4) || sub || '之印', size / 2, size / 2 + 44);
-                    } else {
-                        ctx.font = 'bold 34px sans-serif';
-                        ctx.fillText(title.slice(0, 6), size / 2, sub ? size / 2 - 30 : size / 2);
-                        if (sub) {
-                            ctx.font = 'bold 30px sans-serif';
-                            ctx.fillText(sub, size / 2, size / 2 + 34);
-                        }
-                    }
+                    wx.showToast({ title: '已导入并添加', icon: 'success' });
+                } catch (error) {
+                    wx.showToast({ title: (error && error.message) || '导入失败', icon: 'none' });
                 }
-                wx.canvasToTempFilePath({
-                    canvas,
-                    fileType: 'png',
-                    destWidth: size,
-                    destHeight: size,
-                    success: r => resolve(r.tempFilePath),
-                    fail: reject,
-                });
-            });
+            },
         });
-    },
-
-    initSignaturePad() {
-        wx.createSelectorQuery().select('#signaturePadCanvas').fields({ node: true, size: true, rect: true }).exec(res => {
-            const info = res && res[0];
-            if (!info || !info.node) return;
-            const canvas = info.node;
-            const dpr = (typeof wx.getWindowInfo === 'function' ? wx.getWindowInfo().pixelRatio : 2) || 2;
-            canvas.width = Math.round(info.width * dpr);
-            canvas.height = Math.round(info.height * dpr);
-            const ctx = canvas.getContext('2d');
-            ctx.scale(dpr, dpr);
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            ctx.lineWidth = 4;
-            this.signCanvas = canvas;
-            this.signCtx = ctx;
-            this.signRect = { left: info.left, top: info.top, width: info.width, height: info.height };
-        });
-    },
-
-    onSignTouchStart(event) {
-        const touch = event.touches && event.touches[0];
-        if (!touch || !this.signCtx || !this.signRect) return;
-        const x = touch.clientX - this.signRect.left;
-        const y = touch.clientY - this.signRect.top;
-        this.signCtx.strokeStyle = this.data.signColor;
-        this.signCtx.beginPath();
-        this.signCtx.moveTo(x, y);
-        this.setData({ signHasStroke: true });
-    },
-
-    onSignTouchMove(event) {
-        const touch = event.touches && event.touches[0];
-        if (!touch || !this.signCtx || !this.signRect) return;
-        const x = touch.clientX - this.signRect.left;
-        const y = touch.clientY - this.signRect.top;
-        this.signCtx.lineTo(x, y);
-        this.signCtx.stroke();
-    },
-
-    onSignTouchEnd() {},
-
-    onClearSignature() {
-        if (this.signCtx && this.signRect) {
-            this.signCtx.clearRect(0, 0, this.signRect.width, this.signRect.height);
-        }
-        this.setData({ signHasStroke: false });
-    },
-
-    async onSaveSignature() {
-        if (!this.data.signHasStroke || !this.signCanvas) {
-            wx.showToast({ title: '请先手写签名', icon: 'none' });
-            return;
-        }
-        wx.showLoading({ title: '正在保存签名...' });
-        try {
-            const tempPath = await new Promise((resolve, reject) => {
-                wx.canvasToTempFilePath({
-                    canvas: this.signCanvas,
-                    fileType: 'png',
-                    success: r => resolve(r.tempFilePath),
-                    fail: reject,
-                });
-            });
-            await stampStore.saveStamp({ name: '手写签名', kind: 'signature', tempFilePath: tempPath });
-            this.setData({ customStamps: stampStore.listStamps(), stampTab: 'library', signHasStroke: false });
-            wx.hideLoading();
-            wx.showToast({ title: '签名已保存到签章库', icon: 'success' });
-        } catch (error) {
-            wx.hideLoading();
-            wx.showToast({ title: error.message || '保存签名失败', icon: 'none' });
-        }
     },
 
     onRemoveCustomStamp(event) {

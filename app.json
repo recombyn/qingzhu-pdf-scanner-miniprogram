@@ -9,7 +9,8 @@
     "pages/editor/editor",
     "pages/pdf/pdf",
     "pages/recharge/recharge",
-    "pages/ledger/ledger"
+    "pages/ledger/ledger",
+    "pages/signature/signature"
   ],
   "window": {
     "navigationBarTitleText": "青竹PDF转换助手",

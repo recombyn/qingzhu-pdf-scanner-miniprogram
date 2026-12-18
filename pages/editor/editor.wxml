@@ -551,20 +551,24 @@
         </view>
     </view>
 
-    <!-- 电子签章与骑缝章弹窗 -->
+    <!-- 电子签名与骑缝章弹窗 -->
     <view wx:if="{{stampSheetVisible}}" class="editor-sheet-backdrop" bindtap="onCloseSheets">
         <view class="editor-sheet stamp-sheet" catchtap="onNoop">
             <view class="editor-sheet-header editor-sheet-header-muted">
-                <text class="editor-sheet-title">电子签章 / 骑缝章</text>
+                <text class="editor-sheet-title">电子签名 / 骑缝章</text>
                 <view class="editor-sheet-close" bindtap="onCloseSheets">×</view>
             </view>
-            <view class="stamp-tabs">
-                <view class="stamp-tab {{stampTab === 'library' ? 'stamp-tab-active' : ''}}" data-tab="library" bindtap="onSwitchStampTab">签章库</view>
-                <view class="stamp-tab {{stampTab === 'create' ? 'stamp-tab-active' : ''}}" data-tab="create" bindtap="onSwitchStampTab">自建印章</view>
-                <view class="stamp-tab {{stampTab === 'sign' ? 'stamp-tab-active' : ''}}" data-tab="sign" bindtap="onSwitchStampTab">手写签名</view>
+
+            <view class="stamp-create-bar">
+                <view class="stamp-create-btn stamp-create-primary" bindtap="onOpenSignaturePage" hover-class="icon-hover">
+                    <text>＋ 手写签名</text>
+                </view>
+                <view class="stamp-create-btn" bindtap="onImportStampImage" hover-class="icon-hover">
+                    <text>导入印章图片</text>
+                </view>
             </view>
 
-            <view wx:if="{{stampTab === 'library'}}" class="stamp-panel">
+            <view class="stamp-panel">
                 <view wx:if="{{crossPageStamp}}" class="cross-active-bar">
                     <text class="cross-active-text">已启用骑缝章（覆盖全部 {{sheets.length}} 页右侧边）</text>
                     <text class="cross-clear-btn" bindtap="onClearCrossPageStamp">清除</text>
@@ -583,68 +587,12 @@
                     </view>
                 </scroll-view>
                 <view wx:else class="stamp-empty">
-                    <text class="stamp-empty-title">暂无签章</text>
-                    <text class="stamp-empty-tip">可切换到「自建印章」或「手写签名」快速创建</text>
-                </view>
-            </view>
-
-            <view wx:elif="{{stampTab === 'create'}}" class="stamp-panel">
-                <view class="stamp-form-row">
-                    <text class="stamp-field-label">印章样式</text>
-                    <view class="stamp-chips">
-                        <view class="stamp-chip {{stampDraftKind === 'circle' ? 'stamp-chip-active' : ''}}" data-kind="circle" bindtap="onSelectStampKind">圆形章</view>
-                        <view class="stamp-chip {{stampDraftKind === 'square' ? 'stamp-chip-active' : ''}}" data-kind="square" bindtap="onSelectStampKind">方形章</view>
-                        <view class="stamp-chip {{stampDraftKind === 'oval' ? 'stamp-chip-active' : ''}}" data-kind="oval" bindtap="onSelectStampKind">椭圆业务章</view>
-                    </view>
-                </view>
-                <view class="stamp-form-row">
-                    <text class="stamp-field-label">印泥颜色</text>
-                    <view class="stamp-chips">
-                        <view class="stamp-color-dot {{stampDraftColor === '#D93025' ? 'stamp-color-active' : ''}}" style="background:#D93025;" data-color="#D93025" bindtap="onSelectStampColor"></view>
-                        <view class="stamp-color-dot {{stampDraftColor === '#2E8B57' ? 'stamp-color-active' : ''}}" style="background:#2E8B57;" data-color="#2E8B57" bindtap="onSelectStampColor"></view>
-                        <view class="stamp-color-dot {{stampDraftColor === '#1E56B0' ? 'stamp-color-active' : ''}}" style="background:#1E56B0;" data-color="#1E56B0" bindtap="onSelectStampColor"></view>
-                    </view>
-                </view>
-                <view class="stamp-form-row">
-                    <text class="stamp-field-label">主文字（抬头 / 姓名）</text>
-                    <input class="stamp-input" maxlength="16" placeholder="如：青竹资料专用 / 张三" value="{{stampDraftTitle}}" bindinput="onStampTitleInput" />
-                </view>
-                <view class="stamp-form-row">
-                    <text class="stamp-field-label">副文字（选填，如：已审核 / 复印无效）</text>
-                    <input class="stamp-input" maxlength="12" placeholder="如：已审核" value="{{stampDraftSub}}" bindinput="onStampSubInput" />
-                </view>
-                <button class="stamp-submit-btn" bindtap="onGenerateCustomStamp">生成并保存到签章库</button>
-            </view>
-
-            <view wx:else class="stamp-panel">
-                <view class="sign-pad-wrap">
-                    <canvas
-                        type="2d"
-                        id="signaturePadCanvas"
-                        class="sign-pad-canvas"
-                        disable-scroll="{{true}}"
-                        bindtouchstart="onSignTouchStart"
-                        bindtouchmove="onSignTouchMove"
-                        bindtouchend="onSignTouchEnd"
-                    ></canvas>
-                    <text wx:if="{{!signHasStroke}}" class="sign-pad-placeholder">请在此处手写签名</text>
-                </view>
-                <view class="sign-actions">
-                    <view class="stamp-chips">
-                        <view class="stamp-color-dot {{signColor === '#111815' ? 'stamp-color-active' : ''}}" style="background:#111815;" data-color="#111815" bindtap="onSelectSignColor"></view>
-                        <view class="stamp-color-dot {{signColor === '#1E56B0' ? 'stamp-color-active' : ''}}" style="background:#1E56B0;" data-color="#1E56B0" bindtap="onSelectSignColor"></view>
-                        <view class="stamp-color-dot {{signColor === '#D93025' ? 'stamp-color-active' : ''}}" style="background:#D93025;" data-color="#D93025" bindtap="onSelectSignColor"></view>
-                    </view>
-                    <view class="sign-btns">
-                        <view class="sign-clear-btn" bindtap="onClearSignature">重写</view>
-                        <view class="sign-save-btn" bindtap="onSaveSignature">保存签名</view>
-                    </view>
+                    <text class="stamp-empty-title">暂无签名或签章</text>
+                    <text class="stamp-empty-tip">点击上方「手写签名」或「导入印章图片」添加</text>
                 </view>
             </view>
         </view>
     </view>
-
-    <canvas type="2d" id="stampGeneratorCanvas" class="offscreen-stamp-canvas" style="width: 360px; height: 360px;"></canvas>
 
     <view wx:if="{{processing}}" class="processing-mask">
         <view class="processing-orb">

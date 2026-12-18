@@ -1,0 +1,56 @@
+<view class="sig-page">
+    <view class="sig-toolbar">
+        <view class="sig-group">
+            <text class="sig-group-label">墨色</text>
+            <view class="sig-colors">
+                <view
+                    wx:for="{{colors}}"
+                    wx:key="value"
+                    class="sig-color-ring {{color === item.value ? 'sig-color-ring-active' : ''}}"
+                    data-color="{{item.value}}"
+                    bindtap="onSelectColor"
+                >
+                    <view class="sig-color-dot" style="background: {{item.value}};"></view>
+                </view>
+            </view>
+        </view>
+        <view class="sig-group">
+            <text class="sig-group-label">笔锋</text>
+            <view class="sig-widths">
+                <view
+                    wx:for="{{widths}}"
+                    wx:key="value"
+                    class="sig-width-chip {{strokeWidth === item.value ? 'sig-width-chip-active' : ''}}"
+                    data-width="{{item.value}}"
+                    bindtap="onSelectWidth"
+                >{{item.label}}</view>
+            </view>
+        </view>
+        <view class="sig-undo {{strokes.length ? '' : 'sig-undo-disabled'}}" bindtap="onUndo">撤销</view>
+    </view>
+
+    <view class="sig-stage">
+        <view class="sig-board">
+            <view class="sig-baseline"></view>
+            <text wx:if="{{!hasStroke}}" class="sig-placeholder">请在此区域手写您的签名</text>
+            <canvas
+                type="2d"
+                id="fullSignatureCanvas"
+                class="sig-canvas"
+                disable-scroll="{{true}}"
+                bindtouchstart="onTouchStart"
+                bindtouchmove="onTouchMove"
+                bindtouchend="onTouchEnd"
+                bindtouchcancel="onTouchEnd"
+            ></canvas>
+        </view>
+        <text class="sig-tip">签名自动透明抠底并裁去四周空白，保存后可直接加盖到文档任意位置</text>
+    </view>
+
+    <view class="sig-footer">
+        <view class="sig-btn sig-btn-ghost" bindtap="onClear">重写</view>
+        <view class="sig-btn sig-btn-primary {{!hasStroke || saving ? 'sig-btn-disabled' : ''}}" bindtap="onSave">
+            {{saving ? '保存中…' : '保存签名'}}
+        </view>
+    </view>
+</view>
