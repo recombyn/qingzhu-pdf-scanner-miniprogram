@@ -33,7 +33,7 @@
 
   <!-- Curved arrow on right pointing to card -->
   <path d="M408 16C446 42 446 92 406 114" stroke="#B2E2C6" stroke-opacity="0.45" stroke-width="3.8" stroke-linecap="round"/>
-  <path d="M411 98L406 114L422 119" stroke="#B2E2C6" stroke-opacity="0.45" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M409 98L406 114L422 115" stroke="#B2E2C6" stroke-opacity="0.45" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
 
   <!-- Tilted voucher card -->
   <g transform="rotate(6 244 148)">
