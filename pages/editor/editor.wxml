@@ -271,10 +271,6 @@
                         <image class="dock-tool-icon" src="/assets/icons/edit-stamp.svg" mode="aspectFit"></image>
                         <text class="dock-tool-label">签章</text>
                     </view>
-                    <view class="dock-tool-item" bindtap="onAddWatermark" hover-class="icon-hover">
-                        <image class="dock-tool-icon" src="/assets/icons/edit-watermark.svg" mode="aspectFit"></image>
-                        <text class="dock-tool-label">水印</text>
-                    </view>
                     <view class="dock-tool-item" bindtap="onDownloadTap" hover-class="icon-hover">
                         <image class="dock-tool-icon" src="/assets/icons/editor-download.svg" mode="aspectFit"></image>
                         <text class="dock-tool-label">导出</text>

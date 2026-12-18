@@ -1442,8 +1442,8 @@
 
 .dock-tool-item {
     display: inline-flex;
-    flex: none;
-    width: 136rpx;
+    flex: 1;
+    min-width: 136rpx;
     flex-direction: column;
     align-items: center;
     justify-content: center;
