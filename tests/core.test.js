@@ -208,6 +208,9 @@ test('editor provides document preview, dark 8-handle crop editor, 5 filters and
     assert.match(markup, /onCancelProcessing/);
     assert.match(styles, /\.crop-handle/);
     assert.match(styles, /\.crop-pill/);
+    assert.doesNotMatch(markup, /class="grid-page-thumb" style=/);
+    assert.match(markup, /class="grid-page-sheet" style="\{\{item\.gridStyle\}\}"/);
+    assert.match(styles, /\.grid-page-thumb\s*\{[^}]*height:\s*420rpx/);
     assert.match(script, /requestReward\('pdf-export'\)/);
     assert.match(script, /scanPages\.processPages/);
     assert.match(script, /pdfClient\.convertMany/);

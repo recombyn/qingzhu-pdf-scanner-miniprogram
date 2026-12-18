@@ -161,7 +161,8 @@
 }
 
 .grid-page-card {
-    align-self: start;
+    display: flex;
+    flex-direction: column;
     min-width: 0;
     overflow: hidden;
     border: 2rpx solid #E0E9E4;
@@ -175,8 +176,22 @@
 
 .grid-page-thumb {
     position: relative;
+    display: flex;
+    height: 420rpx;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16rpx;
+    box-sizing: border-box;
+    overflow: hidden;
+    background: #F4F7F5;
+}
+
+.grid-page-sheet {
+    position: relative;
     overflow: hidden;
     background: #FFFFFF;
+    box-shadow: 0 2rpx 10rpx rgba(22, 42, 31, 0.08);
 }
 
 .grid-page-num {

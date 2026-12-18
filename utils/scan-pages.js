@@ -8,6 +8,15 @@ const MAX_MARGIN = 60;
 const PIXELS_PER_MM = Math.floor(MAX_SIDE / PAPER.height);
 const SHEET_WIDTH = PAPER.width * PIXELS_PER_MM;
 const SHEET_HEIGHT = PAPER.height * PIXELS_PER_MM;
+const GRID_BOX_RATIO = 388 / 303;
+
+function gridSheetStyle(width, height) {
+    const ratio = Math.max(0.1, height / Math.max(1, width));
+    if (ratio > GRID_BOX_RATIO) {
+        return 'width:' + (GRID_BOX_RATIO / ratio * 100).toFixed(2) + '%;height:100%;';
+    }
+    return 'width:100%;height:' + (ratio / GRID_BOX_RATIO * 100).toFixed(2) + '%;';
+}
 
 function boxStyle(box, sheet) {
     return 'left:' + box.x / sheet.width * 100 + '%;top:' + box.y / sheet.height * 100
@@ -34,6 +43,7 @@ function layoutPages(pages, combine = false) {
             sheet = {
                 first: index, margins, area, items: [], width: SHEET_WIDTH, height,
                 style: 'padding-top:' + height / SHEET_WIDTH * 100 + '%;',
+                gridStyle: gridSheetStyle(SHEET_WIDTH, height),
             };
             area.style = boxStyle(area, sheet);
             sheets.push(sheet);

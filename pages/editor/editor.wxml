@@ -63,8 +63,10 @@
                     data-index="{{item.first}}"
                     bindtap="onSelectGridPage"
                 >
-                    <view class="grid-page-thumb" style="{{item.style}}">
-                        <template is="paperImages" data="{{sheet: item, pages: pages, selected: currentIndex, tapHandler: 'onSelectGridPage'}}"/>
+                    <view class="grid-page-thumb">
+                        <view class="grid-page-sheet" style="{{item.gridStyle}}">
+                            <template is="paperImages" data="{{sheet: item, pages: pages, selected: currentIndex, tapHandler: 'onSelectGridPage'}}"/>
+                        </view>
                         <text class="grid-page-num">{{index + 1}}</text>
                     </view>
                     <view class="grid-page-ops" wx:for="{{item.items}}" wx:for-item="pic" wx:for-index="position" wx:key="index" data-index="{{pic.index}}" catchtap="onSelectGridPage">
