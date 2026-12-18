@@ -10,7 +10,7 @@
         <view class="hero-slide" data-action="scan" bindtap="onBannerTap">
             <view class="hero-copy">
                 <text class="hero-brand-name">文档扫描  全能转换</text>
-                <text class="hero-tagline">80+格式一键互转  高清文档处理神器</text>
+                <text class="hero-tagline">20+格式一键互转  高清文档处理助手</text>
             </view>
             <image class="hero-illustration" src="/assets/icons/hero-isometric-scan.svg" mode="aspectFit" aria-hidden="{{true}}"></image>
         </view>
