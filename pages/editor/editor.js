@@ -66,8 +66,8 @@ Page({
         selectedCanvasItem: -1,
         canvasDragging: false,
         snapGuideSheet: -1,
-        snapGuideX: null,
-        snapGuideY: null,
+        snapGuideV: '',
+        snapGuideH: '',
         scrollTarget: '',
         photoReady: false,
         marginOpen: false,
@@ -1250,16 +1250,11 @@ Page({
         const hPct = drag.startBox.hPct;
         const cx = xPct + wPct / 2;
         const cy = yPct + hPct / 2;
-        let snapX = null;
-        let snapY = null;
+        const rx = xPct + wPct;
+        const by = yPct + hPct;
+        let snapGuideV = '';
+        let snapGuideH = '';
         const threshold = 2.0;
-        if (Math.abs(cx - 50) < threshold) { xPct = 50 - wPct / 2; snapX = 50; }
-        else if (Math.abs(xPct - 5) < threshold) { xPct = 5; snapX = 5; }
-        else if (Math.abs((xPct + wPct) - 95) < threshold) { xPct = 95 - wPct; snapX = 95; }
-
-        if (Math.abs(cy - 50) < threshold) { yPct = 50 - hPct / 2; snapY = 50; }
-        else if (Math.abs(yPct - 5) < threshold) { yPct = 5; snapY = 5; }
-        else if (Math.abs((yPct + hPct) - 95) < threshold) { yPct = 95 - hPct; snapY = 95; }
 
         const sheet = this.data.sheets[drag.sheetIdx];
         if (sheet && sheet.items.length > 1) {
@@ -1267,12 +1262,40 @@ Page({
                 if (other.index === drag.index) continue;
                 const ox = (other.x / sheet.width) * 100;
                 const oy = (other.y / sheet.height) * 100;
-                const ocx = ((other.x + other.width / 2) / sheet.width) * 100;
-                const ocy = ((other.y + other.height / 2) / sheet.height) * 100;
-                if (snapX === null && Math.abs(cx - ocx) < threshold) { xPct = ocx - wPct / 2; snapX = ocx; }
-                else if (snapX === null && Math.abs(xPct - ox) < threshold) { xPct = ox; snapX = ox; }
-                if (snapY === null && Math.abs(cy - ocy) < threshold) { yPct = ocy - hPct / 2; snapY = ocy; }
-                else if (snapY === null && Math.abs(yPct - oy) < threshold) { yPct = oy; snapY = oy; }
+                const ow = (other.width / sheet.width) * 100;
+                const oh = (other.height / sheet.height) * 100;
+                const orx = ox + ow;
+                const oby = oy + oh;
+                const ocx = ox + ow / 2;
+                const ocy = oy + oh / 2;
+
+                if (!snapGuideV) {
+                    let vx = null;
+                    if (Math.abs(cx - ocx) < threshold) { xPct = ocx - wPct / 2; vx = ocx; }
+                    else if (Math.abs(xPct - ox) < threshold) { xPct = ox; vx = ox; }
+                    else if (Math.abs(rx - orx) < threshold) { xPct = orx - wPct; vx = orx; }
+                    else if (Math.abs(xPct - orx) < threshold) { xPct = orx; vx = orx; }
+                    else if (Math.abs(rx - ox) < threshold) { xPct = ox - wPct; vx = ox; }
+                    if (vx !== null) {
+                        const topY = Math.min(yPct, oy);
+                        const botY = Math.max(yPct + hPct, oby);
+                        snapGuideV = 'left:' + vx.toFixed(2) + '%;top:' + topY.toFixed(2) + '%;height:' + Math.max(1, botY - topY).toFixed(2) + '%;';
+                    }
+                }
+
+                if (!snapGuideH) {
+                    let hy = null;
+                    if (Math.abs(cy - ocy) < threshold) { yPct = ocy - hPct / 2; hy = ocy; }
+                    else if (Math.abs(yPct - oy) < threshold) { yPct = oy; hy = oy; }
+                    else if (Math.abs(by - oby) < threshold) { yPct = oby - hPct; hy = oby; }
+                    else if (Math.abs(yPct - oby) < threshold) { yPct = oby; hy = oby; }
+                    else if (Math.abs(by - oy) < threshold) { yPct = oy - hPct; hy = oy; }
+                    if (hy !== null) {
+                        const leftX = Math.min(xPct, ox);
+                        const rightX = Math.max(xPct + wPct, orx);
+                        snapGuideH = 'top:' + hy.toFixed(2) + '%;left:' + leftX.toFixed(2) + '%;width:' + Math.max(1, rightX - leftX).toFixed(2) + '%;';
+                    }
+                }
             }
         }
 
@@ -1281,13 +1304,13 @@ Page({
             canvasBox: { xPct, yPct, wPct, hPct, angle: drag.startBox.angle },
         });
         this.syncPages(pages, drag.index);
-        this.setData({ snapGuideSheet: drag.sheetIdx, snapGuideX: snapX, snapGuideY: snapY });
+        this.setData({ snapGuideSheet: drag.sheetIdx, snapGuideV, snapGuideH });
     },
 
     onCanvasItemTouchEnd() {
         if (!this.itemDrag) return;
         this.itemDrag = null;
-        this.setData({ canvasDragging: false, snapGuideSheet: -1, snapGuideX: null, snapGuideY: null });
+        this.setData({ canvasDragging: false, snapGuideSheet: -1, snapGuideV: '', snapGuideH: '' });
     },
 
     onTransformStart(event) {

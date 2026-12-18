@@ -52,9 +52,6 @@
                 <view class="stamp-entry" bindtap="onOpenStampSheet" hover-class="icon-hover">
                     <text>签章</text>
                 </view>
-                <view class="subbar-icon-btn" bindtap="onShareDocument" hover-class="icon-hover">
-                    <image src="/assets/icons/editor-wechat.svg" mode="aspectFit"></image>
-                </view>
             </view>
         </view>
 
@@ -82,9 +79,9 @@
                     <view wx:if="{{sheets.length > 1}}" class="page-badge">{{index + 1}}/{{sheets.length}}</view>
                     <template is="paperImages" data="{{sheet: item, sheetIdx: index, pages: pages, selected: selectedCanvasItem, interactive: true, tapHandler: 'onSelectCanvasItem'}}"/>
 
-                    <!-- 智能对齐辅助线 -->
-                    <view wx:if="{{snapGuideSheet === index && snapGuideX !== null}}" class="snap-guide-v" style="left: {{snapGuideX}}%;"></view>
-                    <view wx:if="{{snapGuideSheet === index && snapGuideY !== null}}" class="snap-guide-h" style="top: {{snapGuideY}}%;"></view>
+                    <!-- 元素间智能对齐辅助线 -->
+                    <view wx:if="{{snapGuideSheet === index && snapGuideV}}" class="snap-guide-v" style="{{snapGuideV}}"></view>
+                    <view wx:if="{{snapGuideSheet === index && snapGuideH}}" class="snap-guide-h" style="{{snapGuideH}}"></view>
 
                     <!-- 页面电子签章与骑缝章 -->
                     <view

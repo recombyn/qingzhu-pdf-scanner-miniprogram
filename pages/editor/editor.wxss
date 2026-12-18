@@ -1011,8 +1011,6 @@
 .snap-guide-v {
     position: absolute;
     z-index: 30;
-    top: 0;
-    bottom: 0;
     width: 0;
     border-left: 2rpx dashed #35A46A;
     pointer-events: none;
@@ -1021,8 +1019,6 @@
 .snap-guide-h {
     position: absolute;
     z-index: 30;
-    right: 0;
-    left: 0;
     height: 0;
     border-top: 2rpx dashed #35A46A;
     pointer-events: none;
