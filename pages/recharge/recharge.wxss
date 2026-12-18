@@ -95,6 +95,7 @@
     font-size: 70rpx;
     font-weight: 700;
     line-height: 1.06;
+    font-variant-numeric: tabular-nums;
 }
 
 .balance-unit {

@@ -18,7 +18,7 @@
                     <text class="balance-pill">青竹通用</text>
                 </view>
                 <view class="balance-row">
-                    <text class="balance-value">{{balance}}</text>
+                    <text class="balance-value">{{displayBalance}}</text>
                     <text class="balance-unit">星币</text>
                 </view>
                 <text class="balance-note">{{giftBalance > 0 ? ('通用充值 ' + paidBalance + ' · 本应用赠送 ' + giftBalance) : '1 元 = 10 星币 · 充值星币青竹通用'}}</text>

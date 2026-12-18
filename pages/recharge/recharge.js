@@ -35,6 +35,7 @@ Page({
         recharging: false,
         claimingBonus: false,
         balance: 0,
+        displayBalance: 0,
         paidBalance: 0,
         giftBalance: 0,
         canClaimWelcomeBonus: false,
@@ -52,7 +53,47 @@ Page({
 
     onShow() {
         this.updateNavigationMetrics();
-        this.loadWallet();
+        this.loadWallet({ animateFromZero: true });
+    },
+
+    onHide() {
+        this.stopBalanceAnimation();
+    },
+
+    onUnload() {
+        this.stopBalanceAnimation();
+    },
+
+    stopBalanceAnimation() {
+        if (this._balanceTimer) {
+            clearInterval(this._balanceTimer);
+            this._balanceTimer = null;
+        }
+    },
+
+    animateBalance(target, fromValue) {
+        this.stopBalanceAnimation();
+        const end = Math.max(0, Math.round(Number(target || 0)));
+        const start = Math.max(0, Math.round(Number(fromValue !== undefined ? fromValue : 0)));
+        if (end === start) {
+            this.setData({ displayBalance: end });
+            return;
+        }
+        const duration = 520;
+        const startedAt = Date.now();
+        this.setData({ displayBalance: start });
+        this._balanceTimer = setInterval(() => {
+            const elapsed = Date.now() - startedAt;
+            const progress = Math.min(1, elapsed / duration);
+            const eased = 1 - Math.pow(1 - progress, 3);
+            const current = progress >= 1 ? end : Math.round(start + (end - start) * eased);
+            if (current !== this.data.displayBalance) {
+                this.setData({ displayBalance: current });
+            }
+            if (progress >= 1) {
+                this.stopBalanceAnimation();
+            }
+        }, 20);
     },
 
     updateNavigationMetrics() {
@@ -104,9 +145,11 @@ Page({
         });
     },
 
-    async loadWallet() {
+    async loadWallet(options) {
+        const fromZero = Boolean(options && options.animateFromZero);
         if (!auth.isSignedIn()) {
-            this.setData({ loading: false, balance: 0, canClaimWelcomeBonus: false, ledger: [] });
+            this.stopBalanceAnimation();
+            this.setData({ loading: false, balance: 0, displayBalance: 0, canClaimWelcomeBonus: false, ledger: [] });
             wx.showModal({
                 title: '请先登录',
                 content: '登录后即可查看和充值星币（新用户可领取 10 星币）。',
@@ -145,10 +188,12 @@ Page({
                     splitText,
                 };
             });
+            const nextBalance = Number(info.balance || 0);
+            const startVal = fromZero ? 0 : Number(this.data.displayBalance || 0);
             this.setData({
                 loading: false,
-                balance: Number(info.balance || 0),
-                paidBalance: Number(info.paidBalance !== undefined ? info.paidBalance : info.balance || 0),
+                balance: nextBalance,
+                paidBalance: Number(info.paidBalance !== undefined ? info.paidBalance : nextBalance),
                 giftBalance: Number(info.giftBalance || 0),
                 canClaimWelcomeBonus: Boolean(info.canClaimWelcomeBonus),
                 welcomeBonusCoins: Number(info.welcomeBonusCoins || 10),
@@ -158,14 +203,17 @@ Page({
                 selectedPackPrice: current.priceText,
                 ledger,
             });
+            this.animateBalance(nextBalance, startVal);
         } catch (error) {
             const cached = auth.getCachedUser();
+            const fallbackBalance = Number(cached && cached.starCoins || 0);
             this.setData({
                 loading: false,
-                balance: Number(cached && cached.starCoins || 0),
+                balance: fallbackBalance,
                 canClaimWelcomeBonus: Boolean(cached && cached.canClaimWelcomeBonus),
                 welcomeBonusCoins: Number(cached && cached.welcomeBonusCoins || 10),
             });
+            this.animateBalance(fallbackBalance, fromZero ? 0 : Number(this.data.displayBalance || 0));
             const isNotDeployed = error && (error.statusCode === 404 || /^not found$/i.test(String(error.message || '').trim()));
             wx.showToast({
                 title: isNotDeployed ? '星币服务尚未更新，请先部署后端' : (error && error.message || '星币加载失败'),
