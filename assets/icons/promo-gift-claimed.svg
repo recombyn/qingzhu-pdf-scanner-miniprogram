@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 180" fill="none">
+  <defs>
+    <radialGradient id="claimedGlow" cx="50%" cy="50%" r="48%">
+      <stop offset="0%" stop-color="#BCECD2" stop-opacity="0.55"/>
+      <stop offset="62%" stop-color="#FFE6A3" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#BCECD2" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="coinRim" x1="60" y1="36" x2="148" y2="124" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF5C4"/>
+      <stop offset="50%" stop-color="#F8B432"/>
+      <stop offset="100%" stop-color="#D97A0F"/>
+    </linearGradient>
+    <linearGradient id="coinFace" x1="66" y1="42" x2="142" y2="118" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFE280"/>
+      <stop offset="55%" stop-color="#F7AB26"/>
+      <stop offset="100%" stop-color="#E48412"/>
+    </linearGradient>
+    <linearGradient id="checkBadge" x1="126" y1="92" x2="174" y2="140" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#58C78D"/>
+      <stop offset="100%" stop-color="#2E9660"/>
+    </linearGradient>
+  </defs>
+
+  <ellipse cx="110" cy="92" rx="88" ry="70" fill="url(#claimedGlow)"/>
+  <ellipse cx="110" cy="152" rx="48" ry="7" fill="#2A8455" fill-opacity="0.12"/>
+
+  <circle cx="104" cy="86" r="44" fill="url(#coinRim)"/>
+  <circle cx="104" cy="86" r="38.5" fill="url(#coinFace)"/>
+  <circle cx="104" cy="86" r="31.5" stroke="#FFF7D8" stroke-opacity="0.64" stroke-width="1.8"/>
+  <path d="M104 62.5l6.5 13.6 15 2-11 10.4 2.8 14.8-13.3-7.2-13.3 7.2 2.8-14.8-11-10.4 15-2 6.5-13.6z" fill="#FFFDF6"/>
+
+  <circle cx="148" cy="116" r="24" fill="url(#checkBadge)" stroke="#FFFFFF" stroke-width="4"/>
+  <path d="M137.5 116l7 7.2 14-14.4" stroke="#FFFFFF" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <path d="M44 58l2.4 5.6 5.6 2.4-5.6 2.4-2.4 5.6-2.4-5.6-5.6-2.4 5.6-2.4 2.4-5.6z" fill="#49A373" fill-opacity="0.72"/>
+  <path d="M166 44l2 4.8 4.8 2-4.8 2-2 4.8-2-4.8-4.8-2 4.8-2 2-4.8z" fill="#F5A623" fill-opacity="0.88"/>
+  <circle cx="52" cy="120" r="3.6" fill="#49A373" fill-opacity="0.4"/>
+  <circle cx="152" cy="70" r="3" fill="#49A373" fill-opacity="0.5"/>
+</svg>

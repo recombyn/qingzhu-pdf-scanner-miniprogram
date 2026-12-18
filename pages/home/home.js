@@ -76,6 +76,7 @@ Page({
         statusBarHeight: 20,
         navigationHeight: 64,
         promoCtaText: '立即领取',
+        promoModalVisible: false,
         imageSheetVisible: false,
         hotTools: buildHotTools(),
         hotToolPages: buildHotToolPages(),
@@ -86,13 +87,16 @@ Page({
         openingRecent: false,
     },
 
-    onLoad() {
+    onLoad(options) {
         this.setData(navigationMetrics());
         this._unsubscribeQueue = convertQueue.subscribe((snapshot) => {
             if (snapshot.event && snapshot.event.type === 'done') {
                 this.loadRecentFiles();
             }
         });
+        if (options && options.promo === 'welcome') {
+            this.openPromoModal();
+        }
     },
 
     onUnload() {
@@ -105,11 +109,17 @@ Page({
     onHide() {
         this.onCloseImageSheet();
         this.onCloseRecentSheet();
+        this.onClosePromoModal();
     },
 
     onShow() {
         this.syncPromoState();
         this.loadRecentFiles();
+        const app = typeof getApp === 'function' ? getApp() : null;
+        if (app && app.globalData && app.globalData.openWelcomePromo) {
+            app.globalData.openWelcomePromo = false;
+            this.openPromoModal();
+        }
     },
 
     syncPromoState() {
@@ -120,12 +130,28 @@ Page({
         });
     },
 
+    openPromoModal() {
+        if (this.data.promoModalVisible) return;
+        wx.hideTabBar({
+            animation: false,
+            complete: () => {
+                this.setData({ promoModalVisible: true });
+            },
+        });
+    },
+
+    onClosePromoModal() {
+        if (!this.data.promoModalVisible) return;
+        this.setData({ promoModalVisible: false });
+        wx.showTabBar({ animation: false });
+    },
+
+    onPromoClaimed() {
+        this.syncPromoState();
+    },
+
     onPromoBannerTap() {
-        if (!auth.isSignedIn()) {
-            loginFlow.redirectToLogin({ type: 'page', url: '/pages/recharge/recharge' });
-            return;
-        }
-        wx.navigateTo({ url: '/pages/recharge/recharge' });
+        this.openPromoModal();
     },
 
     async loadRecentFiles() {
@@ -324,7 +350,13 @@ Page({
         }
     },
 
-    onShareAppMessage() {
+    onShareAppMessage(res) {
+        if (res && res.from === 'button' && res.target && res.target.dataset && res.target.dataset.share === 'promo') {
+            return {
+                title: '送你 10 青竹星币！新用户免费领，青竹系列小程序通用',
+                path: '/pages/home/home?promo=welcome',
+            };
+        }
         return {
             title: '青竹PDF转换助手 · 文档扫描与格式转换',
             path: '/pages/home/home',

@@ -79,9 +79,13 @@
     align-items: center;
     align-self: flex-start;
     margin-top: 10rpx;
-    padding: 4rpx 16rpx 4rpx 8rpx;
+    padding: 5rpx 18rpx 5rpx 10rpx;
     border-radius: 999rpx;
     background: #FBF5E8;
+}
+
+.profile-coin-claim {
+    background: #FFF1D6;
 }
 
 .profile-coin-icon {
@@ -93,7 +97,7 @@
 .profile-coin-num {
     margin-left: 8rpx;
     color: #D98212;
-    font-size: 27rpx;
+    font-size: 26rpx;
     font-weight: 700;
     line-height: 1.2;
 }
@@ -103,25 +107,6 @@
     z-index: 1;
     margin-top: 18rpx;
     padding: 0;
-}
-
-.wallet-btn {
-    flex: none;
-    padding: 12rpx 28rpx;
-    border-radius: 999rpx;
-    background: #49A373;
-    color: #FFFFFF;
-    font-size: 24rpx;
-    font-weight: 500;
-}
-
-.wallet-btn-claim {
-    padding: 12rpx 34rpx;
-    background: linear-gradient(90deg, #F5A623 0%, #EE8916 100%);
-}
-
-.wallet-btn-disabled {
-    opacity: 0.65;
 }
 
 .menu-card {

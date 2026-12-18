@@ -1,0 +1,235 @@
+.promo-mask {
+    position: fixed;
+    z-index: 900;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 56rpx;
+    background: rgba(16, 26, 20, 0.56);
+    animation: promo-fade-in 0.2s ease-out;
+}
+
+.promo-wrap {
+    display: flex;
+    width: 100%;
+    max-width: 600rpx;
+    flex-direction: column;
+    align-items: center;
+    animation: promo-pop-in 0.22s ease-out;
+}
+
+.promo-card {
+    width: 100%;
+    overflow: hidden;
+    border-radius: 32rpx;
+    background: #FFFFFF;
+}
+
+.promo-top {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 32rpx 32rpx 12rpx;
+    background: linear-gradient(180deg, #D8F1E3 0%, #EEF9F3 62%, #FFFFFF 100%);
+}
+
+.promo-badge {
+    padding: 6rpx 22rpx;
+    border-radius: 999rpx;
+    background: rgba(245, 166, 35, 0.16);
+    color: #C76D07;
+    font-size: 22rpx;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.promo-badge-claimed {
+    background: rgba(73, 163, 115, 0.14);
+    color: #2B8757;
+}
+
+.promo-art {
+    width: 240rpx;
+    height: 196rpx;
+    margin-top: 8rpx;
+}
+
+.promo-body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 6rpx 36rpx 36rpx;
+    text-align: center;
+}
+
+.promo-title {
+    color: #16291F;
+    font-size: 36rpx;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.promo-reward-pill,
+.promo-balance-pill {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 16rpx;
+    padding: 8rpx 22rpx;
+    border-radius: 999rpx;
+    background: #FDF6E7;
+}
+
+.promo-balance-pill {
+    background: #F1F8F4;
+}
+
+.promo-reward-coin {
+    width: 30rpx;
+    height: 30rpx;
+    flex: none;
+}
+
+.promo-reward-text {
+    margin-left: 8rpx;
+    color: #D47C0E;
+    font-size: 23rpx;
+    font-weight: 600;
+}
+
+.promo-balance-text {
+    margin-left: 8rpx;
+    color: #2E7D52;
+    font-size: 24rpx;
+    font-weight: 600;
+}
+
+.promo-desc {
+    margin-top: 16rpx;
+    color: #7D8B83;
+    font-size: 23rpx;
+    line-height: 1.55;
+}
+
+.promo-primary-btn {
+    display: flex;
+    width: 100% !important;
+    height: 86rpx;
+    align-items: center;
+    justify-content: center;
+    margin-top: 28rpx;
+    padding: 0;
+    border: 0;
+    border-radius: 999rpx;
+    color: #FFFFFF;
+    font-size: 29rpx;
+    font-weight: 600;
+}
+
+.promo-primary-btn::after,
+.promo-secondary-btn::after {
+    border: 0;
+}
+
+.promo-gold-btn {
+    background: linear-gradient(90deg, #F5A623 0%, #EE8414 100%);
+}
+
+.promo-green-btn {
+    background: linear-gradient(90deg, #49A373 0%, #3A9464 100%);
+}
+
+.promo-btn-disabled {
+    opacity: 0.65;
+}
+
+.promo-secondary-btn {
+    display: flex;
+    width: 100% !important;
+    height: 78rpx;
+    align-items: center;
+    justify-content: center;
+    margin-top: 16rpx;
+    padding: 0;
+    border: 2rpx solid #D4E8DC;
+    border-radius: 999rpx;
+    background: #F7FCF9;
+    color: #2E7D52;
+    font-size: 26rpx;
+    font-weight: 500;
+}
+
+.promo-link-row {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 22rpx;
+    padding: 6rpx 16rpx;
+}
+
+.promo-link-text {
+    color: #49A373;
+    font-size: 24rpx;
+    font-weight: 500;
+}
+
+.promo-link-arrow {
+    width: 10rpx;
+    height: 10rpx;
+    margin-left: 6rpx;
+    border-top: 2.5rpx solid #49A373;
+    border-right: 2.5rpx solid #49A373;
+    transform: rotate(45deg);
+}
+
+.promo-close {
+    display: flex;
+    width: 72rpx;
+    height: 72rpx;
+    align-items: center;
+    justify-content: center;
+    margin-top: 32rpx;
+    border: 2rpx solid rgba(255, 255, 255, 0.72);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.promo-close-x {
+    position: relative;
+    width: 26rpx;
+    height: 26rpx;
+}
+
+.promo-close-x::before,
+.promo-close-x::after {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 26rpx;
+    height: 3rpx;
+    border-radius: 2rpx;
+    background: #FFFFFF;
+    content: '';
+}
+
+.promo-close-x::before {
+    transform: translateY(-50%) rotate(45deg);
+}
+
+.promo-close-x::after {
+    transform: translateY(-50%) rotate(-45deg);
+}
+
+@keyframes promo-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes promo-pop-in {
+    from { opacity: 0; transform: scale(0.92); }
+    to { opacity: 1; transform: scale(1); }
+}

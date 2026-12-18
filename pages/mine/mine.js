@@ -24,6 +24,7 @@ Page({
         canClaimWelcomeBonus: initialUser ? Boolean(initialUser.canClaimWelcomeBonus) : false,
         welcomeBonusCoins: initialUser ? Number(initialUser.welcomeBonusCoins || 10) : 10,
         claimingBonus: false,
+        promoModalVisible: false,
         draftName: defaultUserName(),
         draftAvatarUrl: DEFAULT_AVATAR,
         profileSetupVisible: false,
@@ -217,6 +218,34 @@ Page({
         }
     },
 
+    onHide() {
+        this.onClosePromoModal();
+    },
+
+    onOpenPromoModal() {
+        if (this.data.promoModalVisible) return;
+        wx.hideTabBar({
+            animation: false,
+            complete: () => {
+                this.setData({ promoModalVisible: true });
+            },
+        });
+    },
+
+    onClosePromoModal() {
+        if (!this.data.promoModalVisible) return;
+        this.setData({ promoModalVisible: false });
+        wx.showTabBar({ animation: false });
+    },
+
+    onPromoClaimed(event) {
+        const detail = event && event.detail || {};
+        this.setData({
+            starCoins: Number(detail.balance !== undefined ? detail.balance : this.data.starCoins),
+            canClaimWelcomeBonus: false,
+        });
+    },
+
     onOpenRecharge() {
         if (this.data.authState !== 'signed-in') {
             this.onLogin();
@@ -298,7 +327,13 @@ Page({
         wx.showToast({ title: '已退出登录', icon: 'success' });
     },
 
-    onShareAppMessage() {
+    onShareAppMessage(res) {
+        if (res && res.from === 'button' && res.target && res.target.dataset && res.target.dataset.share === 'promo') {
+            return {
+                title: '送你 10 青竹星币！新用户免费领，青竹系列小程序通用',
+                path: '/pages/home/home?promo=welcome',
+            };
+        }
         return {
             title: '青竹PDF转换助手 · 文档扫描与格式转换',
             path: '/pages/home/home',

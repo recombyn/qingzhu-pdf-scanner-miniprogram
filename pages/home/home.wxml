@@ -157,4 +157,10 @@
             <view class="recent-sheet-cancel" hover-class="recent-sheet-cancel-hover" bindtap="onCloseRecentSheet">取消</view>
         </view>
     </view>
+
+    <welcome-promo-modal
+        visible="{{promoModalVisible}}"
+        bind:close="onClosePromoModal"
+        bind:claimed="onPromoClaimed"
+    ></welcome-promo-modal>
 </view>

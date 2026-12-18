@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 180" fill="none">
+  <defs>
+    <radialGradient id="giftGlow" cx="50%" cy="52%" r="48%">
+      <stop offset="0%" stop-color="#FFE084" stop-opacity="0.6"/>
+      <stop offset="58%" stop-color="#7FD5A7" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#7FD5A7" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="boxBody" x1="54" y1="86" x2="166" y2="156" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#58BD86"/>
+      <stop offset="100%" stop-color="#359564"/>
+    </linearGradient>
+    <linearGradient id="boxLid" x1="46" y1="68" x2="174" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6DD09A"/>
+      <stop offset="100%" stop-color="#41A370"/>
+    </linearGradient>
+    <linearGradient id="goldRibbon" x1="98" y1="68" x2="122" y2="156" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFE48A"/>
+      <stop offset="100%" stop-color="#F29E20"/>
+    </linearGradient>
+    <linearGradient id="coinRim" x1="78" y1="22" x2="142" y2="86" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF7CC"/>
+      <stop offset="50%" stop-color="#F8B432"/>
+      <stop offset="100%" stop-color="#D97A0F"/>
+    </linearGradient>
+    <linearGradient id="coinFace" x1="84" y1="28" x2="136" y2="82" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFE380"/>
+      <stop offset="55%" stop-color="#F7AB26"/>
+      <stop offset="100%" stop-color="#E48412"/>
+    </linearGradient>
+    <linearGradient id="miniCoin" x1="150" y1="36" x2="180" y2="66" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFE89C"/>
+      <stop offset="100%" stop-color="#EE9C1F"/>
+    </linearGradient>
+  </defs>
+
+  <ellipse cx="110" cy="96" rx="94" ry="74" fill="url(#giftGlow)"/>
+  <ellipse cx="110" cy="160" rx="56" ry="8" fill="#2A8455" fill-opacity="0.14"/>
+
+  <rect x="56" y="90" width="108" height="66" rx="14" fill="url(#boxBody)"/>
+  <rect x="100" y="90" width="20" height="66" fill="url(#goldRibbon)"/>
+  <rect x="56" y="90" width="108" height="10" fill="#25754C" fill-opacity="0.16"/>
+
+  <g transform="rotate(-6 110 82)">
+    <rect x="48" y="70" width="124" height="22" rx="9" fill="url(#boxLid)"/>
+    <rect x="100" y="70" width="20" height="22" fill="url(#goldRibbon)"/>
+  </g>
+
+  <circle cx="110" cy="54" r="32" fill="url(#coinRim)"/>
+  <circle cx="110" cy="54" r="27.8" fill="url(#coinFace)"/>
+  <circle cx="110" cy="54" r="22.8" stroke="#FFF7D8" stroke-opacity="0.65" stroke-width="1.6"/>
+  <path d="M110 37.5l4.7 9.8 10.8 1.5-7.9 7.5 2 10.7L110 61.8l-9.6 5.2 2-10.7-7.9-7.5 10.8-1.5L110 37.5z" fill="#FFFDF6"/>
+
+  <g opacity="0.94">
+    <circle cx="166" cy="48" r="14" fill="url(#miniCoin)" stroke="#FFF5CB" stroke-width="1.8"/>
+    <path d="M166 41.8l1.6 3.4 3.7.5-2.7 2.6.7 3.7-3.3-1.8-3.3 1.8.7-3.7-2.7-2.6 3.7-.5 1.6-3.4z" fill="#FFFDF6"/>
+  </g>
+
+  <g opacity="0.9">
+    <circle cx="52" cy="58" r="11" fill="url(#miniCoin)" stroke="#FFF5CB" stroke-width="1.6"/>
+    <path d="M52 53.2l1.2 2.6 2.9.4-2.1 2 .5 2.9-2.5-1.4-2.5 1.4.5-2.9-2.1-2 2.9-.4 1.2-2.6z" fill="#FFFDF6"/>
+  </g>
+
+  <path d="M36 96l2.2 5.2 5.2 2.2-5.2 2.2-2.2 5.2-2.2-5.2-5.2-2.2 5.2-2.2 2.2-5.2z" fill="#49A373" fill-opacity="0.72"/>
+  <path d="M184 90l2 4.8 4.8 2-4.8 2-2 4.8-2-4.8-4.8-2 4.8-2 2-4.8z" fill="#F5A623" fill-opacity="0.9"/>
+  <circle cx="72" cy="24" r="3.4" fill="#F5A623" fill-opacity="0.65"/>
+  <circle cx="148" cy="22" r="3" fill="#49A373" fill-opacity="0.55"/>
+</svg>

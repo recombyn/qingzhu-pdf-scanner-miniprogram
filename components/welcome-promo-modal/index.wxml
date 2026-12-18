@@ -1,0 +1,62 @@
+<view wx:if="{{visible}}" class="promo-mask" catchtap="onClose">
+    <view class="promo-wrap" catchtap="stopBubble">
+        <view class="promo-card">
+            <view class="promo-top">
+                <text class="promo-badge {{isClaimedView ? 'promo-badge-claimed' : ''}}">
+                    {{justClaimed ? '领取成功' : (isClaimedView ? '青竹星币福利' : '新用户专享福利')}}
+                </text>
+                <image
+                    class="promo-art"
+                    src="{{isClaimedView ? '/assets/icons/promo-gift-claimed.svg' : '/assets/icons/promo-gift-unclaimed.svg'}}"
+                    mode="aspectFit"
+                ></image>
+            </view>
+
+            <view class="promo-body">
+                <block wx:if="{{!signedIn}}">
+                    <text class="promo-title">新用户免费领 {{welcomeBonusCoins}} 星币</text>
+                    <view class="promo-reward-pill">
+                        <image class="promo-reward-coin" src="/assets/icons/star-coin.svg" mode="aspectFit"></image>
+                        <text class="promo-reward-text">+{{welcomeBonusCoins}} 星币 · 青竹系列小程序通用</text>
+                    </view>
+                    <text class="promo-desc">微信登录后即可一键领取，支持证件照制作与 PDF 全能转换，永久有效</text>
+                    <button class="promo-primary-btn promo-gold-btn" bindtap="onLoginAndClaim">登录并领取 {{welcomeBonusCoins}} 星币</button>
+                    <button class="promo-secondary-btn" open-type="share" data-share="promo">邀请好友一起领</button>
+                </block>
+
+                <block wx:elif="{{canClaimWelcomeBonus}}">
+                    <text class="promo-title">新用户专享 {{welcomeBonusCoins}} 星币</text>
+                    <view class="promo-reward-pill">
+                        <image class="promo-reward-coin" src="/assets/icons/star-coin.svg" mode="aspectFit"></image>
+                        <text class="promo-reward-text">+{{welcomeBonusCoins}} 星币 · 立即到账</text>
+                    </view>
+                    <text class="promo-desc">首次注册青竹账号专享福利，青竹系列小程序账号与星币实时互通</text>
+                    <button
+                        class="promo-primary-btn promo-gold-btn {{claiming ? 'promo-btn-disabled' : ''}}"
+                        disabled="{{claiming}}"
+                        bindtap="onClaim"
+                    >{{claiming ? '正在领取…' : ('立即领取 ' + welcomeBonusCoins + ' 星币')}}</button>
+                    <button class="promo-secondary-btn" open-type="share" data-share="promo">分享给好友一起领</button>
+                </block>
+
+                <block wx:else>
+                    <text class="promo-title">{{justClaimed ? ('恭喜！+' + welcomeBonusCoins + ' 星币已到账') : '新用户福利已领取'}}</text>
+                    <view class="promo-balance-pill" bindtap="onOpenRecharge">
+                        <image class="promo-reward-coin" src="/assets/icons/star-coin.svg" mode="aspectFit"></image>
+                        <text class="promo-balance-text">当前余额 {{balance}} 星币</text>
+                    </view>
+                    <text class="promo-desc">{{justClaimed ? '星币已存入您的青竹账号，快去体验或邀请好友一起免费领取吧' : '每个青竹新账号限领一次，快分享邀请还没领过的好友一起来领吧'}}</text>
+                    <button class="promo-primary-btn promo-green-btn" open-type="share" data-share="promo">邀请好友免费领 {{welcomeBonusCoins}} 星币</button>
+                    <view class="promo-link-row" bindtap="onOpenRecharge">
+                        <text class="promo-link-text">前往星币充值页</text>
+                        <view class="promo-link-arrow"></view>
+                    </view>
+                </block>
+            </view>
+        </view>
+
+        <view class="promo-close" bindtap="onClose" aria-label="关闭">
+            <view class="promo-close-x"></view>
+        </view>
+    </view>
+</view>

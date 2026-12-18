@@ -1,5 +1,8 @@
 {
-    "navigationBarTitleText": "我的",
-    "navigationStyle": "custom",
-    "navigationBarTextStyle": "black"
+  "navigationBarTitleText": "我的",
+  "navigationStyle": "custom",
+  "navigationBarTextStyle": "black",
+  "usingComponents": {
+    "welcome-promo-modal": "/components/welcome-promo-modal/index"
+  }
 }

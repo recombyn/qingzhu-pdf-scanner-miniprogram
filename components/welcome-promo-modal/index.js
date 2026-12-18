@@ -1,0 +1,121 @@
+const auth = require('../../utils/auth');
+const wallet = require('../../utils/wallet');
+const loginFlow = require('../../utils/login-flow');
+
+Component({
+    properties: {
+        visible: {
+            type: Boolean,
+            value: false,
+            observer(val) {
+                if (val) {
+                    this.refreshStatus();
+                } else {
+                    this.setData({ justClaimed: false });
+                }
+            },
+        },
+    },
+
+    data: {
+        signedIn: false,
+        canClaimWelcomeBonus: false,
+        welcomeBonusCoins: 10,
+        balance: 0,
+        claiming: false,
+        justClaimed: false,
+        isClaimedView: false,
+    },
+
+    methods: {
+        syncState(patch) {
+            const signedIn = patch.signedIn !== undefined ? patch.signedIn : this.data.signedIn;
+            const canClaim = patch.canClaimWelcomeBonus !== undefined
+                ? patch.canClaimWelcomeBonus
+                : this.data.canClaimWelcomeBonus;
+            const isClaimedView = Boolean(signedIn && !canClaim);
+            this.setData(Object.assign({}, patch, { isClaimedView }));
+        },
+
+        async refreshStatus() {
+            const signedIn = auth.isSignedIn();
+            const cached = auth.getCachedUser();
+            if (!signedIn) {
+                this.syncState({
+                    signedIn: false,
+                    canClaimWelcomeBonus: false,
+                    welcomeBonusCoins: 10,
+                    balance: 0,
+                    justClaimed: false,
+                });
+                return;
+            }
+            this.syncState({
+                signedIn: true,
+                canClaimWelcomeBonus: Boolean(cached && cached.canClaimWelcomeBonus),
+                welcomeBonusCoins: Number(cached && cached.welcomeBonusCoins || 10),
+                balance: Number(cached && cached.starCoins || 0),
+            });
+            try {
+                const info = await wallet.getWallet();
+                this.syncState({
+                    signedIn: true,
+                    canClaimWelcomeBonus: Boolean(info && info.canClaimWelcomeBonus),
+                    welcomeBonusCoins: Number(info && info.welcomeBonusCoins || 10),
+                    balance: Number(info && info.balance || 0),
+                });
+            } catch (error) {
+                // Keep cached state when network is unavailable
+            }
+        },
+
+        async onClaim() {
+            if (this.data.claiming || !this.data.canClaimWelcomeBonus) return;
+            this.setData({ claiming: true });
+            try {
+                const res = await wallet.claimWelcomeBonus();
+                const balance = Number(res && res.balance !== undefined ? res.balance : this.data.balance);
+                const added = Number(res && res.addedCoins || this.data.welcomeBonusCoins || 10);
+                this.syncState({
+                    canClaimWelcomeBonus: false,
+                    balance,
+                    justClaimed: true,
+                });
+                this.triggerEvent('claimed', { balance, addedCoins: added });
+                wx.showToast({ title: '已领取 ' + added + ' 星币', icon: 'success' });
+            } catch (error) {
+                if (error && (error.statusCode === 409 || error.code === 'WELCOME_BONUS_UNAVAILABLE')) {
+                    this.syncState({ canClaimWelcomeBonus: false });
+                }
+                wx.showToast({
+                    title: error && error.message || '领取失败，请重试',
+                    icon: 'none',
+                });
+            } finally {
+                this.setData({ claiming: false });
+            }
+        },
+
+        onLoginAndClaim() {
+            this.triggerEvent('close');
+            const app = typeof getApp === 'function' ? getApp() : null;
+            if (app && app.globalData) app.globalData.openWelcomePromo = true;
+            loginFlow.redirectToLogin({ type: 'tab', url: '/pages/home/home' });
+        },
+
+        onOpenRecharge() {
+            this.triggerEvent('close');
+            if (!auth.isSignedIn()) {
+                loginFlow.redirectToLogin({ type: 'page', url: '/pages/recharge/recharge' });
+                return;
+            }
+            wx.navigateTo({ url: '/pages/recharge/recharge' });
+        },
+
+        onClose() {
+            this.triggerEvent('close');
+        },
+
+        stopBubble() {},
+    },
+});
