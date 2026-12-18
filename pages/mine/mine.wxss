@@ -6,8 +6,8 @@
 
 .profile-hero {
     position: relative;
-    padding-bottom: 28rpx;
-    background: linear-gradient(180deg, #DCF2E5 0%, #F1FAF5 54%, #FFFFFF 100%);
+    padding-bottom: 12rpx;
+    background: #FFFFFF;
 }
 
 .custom-nav {
@@ -32,40 +32,62 @@
     display: flex;
     align-items: center;
     box-sizing: border-box;
-    padding: 24rpx 34rpx 28rpx;
+    padding: 28rpx 36rpx 36rpx;
 }
 
 .profile-logo {
     display: block;
-    width: 112rpx;
-    height: 112rpx;
+    width: 118rpx;
+    height: 118rpx;
     flex: none;
     box-sizing: border-box;
     overflow: hidden;
-    border: 3rpx solid rgba(255, 255, 255, 0.9);
+    border: 2rpx solid #EAF1ED;
     border-radius: 50%;
     background: #F2F5F3;
 }
 
 .profile-copy {
     display: flex;
+    flex: 1;
     min-width: 0;
     flex-direction: column;
-    margin-left: 24rpx;
+    margin-left: 26rpx;
+    padding-right: 16rpx;
 }
 
 .profile-name {
+    overflow: hidden;
     color: #1B2720;
     font-size: 38rpx;
     font-weight: 700;
     line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-.profile-hint {
-    margin-top: 6rpx;
-    color: #6B7E73;
-    font-size: 22rpx;
-    line-height: 1.35;
+.profile-coin-row {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    margin-top: 10rpx;
+    padding: 4rpx 16rpx 4rpx 8rpx;
+    border-radius: 999rpx;
+    background: #FBF5E8;
+}
+
+.profile-coin-icon {
+    width: 32rpx;
+    height: 32rpx;
+    flex: none;
+}
+
+.profile-coin-num {
+    margin-left: 8rpx;
+    color: #D98212;
+    font-size: 27rpx;
+    font-weight: 700;
+    line-height: 1.2;
 }
 
 .content {
@@ -73,71 +95,6 @@
     z-index: 1;
     margin-top: 18rpx;
     padding: 0;
-}
-
-.wallet-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin: 0 28rpx;
-    padding: 22rpx 24rpx;
-    border: 1rpx solid #D5EBDF;
-    border-radius: 20rpx;
-    background: linear-gradient(135deg, #F3FBF6 0%, #E4F5EC 100%);
-}
-
-.wallet-bar-hover {
-    opacity: 0.88;
-}
-
-.wallet-left {
-    display: flex;
-    min-width: 0;
-    flex: 1;
-    align-items: center;
-}
-
-.wallet-icon {
-    width: 52rpx;
-    height: 52rpx;
-    flex: none;
-}
-
-.wallet-copy {
-    display: flex;
-    min-width: 0;
-    flex: 1;
-    flex-direction: column;
-    margin-left: 18rpx;
-}
-
-.wallet-balance-line {
-    display: flex;
-    align-items: baseline;
-}
-
-.wallet-label {
-    color: #1F2B24;
-    font-size: 28rpx;
-    font-weight: 500;
-}
-
-.wallet-amount {
-    margin-left: 14rpx;
-    color: #E08A12;
-    font-size: 36rpx;
-    font-weight: 700;
-    line-height: 1;
-}
-
-.wallet-sub {
-    margin-top: 8rpx;
-    color: #8C9891;
-    font-size: 21rpx;
-}
-
-.wallet-sub-bonus {
-    color: #D48112;
 }
 
 .wallet-btn {

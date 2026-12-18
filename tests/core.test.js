@@ -598,8 +598,8 @@ test('Mine and Settings pages match Qingzhu ID photo login, profile setup sheet 
     assert.match(mineMarkup, /type="nickname"/);
     assert.match(mineMarkup, /onOpenSettings/);
     assert.match(mineMarkup, /退出登录/);
-    assert.match(mineStyles, /\.profile-hero\s*\{[^}]*linear-gradient\(180deg, #DCF2E5/);
-    assert.match(mineMarkup, /class="wallet-bar"/);
+    assert.match(mineStyles, /\.profile-hero\s*\{[^}]*background:\s*#FFFFFF;/);
+    assert.match(mineMarkup, /class="profile-coin-row"/);
     assert.match(mineStyles, /\.menu-card\s*\{[^}]*border-radius:\s*0;/);
     assert.match(mineStyles, /\.logout-bar\s*\{/);
     assert.match(mineScript, /auth\.loginWithWechat/);
@@ -900,7 +900,8 @@ test('pdf tool option schemas build verified Duhui options and validate inputs a
     assert.equal(wallet.classifyPdfMode('pdf-word', { ocrMode: 'auto' }).coins, 5);
     assert.equal(wallet.classifyPdfMode('ocr', {}).coins, 5);
     assert.equal(wallet.classifyPdfMode('pdf-cad', {}).coins, 5);
-    assert.match(read('pages/mine/mine.wxml'), /星币余额/);
+    assert.match(read('pages/mine/mine.wxml'), /star-coin\.svg/);
+    assert.match(read('pages/mine/mine.wxml'), /\{\{starCoins\}\}/);
     assert.match(read('pages/mine/mine.wxml'), /onOpenRecharge/);
     assert.ok(fs.existsSync(path.join(root, 'pages/recharge/recharge.wxml')));
     assert.ok(fs.existsSync(path.join(root, 'assets/icons/star-coin.svg')));
