@@ -42,8 +42,43 @@ function removeStamp(id) {
     return next;
 }
 
+function saveStamp(options) {
+    const opts = options || {};
+    const tempFilePath = String(opts.tempFilePath || opts.path || '');
+    return new Promise(function (resolve, reject) {
+        if (!tempFilePath) {
+            reject(new Error('签章图片路径无效'));
+            return;
+        }
+        const finalize = function (savedPath) {
+            const item = addStamp({
+                name: opts.name || '自定义签章',
+                kind: opts.kind || 'circle',
+                path: savedPath,
+                width: opts.width || 360,
+                height: opts.height || 360,
+            });
+            resolve(item);
+        };
+        if (typeof wx.getFileSystemManager === 'function' && wx.env && wx.env.USER_DATA_PATH) {
+            const fs = wx.getFileSystemManager();
+            const targetPath = wx.env.USER_DATA_PATH + '/qz_stamp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) + '.png';
+            fs.copyFile({
+                srcPath: tempFilePath,
+                destPath: targetPath,
+                success() { finalize(targetPath); },
+                fail() { finalize(tempFilePath); },
+            });
+            return;
+        }
+        finalize(tempFilePath);
+    });
+}
+
 module.exports = {
     readStamps,
+    listStamps: readStamps,
     addStamp,
+    saveStamp,
     removeStamp,
 };
