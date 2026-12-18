@@ -32,8 +32,8 @@
   <path d="M128 24l10 34 32-18-16 32 34 8-30 16 14 28-32-12-16 30-10-34-34 10 18-30-28-16 32-10-12-30 28 18 0-36z" fill="#FFE67A" fill-opacity="0.72"/>
 
   <!-- Curved arrow on right pointing to card -->
-  <path d="M408 16C446 42 446 92 406 114" stroke="#39AA6E" stroke-width="5.5" stroke-linecap="round"/>
-  <path d="M411 98L406 114L422 119" stroke="#39AA6E" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M408 16C446 42 446 92 406 114" stroke="#8AD2A9" stroke-opacity="0.72" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M411 98L406 114L422 119" stroke="#8AD2A9" stroke-opacity="0.72" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
 
   <!-- Tilted voucher card -->
   <g transform="rotate(6 244 148)">
