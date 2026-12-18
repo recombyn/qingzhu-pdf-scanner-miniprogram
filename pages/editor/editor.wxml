@@ -302,6 +302,46 @@
         </view>
     </view>
 
+    <!-- 导出菜单弹窗 -->
+    <view wx:if="{{exportSheetVisible}}" class="editor-sheet-backdrop" bindtap="onCloseSheets">
+        <view class="editor-sheet editor-sheet-menu" catchtap="onNoop">
+            <view class="editor-sheet-header editor-sheet-header-muted">
+                <text class="editor-sheet-title">导出</text>
+                <view class="editor-sheet-close" bindtap="onCloseSheets">×</view>
+            </view>
+            <view class="editor-menu-list">
+                <view
+                    class="editor-menu-row"
+                    hover-class="editor-menu-row-hover"
+                    data-action="pdf"
+                    bindtap="onExportSheetAction"
+                >
+                    <image class="editor-menu-icon" src="/assets/icons/export-pdf.svg" mode="aspectFit"></image>
+                    <text class="editor-menu-label">保存为 PDF 文档</text>
+                </view>
+                <view
+                    class="editor-menu-row"
+                    hover-class="editor-menu-row-hover"
+                    data-action="jpg"
+                    bindtap="onExportSheetAction"
+                >
+                    <image class="editor-menu-icon" src="/assets/icons/export-jpg.svg" mode="aspectFit"></image>
+                    <text class="editor-menu-label">导出当前页 JPG 到相册</text>
+                </view>
+                <view
+                    wx:if="{{sheets.length > 1}}"
+                    class="editor-menu-row"
+                    hover-class="editor-menu-row-hover"
+                    data-action="long-jpg"
+                    bindtap="onExportSheetAction"
+                >
+                    <image class="editor-menu-icon" src="/assets/icons/export-long.svg" mode="aspectFit"></image>
+                    <text class="editor-menu-label">导出全部页面为长图</text>
+                </view>
+            </view>
+        </view>
+    </view>
+
     <view wx:if="{{processing}}" class="processing-mask">
         <view class="processing-orb">
             <view class="processing-pulse"></view>

@@ -42,6 +42,7 @@ Page({
         layoutSheetVisible: false,
         previewSheetVisible: false,
         editSheetVisible: false,
+        exportSheetVisible: false,
         scrollTarget: '',
         photoReady: false,
         marginOpen: false,
@@ -295,6 +296,7 @@ Page({
             layoutSheetVisible: false,
             previewSheetVisible: false,
             editSheetVisible: false,
+            exportSheetVisible: false,
         });
     },
 
@@ -304,6 +306,7 @@ Page({
             layoutSheetVisible: true,
             previewSheetVisible: false,
             editSheetVisible: false,
+            exportSheetVisible: false,
         });
     },
 
@@ -338,6 +341,7 @@ Page({
             previewSheetVisible: true,
             layoutSheetVisible: false,
             editSheetVisible: false,
+            exportSheetVisible: false,
         });
     },
 
@@ -371,6 +375,7 @@ Page({
             editSheetVisible: true,
             layoutSheetVisible: false,
             previewSheetVisible: false,
+            exportSheetVisible: false,
         });
     },
 
@@ -919,16 +924,21 @@ Page({
     },
 
     onDownloadTap() {
-        const itemList = ['保存为 PDF 文档', '导出当前页 JPG 到相册'];
-        if (this.data.sheets.length > 1) itemList.push('导出全部页面为长图');
-        wx.showActionSheet({
-            itemList,
-            success: (result) => {
-                if (result.tapIndex === 0) this.onExportPdf();
-                else if (result.tapIndex === 1) this.onExportImage();
-                else if (result.tapIndex === 2) this.onExportImage(true);
-            },
+        if (this.data.processing || !this.data.pages.length) return;
+        this.setData({
+            exportSheetVisible: true,
+            layoutSheetVisible: false,
+            previewSheetVisible: false,
+            editSheetVisible: false,
         });
+    },
+
+    onExportSheetAction(event) {
+        const action = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.action;
+        this.setData({ exportSheetVisible: false });
+        if (action === 'pdf') this.onExportPdf();
+        else if (action === 'jpg') this.onExportImage();
+        else if (action === 'long-jpg') this.onExportImage(true);
     },
 
     async onExportPdf() {

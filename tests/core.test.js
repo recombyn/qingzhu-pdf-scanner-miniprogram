@@ -335,13 +335,14 @@ test('continuous preview tracks the visible sheet and supports scan additions an
     assert.equal(editor.data.photoReady, true);
     editor.newScan = false;
     editor.onExitEditMode();
-    let options;
-    global.wx.showActionSheet = config => { options = config.itemList; };
     editor.onDownloadTap();
-    assert.equal(options[2], '导出全部页面为长图');
+    assert.equal(editor.data.exportSheetVisible, true);
+    assert.equal(editor.data.sheets.length, 2);
+    editor.onCloseSheets();
+    assert.equal(editor.data.exportSheetVisible, false);
     editor.onToggleLayout();
     editor.onDownloadTap();
-    assert.equal(options.length, 2);
+    assert.equal(editor.data.exportSheetVisible, true);
     assert.equal(editor.data.sheets.length, 1);
     assert.equal(editor.data.pages.length, 2);
     assert.equal(editor.data.currentPage.sourcePath, 'back');
