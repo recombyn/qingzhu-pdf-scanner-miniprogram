@@ -1379,29 +1379,90 @@ Page({
         const curAngle = Math.atan2(touch.clientY - tr.cy, touch.clientX - tr.cx) * (180 / Math.PI);
         let angle = tr.startBox.angle + (curAngle - tr.baseAngle);
         const snapDeg = [0, 90, 180, -90, -180, 270, 360].find(d => Math.abs(((angle - d + 540) % 360) - 180) < 4);
-        if (snapDeg !== undefined) angle = snapDeg;
+        const angleSnapped = snapDeg !== undefined;
+        if (angleSnapped) angle = snapDeg;
 
-        const newW = Math.max(12, Math.min(100, tr.startBox.wPct * scale));
-        const newH = Math.max(8, Math.min(100, tr.startBox.hPct * scale));
+        let newW = Math.max(12, Math.min(100, tr.startBox.wPct * scale));
+        let newH = Math.max(8, Math.min(100, tr.startBox.hPct * scale));
         const centerX = tr.startBox.xPct + tr.startBox.wPct / 2;
         const centerY = tr.startBox.yPct + tr.startBox.hPct / 2;
+        let xPct = centerX - newW / 2;
+        let yPct = centerY - newH / 2;
+
+        let snapGuideV = '';
+        let snapGuideH = '';
+        const threshold = 2.0;
+        const sheet = this.data.sheets[tr.sheetIdx];
+        if (sheet && sheet.items.length > 1) {
+            const aspect = tr.startBox.hPct / Math.max(0.01, tr.startBox.wPct);
+            for (const other of sheet.items) {
+                if (other.index === tr.index) continue;
+                const ox = (other.x / sheet.width) * 100;
+                const oy = (other.y / sheet.height) * 100;
+                const ow = (other.width / sheet.width) * 100;
+                const oh = (other.height / sheet.height) * 100;
+                const orx = ox + ow;
+                const oby = oy + oh;
+
+                if (!snapGuideV) {
+                    if (Math.abs(newW - ow) < threshold) {
+                        newW = ow;
+                        newH = Math.max(8, Math.min(100, newW * aspect));
+                        xPct = centerX - newW / 2;
+                        yPct = centerY - newH / 2;
+                    }
+                    const rx = xPct + newW;
+                    let vx = null;
+                    if (Math.abs(xPct - ox) < threshold) { vx = ox; }
+                    else if (Math.abs(rx - orx) < threshold) { vx = orx; }
+                    else if (Math.abs(xPct - orx) < threshold) { vx = orx; }
+                    else if (Math.abs(rx - ox) < threshold) { vx = ox; }
+                    if (vx !== null) {
+                        const topY = Math.min(yPct, oy);
+                        const botY = Math.max(yPct + newH, oby);
+                        snapGuideV = 'left:' + vx.toFixed(2) + '%;top:' + topY.toFixed(2) + '%;height:' + Math.max(1, botY - topY).toFixed(2) + '%;';
+                    }
+                }
+
+                if (!snapGuideH) {
+                    const by = yPct + newH;
+                    let hy = null;
+                    if (Math.abs(yPct - oy) < threshold) { hy = oy; }
+                    else if (Math.abs(by - oby) < threshold) { hy = oby; }
+                    else if (Math.abs(yPct - oby) < threshold) { hy = oby; }
+                    else if (Math.abs(by - oy) < threshold) { hy = oy; }
+                    if (hy !== null) {
+                        const leftX = Math.min(xPct, ox);
+                        const rightX = Math.max(xPct + newW, orx);
+                        snapGuideH = 'top:' + hy.toFixed(2) + '%;left:' + leftX.toFixed(2) + '%;width:' + Math.max(1, rightX - leftX).toFixed(2) + '%;';
+                    }
+                }
+            }
+        }
+        // 旋转摆正到 0/90/180/270° 时，若无边对齐线则显示穿过当前元素中心的水平/竖直短参考线
+        if (angleSnapped && !snapGuideV && !snapGuideH) {
+            snapGuideV = 'left:' + centerX.toFixed(2) + '%;top:' + Math.max(0, yPct - 4).toFixed(2) + '%;height:' + Math.min(100, newH + 8).toFixed(2) + '%;';
+            snapGuideH = 'top:' + centerY.toFixed(2) + '%;left:' + Math.max(0, xPct - 4).toFixed(2) + '%;width:' + Math.min(100, newW + 8).toFixed(2) + '%;';
+        }
+
         const pages = this.data.pages.slice();
         pages[tr.index] = Object.assign({}, pages[tr.index], {
             canvasBox: {
-                xPct: centerX - newW / 2,
-                yPct: centerY - newH / 2,
+                xPct,
+                yPct,
                 wPct: newW,
                 hPct: newH,
                 angle,
             },
         });
         this.syncPages(pages, tr.index);
+        this.setData({ snapGuideSheet: tr.sheetIdx, snapGuideV, snapGuideH });
     },
 
     onTransformEnd() {
         if (!this.itemTransform) return;
         this.itemTransform = null;
-        this.setData({ canvasDragging: false });
+        this.setData({ canvasDragging: false, snapGuideSheet: -1, snapGuideV: '', snapGuideH: '' });
     },
 
     onRotateCanvasItem(event) {
