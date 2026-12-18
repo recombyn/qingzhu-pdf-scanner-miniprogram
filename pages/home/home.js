@@ -30,7 +30,7 @@ function formatSize(bytes) {
 function buildHotTools() {
     const keys = [
         'pdf-word', 'word-pdf', 'pdf-excel', 'excel-pdf', 'pdf-ppt',
-        'image-pdf', 'image-dewarp', 'ocr', 'merge', 'compress',
+        'image-pdf', 'pdf-image', 'ocr', 'merge', 'compress',
     ];
     return keys.map(function (key) {
         return pdfTools.getTool(key);
