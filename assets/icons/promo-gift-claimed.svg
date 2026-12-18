@@ -44,12 +44,6 @@
     <text x="216" y="182" fill="#6F8A7B" font-size="50" font-weight="800" font-family="PingFang SC, Microsoft YaHei, sans-serif">10</text>
     <text x="278" y="179" fill="#7D9688" font-size="24" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif">星币</text>
 
-    <!-- Stamp badge on bottom-right -->
-    <g transform="rotate(-12 332 192)">
-      <rect x="290" y="174" width="84" height="32" rx="8" fill="#FFFFFF" fill-opacity="0.88" stroke="#85B69B" stroke-width="2.5"/>
-      <text x="332" y="196" text-anchor="middle" fill="#5D9275" font-size="17" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif">已领取</text>
-    </g>
-
     <circle cx="138" cy="78" r="6" fill="#FFFFFF" fill-opacity="0.9"/>
   </g>
 
