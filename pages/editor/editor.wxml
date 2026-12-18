@@ -344,25 +344,21 @@
                 </view>
             </view>
         </view>
-        <view wx:if="{{pages.length > 1}}" class="edit-pager-bar">
-            <view
-                class="edit-pager-btn {{currentIndex <= 0 ? 'edit-pager-btn-disabled' : ''}}"
-                data-delta="-1"
-                bindtap="onStepEditPage"
-            >‹</view>
-            <text class="edit-pager-count">{{currentIndex + 1}} / {{pages.length}}</text>
-            <view
-                class="edit-pager-btn {{currentIndex >= pages.length - 1 ? 'edit-pager-btn-disabled' : ''}}"
-                data-delta="1"
-                bindtap="onStepEditPage"
-            >›</view>
-        </view>
-        <view class="scan-tip" wx:if="{{singleScan || pages.length > 1}}">
-            <text>{{currentPage.detectedCorners ? '已识别文档边缘，保存时自动拉正' : '拖动四角微调文档边缘'}}</text>
-            <view class="scan-tip-actions">
-                <text wx:if="{{currentPage.detectedCorners}}" class="scan-reset" bindtap="onRestoreCorners">恢复识别</text>
-                <text wx:if="{{pages.length > 1}}" class="scan-apply-all" bindtap="onApplyFilterToAll">滤镜应用全部</text>
+        <view wx:if="{{pages.length > 1}}" class="edit-meta-row">
+            <view class="edit-pager-bar">
+                <view
+                    class="edit-pager-btn {{currentIndex <= 0 ? 'edit-pager-btn-disabled' : ''}}"
+                    data-delta="-1"
+                    bindtap="onStepEditPage"
+                >‹</view>
+                <text class="edit-pager-count">{{currentIndex + 1}} / {{pages.length}}</text>
+                <view
+                    class="edit-pager-btn {{currentIndex >= pages.length - 1 ? 'edit-pager-btn-disabled' : ''}}"
+                    data-delta="1"
+                    bindtap="onStepEditPage"
+                >›</view>
             </view>
+            <text class="edit-apply-all-btn" bindtap="onApplyFilterToAll">应用到全部</text>
         </view>
 
         <view class="dark-panel">
