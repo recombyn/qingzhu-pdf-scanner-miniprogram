@@ -197,7 +197,8 @@ test('editor provides document preview, dark 8-handle crop editor, 5 filters and
     assert.match(markup, /onOpenLayoutSheet/);
     assert.match(markup, /onOpenPreviewSheet/);
     assert.match(markup, /onOpenEditSheet/);
-    assert.match(markup, /页面尺寸与排版/);
+    assert.match(markup, /页面尺寸/);
+    assert.deepEqual(require('../utils/scan-pages').LAYOUT_MODES.map(m => m.key), ['source', 'a4', 'a3', 'a5']);
     assert.match(markup, /切换预览方式/);
     assert.match(markup, /微信默认预览/);
     assert.match(markup, /bindscroll="onPaperScroll"/);

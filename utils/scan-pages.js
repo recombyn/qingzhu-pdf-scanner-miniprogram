@@ -10,6 +10,15 @@ const SHEET_WIDTH = PAPER.width * PIXELS_PER_MM;
 const SHEET_HEIGHT = PAPER.height * PIXELS_PER_MM;
 const GRID_BOX_RATIO = 388 / 303;
 
+const COMBINE_PRESET = {
+    key: 'a4-combine',
+    label: 'A4 拼页',
+    desc: '标准 A4 纸（210×297mm），多张图自动拼接同页',
+    paper: { width: 210, height: 297 },
+    fixedPaper: true,
+    combine: true,
+};
+
 const LAYOUT_MODES = [
     {
         key: 'source',
@@ -26,14 +35,6 @@ const LAYOUT_MODES = [
         paper: { width: 210, height: 297 },
         fixedPaper: true,
         combine: false,
-    },
-    {
-        key: 'a4-combine',
-        label: 'A4 拼页',
-        desc: '标准 A4 纸（210×297mm），多张图自动拼接同页',
-        paper: { width: 210, height: 297 },
-        fixedPaper: true,
-        combine: true,
     },
     {
         key: 'a3',
@@ -54,7 +55,7 @@ const LAYOUT_MODES = [
 ];
 
 function resolveLayoutMode(modeOrCombine) {
-    if (modeOrCombine === true) return LAYOUT_MODES[2];
+    if (modeOrCombine === true || modeOrCombine === 'a4-combine') return COMBINE_PRESET;
     if (!modeOrCombine || modeOrCombine === false) return LAYOUT_MODES[0];
     return LAYOUT_MODES.find(item => item.key === modeOrCombine) || LAYOUT_MODES[0];
 }

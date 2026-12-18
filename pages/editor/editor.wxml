@@ -204,23 +204,23 @@
 
     <!-- 页面尺寸与排版弹窗 -->
     <view wx:if="{{layoutSheetVisible}}" class="editor-sheet-backdrop" bindtap="onCloseSheets">
-        <view class="editor-sheet editor-sheet-cards" catchtap="onNoop">
-            <view class="editor-sheet-header">
-                <text class="editor-sheet-title">页面尺寸与排版</text>
+        <view class="editor-sheet editor-sheet-menu" catchtap="onNoop">
+            <view class="editor-sheet-header editor-sheet-header-muted">
+                <text class="editor-sheet-title">页面尺寸</text>
                 <view class="editor-sheet-close" bindtap="onCloseSheets">×</view>
             </view>
-            <view class="editor-sheet-card-list">
+            <view class="editor-menu-list">
                 <view
-                    class="editor-sheet-card"
-                    hover-class="editor-sheet-card-hover"
+                    class="editor-option-row"
+                    hover-class="editor-menu-row-hover"
                     wx:for="{{layoutModes}}"
                     wx:key="key"
                     data-mode="{{item.key}}"
                     bindtap="onSelectLayoutMode"
                 >
-                    <view class="editor-sheet-card-copy">
-                        <text class="editor-sheet-card-title">{{item.label}}</text>
-                        <text class="editor-sheet-card-desc">{{item.desc}}</text>
+                    <view class="editor-option-copy">
+                        <text class="editor-option-title {{layoutMode === item.key ? 'editor-option-title-active' : ''}}">{{item.label}}</text>
+                        <text class="editor-option-desc">{{item.desc}}</text>
                     </view>
                     <text wx:if="{{layoutMode === item.key}}" class="editor-sheet-check">✓</text>
                 </view>
@@ -230,45 +230,45 @@
 
     <!-- 切换预览方式弹窗 -->
     <view wx:if="{{previewSheetVisible}}" class="editor-sheet-backdrop" bindtap="onCloseSheets">
-        <view class="editor-sheet editor-sheet-cards" catchtap="onNoop">
-            <view class="editor-sheet-header">
+        <view class="editor-sheet editor-sheet-menu" catchtap="onNoop">
+            <view class="editor-sheet-header editor-sheet-header-muted">
                 <text class="editor-sheet-title">切换预览方式</text>
                 <view class="editor-sheet-close" bindtap="onCloseSheets">×</view>
             </view>
-            <view class="editor-sheet-card-list">
+            <view class="editor-menu-list">
                 <view
-                    class="editor-sheet-card"
-                    hover-class="editor-sheet-card-hover"
+                    class="editor-option-row"
+                    hover-class="editor-menu-row-hover"
                     data-mode="single"
                     bindtap="onSelectPreviewMode"
                 >
-                    <view class="editor-sheet-card-copy">
-                        <text class="editor-sheet-card-title">普通预览</text>
-                        <text class="editor-sheet-card-desc">逐页连续预览，真实展示纸张尺寸与边距效果</text>
+                    <view class="editor-option-copy">
+                        <text class="editor-option-title {{previewMode === 'single' ? 'editor-option-title-active' : ''}}">普通预览</text>
+                        <text class="editor-option-desc">逐页连续预览，真实展示纸张尺寸与边距效果</text>
                     </view>
                     <text wx:if="{{previewMode === 'single'}}" class="editor-sheet-check">✓</text>
                 </view>
                 <view
-                    class="editor-sheet-card"
-                    hover-class="editor-sheet-card-hover"
+                    class="editor-option-row"
+                    hover-class="editor-menu-row-hover"
                     data-mode="grid"
                     bindtap="onSelectPreviewMode"
                 >
-                    <view class="editor-sheet-card-copy">
-                        <text class="editor-sheet-card-title">网格预览</text>
-                        <text class="editor-sheet-card-desc">统一高度宫格浏览，快速调整页序与删除页面</text>
+                    <view class="editor-option-copy">
+                        <text class="editor-option-title {{previewMode === 'grid' ? 'editor-option-title-active' : ''}}">网格预览</text>
+                        <text class="editor-option-desc">统一高度宫格浏览，快速调整页序与删除页面</text>
                     </view>
                     <text wx:if="{{previewMode === 'grid'}}" class="editor-sheet-check">✓</text>
                 </view>
                 <view
-                    class="editor-sheet-card"
-                    hover-class="editor-sheet-card-hover"
+                    class="editor-option-row"
+                    hover-class="editor-menu-row-hover"
                     data-mode="wechat"
                     bindtap="onSelectPreviewMode"
                 >
-                    <view class="editor-sheet-card-copy">
-                        <text class="editor-sheet-card-title">微信默认预览</text>
-                        <text class="editor-sheet-card-desc">微信自带全屏看图预览，支持双指放大查看细节</text>
+                    <view class="editor-option-copy">
+                        <text class="editor-option-title">微信默认预览</text>
+                        <text class="editor-option-desc">微信自带全屏看图预览，支持双指放大查看细节</text>
                     </view>
                 </view>
             </view>
@@ -299,24 +299,18 @@
     </view>
 
     <view wx:if="{{processing}}" class="processing-mask">
-        <view class="scan-flow-icons">
-            <view class="flow-pic-card">
-                <view class="flow-sun"></view>
-                <view class="flow-mount"></view>
-            </view>
-            <view class="flow-pic-card flow-pic-scanning">
-                <view class="flow-sun"></view>
-                <view class="flow-mount"></view>
-                <view class="flow-scan-bar"></view>
-            </view>
-            <view class="flow-doc-card" wx:for="{{[1, 2]}}" wx:key="*this">
-                <view class="flow-doc-line"></view>
-                <view class="flow-doc-line"></view>
-                <view class="flow-doc-line short"></view>
+        <view class="processing-orb">
+            <view class="processing-pulse"></view>
+            <view class="processing-ring"></view>
+            <view class="processing-core">
+                <text class="processing-percent">{{processingPercent}}</text>
+                <text class="processing-unit">%</text>
             </view>
         </view>
-        <text class="processing-percent">{{processingPercent}}%</text>
         <text class="processing-label">{{processingText}}</text>
-        <view class="processing-cancel" catchtap="onCancelProcessing">取消</view>
+        <view class="processing-track">
+            <view class="processing-bar" style="width: {{processingPercent}}%;"></view>
+        </view>
+        <view class="processing-cancel" catchtap="onCancelProcessing" hover-class="processing-cancel-hover">取消</view>
     </view>
 </view>
