@@ -27,8 +27,8 @@
 
   <ellipse cx="236" cy="256" rx="116" ry="10" fill="#6AA183" fill-opacity="0.14"/>
   <path d="M128 28l9 30 28-16-14 28 30 7-26 14 12 24-28-10-14 26-9-30-30 9 16-26-24-14 28-9-10-26 24 16 0-31z" fill="#CFEAD9" fill-opacity="0.72"/>
-  <path d="M396 18C428 42 426 98 386 116" stroke="#76B493" stroke-width="5.5" stroke-linecap="round"/>
-  <path d="M396 102l-13 15 19 6" stroke="#76B493" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M408 16C446 42 446 92 406 114" stroke="#76B493" stroke-width="5.5" stroke-linecap="round"/>
+  <path d="M418 101L406 114L422 121" stroke="#76B493" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
 
   <g transform="rotate(6 244 148)">
     <path d="M118 82c0-13 10-23 23-23h64c9 0 17 5 21 13l6 12h130c12 0 22 10 22 22v100c0 13-10 23-23 23H141c-13 0-23-10-23-23V82z" fill="url(#claimedCardBg)"/>
