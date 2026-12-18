@@ -95,12 +95,10 @@
 
 .primary-card-scan {
     background: linear-gradient(135deg, #1E6BFF 0%, #3E8DFF 54%, #67B1FF 100%);
-    box-shadow: 0 12rpx 26rpx rgba(30, 107, 255, 0.22);
 }
 
 .primary-card-pdf {
     background: linear-gradient(135deg, #27B585 0%, #3DC898 54%, #6EE3B9 100%);
-    box-shadow: 0 12rpx 26rpx rgba(39, 181, 133, 0.22);
 }
 
 .primary-card-hover {
@@ -185,7 +183,6 @@
     padding: 28rpx 24rpx 26rpx;
     border-radius: 24rpx;
     background: #FFFFFF;
-    box-shadow: 0 6rpx 20rpx rgba(22, 48, 34, 0.04);
 }
 
 .panel-header {
