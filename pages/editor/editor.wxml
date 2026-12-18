@@ -38,16 +38,6 @@
                 <view wx:else class="nav-doc-title" bindtap="onRenameDoc">{{docTitle}}</view>
                 <view class="nav-right-spacer"></view>
             </view>
-            <view wx:if="{{!marginOpen}}" class="preview-subbar">
-                <view class="subbar-right-group">
-                    <view class="collage-entry {{isCollageActive ? 'collage-entry-active' : ''}}" bindtap="onOpenCollageSheet" hover-class="icon-hover">
-                        <text>{{isCollageActive ? collageActiveLabel : '拼页'}}</text>
-                    </view>
-                    <view class="stamp-entry" bindtap="onOpenStampSheet" hover-class="icon-hover">
-                        <text>签章</text>
-                    </view>
-                </view>
-            </view>
         </view>
 
         <!-- 普通预览 -->
@@ -262,25 +252,39 @@
                 <view class="collage-dock-done" bindtap="onCloseSheets">完成</view>
             </view>
         </view>
-        <view wx:else class="preview-bottom-bar">
-            <view class="preview-mode-btn" bindtap="onOpenPreviewSheet" hover-class="icon-hover">
-                <text>{{previewMode === 'single' ? '普通预览' : '网格预览'}}</text>
-                <view class="mode-caret"></view>
-            </view>
-            <view class="preview-action-group">
-                <view class="bottom-icon-btn" bindtap="onAddPages" hover-class="icon-hover" aria-label="添加图片">
-                    <image src="/assets/icons/editor-add-page.svg" mode="aspectFit"></image>
+        <view wx:else class="preview-dock-bar">
+            <scroll-view class="preview-dock-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+                <view class="preview-dock-row">
+                    <view class="dock-tool-item {{isCollageActive ? 'dock-tool-active' : ''}}" bindtap="onOpenCollageSheet" hover-class="icon-hover">
+                        <image class="dock-tool-icon" src="/assets/icons/editor-collage.svg" mode="aspectFit"></image>
+                        <text class="dock-tool-label">{{isCollageActive ? collageActiveLabel : '拼页'}}</text>
+                    </view>
+                    <view class="dock-tool-item" bindtap="onOpenStampSheet" hover-class="icon-hover">
+                        <image class="dock-tool-icon" src="/assets/icons/edit-stamp.svg" mode="aspectFit"></image>
+                        <text class="dock-tool-label">签章</text>
+                    </view>
+                    <view class="dock-tool-item" bindtap="onAddPages" hover-class="icon-hover">
+                        <image class="dock-tool-icon" src="/assets/icons/editor-add-page.svg" mode="aspectFit"></image>
+                        <text class="dock-tool-label">添加图片</text>
+                    </view>
+                    <view class="dock-tool-item" bindtap="onOpenEditSheet" hover-class="icon-hover">
+                        <image class="dock-tool-icon" src="/assets/icons/editor-edit.svg" mode="aspectFit"></image>
+                        <text class="dock-tool-label">编辑</text>
+                    </view>
+                    <view class="dock-tool-item" bindtap="onOpenPreviewSheet" hover-class="icon-hover">
+                        <image class="dock-tool-icon" src="/assets/icons/editor-preview.svg" mode="aspectFit"></image>
+                        <text class="dock-tool-label">预览</text>
+                    </view>
+                    <view class="dock-tool-item" bindtap="onShareDocument" hover-class="icon-hover">
+                        <image class="dock-tool-icon" src="/assets/icons/editor-share.svg" mode="aspectFit"></image>
+                        <text class="dock-tool-label">分享</text>
+                    </view>
+                    <view class="dock-tool-item" bindtap="onDownloadTap" hover-class="icon-hover">
+                        <image class="dock-tool-icon" src="/assets/icons/editor-download.svg" mode="aspectFit"></image>
+                        <text class="dock-tool-label">导出</text>
+                    </view>
                 </view>
-                <view class="bottom-icon-btn" bindtap="onShareDocument" hover-class="icon-hover">
-                    <image src="/assets/icons/editor-share.svg" mode="aspectFit"></image>
-                </view>
-                <view class="bottom-icon-btn" bindtap="onOpenEditSheet" hover-class="icon-hover">
-                    <image src="/assets/icons/editor-edit.svg" mode="aspectFit"></image>
-                </view>
-                <view class="bottom-icon-btn" bindtap="onDownloadTap" hover-class="icon-hover">
-                    <image src="/assets/icons/editor-download.svg" mode="aspectFit"></image>
-                </view>
-            </view>
+            </scroll-view>
         </view>
     </block>
 
