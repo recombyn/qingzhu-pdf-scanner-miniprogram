@@ -1,5 +1,7 @@
 {
   "navigationStyle": "custom",
   "navigationBarTitleText": "星币充值",
-  "navigationBarTextStyle": "black"
+  "navigationBarTextStyle": "black",
+  "backgroundColorTop": "#D8F1E3",
+  "backgroundColorBottom": "#F2F6F4"
 }
