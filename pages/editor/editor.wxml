@@ -119,10 +119,6 @@
                     </view>
                 </view>
                 <view class="paper-add-bar">
-                    <view class="paper-add-btn" bindtap="onAddPages" hover-class="icon-hover">
-                        <text class="paper-add-plus">＋</text>
-                        <text>添加图片</text>
-                    </view>
                     <view class="paper-add-btn" bindtap="onAddBlankPage" hover-class="icon-hover">
                         <text class="paper-add-plus">＋</text>
                         <text>增加空白页</text>
