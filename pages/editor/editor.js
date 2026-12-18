@@ -16,7 +16,6 @@ const EDIT_ACTIONS = [
     { key: 'stamp', label: '电子签章 / 骑缝章', icon: '/assets/icons/edit-stamp.svg' },
     { key: 'watermark', label: '添加水印', icon: '/assets/icons/edit-watermark.svg' },
     { key: 'compress', label: 'PDF 压缩', icon: '/assets/icons/edit-compress.svg' },
-    { key: 'pages', label: '页面调整', icon: '/assets/icons/edit-pages.svg' },
 ];
 
 const FILTERS = [

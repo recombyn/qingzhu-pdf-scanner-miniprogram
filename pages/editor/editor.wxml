@@ -428,18 +428,6 @@
                 <view
                     class="editor-option-row"
                     hover-class="editor-menu-row-hover"
-                    data-mode="grid"
-                    bindtap="onSelectPreviewMode"
-                >
-                    <view class="editor-option-copy">
-                        <text class="editor-option-title {{previewMode === 'grid' ? 'editor-option-title-active' : ''}}">网格预览</text>
-                        <text class="editor-option-desc">统一高度宫格浏览，快速调整页序与删除页面</text>
-                    </view>
-                    <text wx:if="{{previewMode === 'grid'}}" class="editor-sheet-check">✓</text>
-                </view>
-                <view
-                    class="editor-option-row"
-                    hover-class="editor-menu-row-hover"
                     data-mode="wechat"
                     bindtap="onSelectPreviewMode"
                 >
