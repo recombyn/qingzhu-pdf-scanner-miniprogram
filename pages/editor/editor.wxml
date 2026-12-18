@@ -39,10 +39,6 @@
                 <view class="nav-right-spacer"></view>
             </view>
             <view wx:if="{{!marginOpen}}" class="preview-subbar">
-                <view class="margin-entry" bindtap="onOpenMargins" hover-class="icon-hover">
-                    <view class="margin-icon"></view>
-                    <text>图片边距</text>
-                </view>
                 <view class="subbar-right-group">
                     <view class="collage-entry {{isCollageActive ? 'collage-entry-active' : ''}}" bindtap="onOpenCollageSheet" hover-class="icon-hover">
                         <text>{{isCollageActive ? collageActiveLabel : '拼页'}}</text>
