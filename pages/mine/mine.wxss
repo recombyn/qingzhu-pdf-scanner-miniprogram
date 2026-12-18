@@ -53,10 +53,18 @@
     min-width: 0;
     flex-direction: column;
     margin-left: 26rpx;
-    padding-right: 16rpx;
+}
+
+.profile-name-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16rpx;
 }
 
 .profile-name {
+    flex: 1;
+    min-width: 0;
     overflow: hidden;
     color: #1B2720;
     font-size: 38rpx;

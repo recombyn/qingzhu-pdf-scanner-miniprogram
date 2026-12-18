@@ -10,7 +10,19 @@
             <image class="profile-logo" src="{{avatarUrl}}" mode="aspectFill"></image>
             <view class="profile-copy">
                 <block wx:if="{{authState === 'signed-in'}}">
-                    <text class="profile-name">{{displayName}}</text>
+                    <view class="profile-name-row">
+                        <text class="profile-name">{{displayName}}</text>
+                        <view
+                            wx:if="{{canClaimWelcomeBonus}}"
+                            class="wallet-btn wallet-btn-claim {{claimingBonus ? 'wallet-btn-disabled' : ''}}"
+                            catchtap="onClaimWelcomeBonus"
+                        >{{claimingBonus ? '领取中' : '领取'}}</view>
+                        <view
+                            wx:else
+                            class="wallet-btn"
+                            catchtap="onOpenRecharge"
+                        >去充值</view>
+                    </view>
                     <view class="profile-coin-row" catchtap="onOpenRecharge">
                         <image class="profile-coin-icon" src="/assets/icons/star-coin.svg" mode="aspectFit"></image>
                         <text class="profile-coin-num">{{starCoins}}</text>
@@ -20,16 +32,6 @@
                     <text class="profile-name">点击登录</text>
                 </block>
             </view>
-            <view
-                wx:if="{{authState === 'signed-in' && canClaimWelcomeBonus}}"
-                class="wallet-btn wallet-btn-claim {{claimingBonus ? 'wallet-btn-disabled' : ''}}"
-                catchtap="onClaimWelcomeBonus"
-            >{{claimingBonus ? '领取中' : '领取'}}</view>
-            <view
-                wx:elif="{{authState === 'signed-in'}}"
-                class="wallet-btn"
-                catchtap="onOpenRecharge"
-            >去充值</view>
         </view>
     </view>
 
