@@ -730,6 +730,48 @@ Page({
         this.setData({ draftRotation: next }, () => this.measureCropStage());
     },
 
+    async onAiAutoDewarp() {
+        if (this.data.processing || !this.data.currentPage || !this.data.photoReady) return;
+        this.cancelRequested = false;
+        this.startProcessing('AI 自动切边扶正中...', 18);
+        try {
+            const dewarped = await pdfClient.dewarpImage(this.data.currentPage.sourcePath, {
+                aiDewarp: true,
+                dewarp: true,
+                deskew: true,
+            });
+            if (this.cancelRequested) {
+                this.stopProcessing();
+                return;
+            }
+            const page = Object.assign({}, this.data.currentPage, {
+                sourcePath: dewarped.path,
+                width: dewarped.width,
+                height: dewarped.height,
+                processedPath: dewarped.path,
+                processedWidth: dewarped.width,
+                processedHeight: dewarped.height,
+                displayPath: dewarped.path,
+                filter: this.data.draftFilter,
+                rotation: 0,
+                corners: documentScan.FULL,
+            });
+            const pages = this.data.pages.slice();
+            pages[this.data.currentIndex] = page;
+            this.newScan = false;
+            this.setData({ processingPercent: 100 });
+            this.syncPages(pages, this.data.currentIndex);
+            this.stopProcessing();
+            this.onExitEditMode();
+            wx.showToast({ title: '已完成 AI 切边扶正', icon: 'success' });
+        } catch (error) {
+            this.stopProcessing();
+            if (!this.cancelRequested && (!error || !error.cancelled)) {
+                wx.showToast({ title: (error && error.message) || 'AI 切边矫正失败', icon: 'none' });
+            }
+        }
+    },
+
     async onSaveEditPage() {
         if (this.data.processing || !this.data.currentPage || !this.data.photoReady) return;
         const page = Object.assign({}, this.data.currentPage, {

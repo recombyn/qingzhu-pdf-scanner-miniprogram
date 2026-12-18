@@ -144,6 +144,13 @@ function normalizeDuhuiOptions(rawOptions, outputFormat, sourceFormat) {
     }
 
     if (source.grayscale === true) out.grayscale = true;
+    if (source.dewarp === true) out.dewarp = true;
+    if (source.deskew === true) out.deskew = true;
+    if (source.splitSpreadPages === true) out.splitSpreadPages = true;
+    if (source.vectorizeText === true) out.vectorizeText = true;
+    if (source.autoRotate === false) out.autoRotate = false;
+    const backgroundMode = enumVal('backgroundMode', ['auto', 'remove', 'preserve']);
+    if (backgroundMode && backgroundMode !== 'auto') out.backgroundMode = backgroundMode;
 
     const wordLayout = enumVal('wordLayout', ['flow', 'fixed']);
     if (wordLayout) out.wordLayout = wordLayout;

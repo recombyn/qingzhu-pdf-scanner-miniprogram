@@ -174,8 +174,11 @@ async function dewarpImage(path, options) {
     const opts = options || {};
     const payload = {
         data: await readBase64(path),
+        aiDewarp: !!opts.aiDewarp,
+        dewarp: opts.dewarp !== false,
+        deskew: opts.deskew !== false,
         cropImage: opts.cropImage !== false,
-        correctDirection: !!opts.correctDirection,
+        correctDirection: opts.correctDirection !== false,
         removeBlackBorder: !!opts.removeBlackBorder,
         roundImage: !!opts.roundImage,
     };
@@ -194,7 +197,7 @@ async function dewarpImage(path, options) {
         width: result.width,
         height: result.height,
         corners: result.corners || null,
-        provider: result.provider || 'duhui-dewarp',
+        provider: result.provider || 'duhui-23731-dewarp',
     };
 }
 
@@ -208,11 +211,13 @@ async function dewarpDocument(file, configOptions) {
         category: opts.category || '图片矫正',
         data: await readBase64(file.path),
         outputFormat,
-        enhanceMode: duhuiOpts.enhanceMode !== undefined ? Number(duhuiOpts.enhanceMode) : 5,
-        correctDirection: duhuiOpts.correctDirection !== false,
-        cropImage: duhuiOpts.cropImage !== false,
-        removeBlackBorder: duhuiOpts.removeBlackBorder !== false,
-        roundImage: !!duhuiOpts.roundImage,
+        dewarp: duhuiOpts.dewarp !== false,
+        deskew: duhuiOpts.deskew !== false,
+        grayscale: !!duhuiOpts.grayscale,
+        splitSpreadPages: !!duhuiOpts.splitSpreadPages,
+        pageSize: duhuiOpts.pageSize || 'source',
+        ocrMode: duhuiOpts.ocrMode || 'off',
+        ocrLanguage: duhuiOpts.ocrLanguage || 'zh-CN',
         saveOrder: true,
         async: !!opts.async,
         notifySubscribed: !!opts.notifySubscribed,

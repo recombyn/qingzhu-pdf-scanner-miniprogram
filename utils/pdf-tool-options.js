@@ -283,61 +283,70 @@ function getToolOptionSchema(mode) {
     case 'image-dewarp':
         fields = [
             {
-                key: 'enhanceMode',
-                label: '图像增强模式',
-                help: '自动去阴影最适合手机拍纸质文档与身份证，保留原色仅做切边扶正',
-                type: 'segmented',
-                section: 'primary',
-                options: [
-                    { value: '5', label: '去阴影增强' },
-                    { value: '2', label: '增强锐化' },
-                    { value: '7', label: '白底增强' },
-                    { value: '3', label: '黑白文档' },
-                    { value: '-1', label: '仅切边扶正' },
-                ],
-                defaultValue: '5',
-            },
-            {
                 key: 'outputFormat',
                 label: '导出格式',
                 type: 'segmented',
                 section: 'primary',
                 options: [
                     { value: 'jpg', label: '高清 JPG' },
+                    { value: 'png', label: '无损 PNG' },
                     { value: 'pdf', label: 'PDF 文档' },
                 ],
                 defaultValue: 'jpg',
             },
             {
-                key: 'correctDirection',
-                label: '自动扶正方向',
-                help: '自动识别横拍或倒置文档并旋转至正向',
+                key: 'dewarp',
+                label: '自动切边矫正',
+                help: '智能识别身份证/文档四角，裁掉框外桌面并拉平透视弯曲',
                 type: 'switch',
-                section: 'advanced',
+                section: 'primary',
                 defaultValue: true,
             },
             {
-                key: 'cropImage',
-                label: '自动切边去背景',
-                help: '识别文档四角并裁掉框外多余桌面背景',
+                key: 'deskew',
+                label: '自动倾斜扶正',
+                help: '自动纠正拍歪、倾斜角度',
                 type: 'switch',
-                section: 'advanced',
+                section: 'primary',
                 defaultValue: true,
             },
             {
-                key: 'removeBlackBorder',
-                label: '去除四周黑边',
-                type: 'switch',
-                section: 'advanced',
-                defaultValue: true,
-            },
-            {
-                key: 'roundImage',
-                label: '圆角切边',
-                help: '适合身份证、卡片等带圆角的证件',
+                key: 'grayscale',
+                label: '黑白灰度输出',
                 type: 'switch',
                 section: 'advanced',
                 defaultValue: false,
+            },
+            {
+                key: 'splitSpreadPages',
+                label: '双页自动拆分',
+                help: '横拍双页试卷/书页自动拆分为 2 页',
+                type: 'switch',
+                section: 'advanced',
+                defaultValue: false,
+            },
+            {
+                key: 'pageSize',
+                label: 'PDF 页面尺寸',
+                type: 'segmented',
+                section: 'advanced',
+                options: [
+                    { value: 'source', label: '跟随原图' },
+                    { value: 'a4', label: 'A4' },
+                    { value: 'a3', label: 'A3' },
+                    { value: 'a5', label: 'A5' },
+                ],
+                defaultValue: 'source',
+                showWhen: { key: 'outputFormat', equals: 'pdf' },
+            },
+            {
+                key: 'ocrSearchable',
+                label: 'OCR 可搜索文字 PDF',
+                help: '识别文档文字，使生成的 PDF 支持选中与搜索',
+                type: 'switch',
+                section: 'advanced',
+                defaultValue: false,
+                showWhen: { key: 'outputFormat', equals: 'pdf' },
             },
         ];
         break;
@@ -913,11 +922,17 @@ function buildConvertParams(mode, tool, values) {
     }
 
     if (mode === 'image-dewarp') {
-        options.enhanceMode = Number(val.enhanceMode !== undefined ? val.enhanceMode : 5);
-        options.correctDirection = val.correctDirection !== false;
-        options.cropImage = val.cropImage !== false;
-        options.removeBlackBorder = val.removeBlackBorder !== false;
-        options.roundImage = !!val.roundImage;
+        options.dewarp = val.dewarp !== false;
+        options.deskew = val.deskew !== false;
+        if (val.grayscale) options.grayscale = true;
+        if (val.splitSpreadPages) options.splitSpreadPages = true;
+        if (outputFormat === 'pdf') {
+            options.pageSize = val.pageSize || 'source';
+            if (val.ocrSearchable) {
+                options.ocrMode = 'auto';
+                options.ocrLanguage = 'zh-CN';
+            }
+        }
         return {
             outputFormat,
             duhuiOptions: options,

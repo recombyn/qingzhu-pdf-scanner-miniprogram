@@ -211,6 +211,8 @@ test('editor provides document preview, dark 8-handle crop editor, 5 filters and
     });
     assert.match(markup, /onCropTouchStart/);
     assert.match(markup, /onCropTouchMove/);
+    assert.match(markup, /onAiAutoDewarp/);
+    assert.match(markup, /AI 切边/);
     assert.match(markup, /选择全部/);
     assert.match(markup, /左转90°/);
     assert.match(markup, /右转90°/);
@@ -852,24 +854,33 @@ test('pdf tool option schemas build verified Duhui options and validate inputs a
         grayscale: true,
     });
 
-    // 图片矫正：增强模式、JPG/PDF 导出与切边扶正选项
+    // 图片矫正：直接复用度慧 23731 官方 dewarp + deskew 能力
     const dewarpDefault = toolOptions.buildConvertParams('image-dewarp', registry.getTool('image-dewarp'), {});
     assert.equal(dewarpDefault.outputFormat, 'jpg');
     assert.deepEqual(dewarpDefault.duhuiOptions, {
-        enhanceMode: 5,
-        correctDirection: true,
-        cropImage: true,
-        removeBlackBorder: true,
-        roundImage: false,
+        dewarp: true,
+        deskew: true,
     });
     const dewarpPdf = toolOptions.buildConvertParams('image-dewarp', registry.getTool('image-dewarp'), {
-        enhanceMode: '-1',
         outputFormat: 'pdf',
-        roundImage: true,
+        grayscale: true,
+        splitSpreadPages: true,
+        pageSize: 'a4',
+        ocrSearchable: true,
     });
     assert.equal(dewarpPdf.outputFormat, 'pdf');
-    assert.equal(dewarpPdf.duhuiOptions.enhanceMode, -1);
-    assert.equal(dewarpPdf.duhuiOptions.roundImage, true);
+    assert.deepEqual(dewarpPdf.duhuiOptions, {
+        dewarp: true,
+        deskew: true,
+        grayscale: true,
+        splitSpreadPages: true,
+        pageSize: 'a4',
+        ocrMode: 'auto',
+        ocrLanguage: 'zh-CN',
+    });
+
+    const normalizedDewarp = normalizeDuhuiOptions({ dewarp: true, deskew: true, splitSpreadPages: true }, 'png', 'jpg');
+    assert.deepEqual(normalizedDewarp, { dewarp: true, deskew: true, splitSpreadPages: true });
 
     // 服务端 normalizeDuhuiOptions 对 CAD 补齐 1- 且过滤未知参数
     const normalizedCad = normalizeDuhuiOptions({ bogusField: 123 }, 'dxf', 'pdf');
