@@ -221,26 +221,26 @@
                             </block>
                             <block wx:elif="{{item.demoType === 'grid-2'}}">
                                 <view class="demo-grid-2">
-                                    <view class="demo-cell"><text>1</text></view>
-                                    <view class="demo-cell"><text>2</text></view>
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
                                 </view>
                             </block>
                             <block wx:elif="{{item.demoType === 'grid-4'}}">
                                 <view class="demo-grid-4">
-                                    <view class="demo-cell"><text>1</text></view>
-                                    <view class="demo-cell"><text>2</text></view>
-                                    <view class="demo-cell"><text>3</text></view>
-                                    <view class="demo-cell"><text>4</text></view>
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
                                 </view>
                             </block>
                             <block wx:elif="{{item.demoType === 'grid-6'}}">
                                 <view class="demo-grid-6">
-                                    <view class="demo-cell"><text>1</text></view>
-                                    <view class="demo-cell"><text>2</text></view>
-                                    <view class="demo-cell"><text>3</text></view>
-                                    <view class="demo-cell"><text>4</text></view>
-                                    <view class="demo-cell"><text>5</text></view>
-                                    <view class="demo-cell"><text>6</text></view>
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
                                 </view>
                             </block>
                             <block wx:else>
