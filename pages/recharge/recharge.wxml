@@ -63,12 +63,12 @@
                 class="recharge-submit {{recharging ? 'recharge-submit-disabled' : ''}}"
                 disabled="{{recharging || loading}}"
                 bindtap="onRecharge"
-            >{{recharging ? '正在支付…' : ((!loading && !rechargeAvailable) ? ('前往青竹证件照充值 ' + selectedPackPrice) : ('立即充值 ' + selectedPackPrice))}}</button>
+            >{{recharging ? '正在支付…' : ('立即充值 ' + selectedPackPrice)}}</button>
 
             <view wx:if="{{!loading && !rechargeAvailable}}" class="recharge-tip">
-                <text>将跳转至</text>
+                <text>当前小程序充值通道配置中，您也可前往</text>
                 <text class="rules-link" data-app="id-photo" data-path="pages/recharge/recharge" bindtap="onOpenMiniApp">青竹证件照生成器</text>
-                <text>完成支付，返回后星币余额自动同步</text>
+                <text>充值后自动同步余额</text>
             </view>
         </view>
 

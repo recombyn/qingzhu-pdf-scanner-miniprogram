@@ -198,19 +198,6 @@ Page({
             wx.switchTab({ url: '/pages/mine/mine' });
             return;
         }
-        if (!this.data.rechargeAvailable) {
-            const target = MINI_APPS['id-photo'];
-            wx.navigateToMiniProgram({
-                appId: target.appId,
-                path: 'pages/recharge/recharge?pack=' + encodeURIComponent(this.data.selectedPackId || 'pack_10'),
-                envVersion: 'release',
-                fail(error) {
-                    if (error && /cancel/i.test(error.errMsg || '')) return;
-                    wx.showToast({ title: '暂无法打开' + target.name, icon: 'none' });
-                },
-            });
-            return;
-        }
         this.setData({ recharging: true });
         try {
             const res = await wallet.recharge(this.data.selectedPackId);
