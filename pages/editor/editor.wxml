@@ -467,7 +467,7 @@
     <view wx:if="{{exportSheetVisible}}" class="editor-sheet-backdrop" bindtap="onCloseSheets">
         <view class="editor-sheet editor-sheet-menu" catchtap="onNoop">
             <view class="editor-sheet-header editor-sheet-header-muted">
-                <text class="editor-sheet-title">导出</text>
+                <text class="editor-sheet-title">导出 PDF</text>
                 <view class="editor-sheet-close" bindtap="onCloseSheets">×</view>
             </view>
             <view class="editor-menu-list">
@@ -478,7 +478,7 @@
                     bindtap="onExportSheetAction"
                 >
                     <image class="editor-menu-icon" src="/assets/icons/editor-preview.svg" mode="aspectFit"></image>
-                    <text class="editor-menu-label">预览整份 PDF</text>
+                    <text class="editor-menu-label">预览 PDF</text>
                 </view>
                 <view
                     class="editor-menu-row"
@@ -487,7 +487,7 @@
                     bindtap="onExportSheetAction"
                 >
                     <image class="editor-menu-icon" src="/assets/icons/editor-share.svg" mode="aspectFit"></image>
-                    <text class="editor-menu-label">分享给微信好友</text>
+                    <text class="editor-menu-label">分享 PDF</text>
                 </view>
                 <view
                     class="editor-menu-row"
@@ -497,52 +497,6 @@
                 >
                     <image class="editor-menu-icon" src="/assets/icons/export-pdf.svg" mode="aspectFit"></image>
                     <text class="editor-menu-label">保存为 PDF 文档</text>
-                </view>
-                <view
-                    class="editor-menu-row"
-                    hover-class="editor-menu-row-hover"
-                    data-action="jpg"
-                    bindtap="onExportSheetAction"
-                >
-                    <image class="editor-menu-icon" src="/assets/icons/export-jpg.svg" mode="aspectFit"></image>
-                    <text class="editor-menu-label">导出当前页 JPG 到相册</text>
-                </view>
-                <view
-                    wx:if="{{sheets.length > 1}}"
-                    class="editor-menu-row"
-                    hover-class="editor-menu-row-hover"
-                    data-action="long-jpg"
-                    bindtap="onExportSheetAction"
-                >
-                    <image class="editor-menu-icon" src="/assets/icons/export-long.svg" mode="aspectFit"></image>
-                    <text class="editor-menu-label">导出全部页面为长图</text>
-                </view>
-                <view
-                    class="editor-menu-row"
-                    hover-class="editor-menu-row-hover"
-                    data-action="to-word"
-                    bindtap="onExportSheetAction"
-                >
-                    <image class="editor-menu-icon" src="/assets/icons/edit-word.svg" mode="aspectFit"></image>
-                    <text class="editor-menu-label">导出为 Word 文档</text>
-                </view>
-                <view
-                    class="editor-menu-row"
-                    hover-class="editor-menu-row-hover"
-                    data-action="to-excel"
-                    bindtap="onExportSheetAction"
-                >
-                    <image class="editor-menu-icon" src="/assets/icons/edit-excel.svg" mode="aspectFit"></image>
-                    <text class="editor-menu-label">导出为 Excel 表格</text>
-                </view>
-                <view
-                    class="editor-menu-row"
-                    hover-class="editor-menu-row-hover"
-                    data-action="compress"
-                    bindtap="onExportSheetAction"
-                >
-                    <image class="editor-menu-icon" src="/assets/icons/edit-compress.svg" mode="aspectFit"></image>
-                    <text class="editor-menu-label">压缩并导出 PDF</text>
                 </view>
             </view>
         </view>
