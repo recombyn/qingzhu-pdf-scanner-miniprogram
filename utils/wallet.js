@@ -102,7 +102,28 @@ function request(method, path, data, requireAuth) {
 
 function getWallet() {
     return request('GET', '/api/v1/wallet', {}, true).then(function (payload) {
-        return payload.wallet;
+        const w = payload.wallet || {};
+        if (typeof auth.updateWalletCache === 'function') {
+            auth.updateWalletCache({
+                starCoins: w.balance,
+                canClaimWelcomeBonus: w.canClaimWelcomeBonus,
+                welcomeBonusCoins: w.welcomeBonusCoins,
+            });
+        }
+        return w;
+    });
+}
+
+function claimWelcomeBonus() {
+    return request('POST', '/api/v1/wallet/claim-welcome', {}, true).then(function (payload) {
+        if (typeof auth.updateWalletCache === 'function') {
+            auth.updateWalletCache({
+                starCoins: payload.balance,
+                canClaimWelcomeBonus: false,
+                welcomeBonusCoins: payload.welcomeBonusCoins,
+            });
+        }
+        return payload;
     });
 }
 
@@ -236,6 +257,7 @@ module.exports = {
     PDF_OPERATION_COINS,
     classifyPdfMode,
     getWallet,
+    claimWelcomeBonus,
     getQuote,
     recharge,
     promptInsufficientCoins,

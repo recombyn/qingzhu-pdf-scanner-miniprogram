@@ -19,9 +19,21 @@ function sessionPayload(session) {
             name: String(profile.name || ''),
             avatarData: String(profile.avatarData || ''),
             starCoins: Number(profile.starCoins || 0),
+            canClaimWelcomeBonus: Boolean(profile.canClaimWelcomeBonus),
+            welcomeBonusCoins: Number(profile.welcomeBonusCoins || 10),
         },
         local: false,
     };
+}
+
+function updateWalletCache(patch) {
+    const session = readSession();
+    if (!session || !patch || typeof patch !== 'object') return;
+    session.profile = Object.assign({}, session.profile || {});
+    if (patch.starCoins !== undefined) session.profile.starCoins = Number(patch.starCoins || 0);
+    if (patch.canClaimWelcomeBonus !== undefined) session.profile.canClaimWelcomeBonus = Boolean(patch.canClaimWelcomeBonus);
+    if (patch.welcomeBonusCoins !== undefined) session.profile.welcomeBonusCoins = Number(patch.welcomeBonusCoins || 10);
+    try { wx.setStorageSync(SESSION_KEY, session); } catch (error) {}
 }
 
 async function getSession() {
@@ -131,6 +143,7 @@ module.exports = {
     getAuthToken,
     loginWithWechat,
     updateProfile,
+    updateWalletCache,
     signOut,
     requireLogin,
 };

@@ -52,7 +52,7 @@ test('home follows the full-bleed white brand hero + dual primary cards + 4x2 ho
     assert.doesNotMatch(markup, /class="hot-icon-wrap"/);
     assert.match(markup, /最近文件/);
     assert.match(markup, /class="recent-sheet-mask"/);
-    assert.match(markup, /class="recent-sheet-icon" src="\{\{activeRecentFile\.icon\}\}"/);
+    assert.match(markup, /class="recent-sheet-icon" src="\/assets\/icons\/action-open\.svg"/);
     assert.match(styles, /animation:\s*recent-sheet-mask-fade 0.2s ease-out/);
     assert.match(styles, /animation:\s*recent-sheet-up 0.2s ease-out/);
     assert.match(styles, /\.recent-sheet-grid\s*\{[\s\S]*justify-content:\s*space-around;[\s\S]*padding:\s*40rpx 28rpx 44rpx;/);

@@ -1,5 +1,6 @@
 const auth = require('../../utils/auth');
 const loginFlow = require('../../utils/login-flow');
+const wallet = require('../../utils/wallet');
 const DEFAULT_AVATAR = '/assets/images/default-avatar.png';
 const DEFAULT_NAME = '青竹用户1000';
 
@@ -20,6 +21,9 @@ Page({
         displayName: initialUser && initialUser.name || defaultUserName(),
         avatarUrl: initialUser && initialUser.avatarData || DEFAULT_AVATAR,
         starCoins: initialUser ? Number(initialUser.starCoins || 0) : 0,
+        canClaimWelcomeBonus: initialUser ? Boolean(initialUser.canClaimWelcomeBonus) : false,
+        welcomeBonusCoins: initialUser ? Number(initialUser.welcomeBonusCoins || 10) : 10,
+        claimingBonus: false,
         draftName: defaultUserName(),
         draftAvatarUrl: DEFAULT_AVATAR,
         profileSetupVisible: false,
@@ -39,6 +43,8 @@ Page({
             displayName: cachedUser && cachedUser.name || defaultUserName(),
             avatarUrl: cachedUser && cachedUser.avatarData || DEFAULT_AVATAR,
             starCoins: cachedUser ? Number(cachedUser.starCoins || 0) : 0,
+            canClaimWelcomeBonus: cachedUser ? Boolean(cachedUser.canClaimWelcomeBonus) : false,
+            welcomeBonusCoins: cachedUser ? Number(cachedUser.welcomeBonusCoins || 10) : 10,
         });
         this.restoreAuth();
     },
@@ -53,6 +59,8 @@ Page({
             displayName: profile.name || defaultUserName(),
             avatarUrl: profile.avatarData || DEFAULT_AVATAR,
             starCoins: signedIn ? Number(profile.starCoins || 0) : 0,
+            canClaimWelcomeBonus: signedIn ? Boolean(profile.canClaimWelcomeBonus) : false,
+            welcomeBonusCoins: signedIn ? Number(profile.welcomeBonusCoins || 10) : 10,
         });
         if (signedIn && loginFlow.shouldOpenLoginSheet()) loginFlow.completeLogin();
         if (!signedIn && loginFlow.shouldOpenLoginSheet()) this.onLogin();
@@ -98,6 +106,8 @@ Page({
             displayName: draftName,
             avatarUrl: profile.avatarData || DEFAULT_AVATAR,
             starCoins: Number(profile.starCoins || 0),
+            canClaimWelcomeBonus: Boolean(profile.canClaimWelcomeBonus),
+            welcomeBonusCoins: Number(profile.welcomeBonusCoins || 10),
             profileSetupVisible: true,
             initialProfileSetup: true,
             draftName,
@@ -215,6 +225,32 @@ Page({
         wx.navigateTo({ url: '/pages/recharge/recharge' });
     },
 
+    async onClaimWelcomeBonus() {
+        if (this.data.claimingBonus || this.data.authState !== 'signed-in') return;
+        this.setData({ claimingBonus: true });
+        try {
+            const res = await wallet.claimWelcomeBonus();
+            this.setData({
+                starCoins: Number(res && res.balance !== undefined ? res.balance : this.data.starCoins),
+                canClaimWelcomeBonus: false,
+            });
+            wx.showToast({
+                title: '已领取 ' + Number(res && res.addedCoins || this.data.welcomeBonusCoins || 10) + ' 星币',
+                icon: 'success',
+            });
+        } catch (error) {
+            if (error && (error.statusCode === 409 || error.code === 'WELCOME_BONUS_UNAVAILABLE')) {
+                this.setData({ canClaimWelcomeBonus: false });
+            }
+            wx.showToast({
+                title: error && error.message || '领取失败，请重试',
+                icon: 'none',
+            });
+        } finally {
+            this.setData({ claimingBonus: false });
+        }
+    },
+
     onOpenFiles() {
         if (!auth.isSignedIn()) {
             loginFlow.redirectToLogin({ type: 'tab', url: '/pages/files/files' });
@@ -256,6 +292,8 @@ Page({
             userId: '',
             displayName: defaultUserName(),
             avatarUrl: DEFAULT_AVATAR,
+            starCoins: 0,
+            canClaimWelcomeBonus: false,
         });
         wx.showToast({ title: '已退出登录', icon: 'success' });
     },

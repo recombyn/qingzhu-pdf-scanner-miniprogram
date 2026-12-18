@@ -23,9 +23,14 @@ function formatTime(ms) {
 
 Page({
     data: {
+        statusBarHeight: 20,
+        navigationHeight: 64,
         loading: true,
         recharging: false,
+        claimingBonus: false,
         balance: 0,
+        canClaimWelcomeBonus: false,
+        welcomeBonusCoins: 10,
         rechargeAvailable: true,
         packs: FALLBACK_PACKS,
         selectedPackId: 'pack_10',
@@ -33,16 +38,50 @@ Page({
         ledger: [],
     },
 
+    onLoad() {
+        this.updateNavigationMetrics();
+    },
+
     onShow() {
+        this.updateNavigationMetrics();
         this.loadWallet();
+    },
+
+    updateNavigationMetrics() {
+        try {
+            const windowInfo = typeof wx.getWindowInfo === 'function'
+                ? wx.getWindowInfo()
+                : wx.getSystemInfoSync();
+            const menu = typeof wx.getMenuButtonBoundingClientRect === 'function'
+                ? wx.getMenuButtonBoundingClientRect()
+                : null;
+            const statusBarHeight = windowInfo.statusBarHeight || 20;
+            const navigationBarHeight = menu && menu.height
+                ? (menu.top - statusBarHeight) * 2 + menu.height
+                : 44;
+            this.setData({
+                statusBarHeight,
+                navigationHeight: statusBarHeight + navigationBarHeight,
+            });
+        } catch (error) {
+            this.setData({ statusBarHeight: 20, navigationHeight: 64 });
+        }
+    },
+
+    onBack() {
+        wx.navigateBack({
+            fail() {
+                wx.switchTab({ url: '/pages/mine/mine' });
+            },
+        });
     },
 
     async loadWallet() {
         if (!auth.isSignedIn()) {
-            this.setData({ loading: false, balance: 0, ledger: [] });
+            this.setData({ loading: false, balance: 0, canClaimWelcomeBonus: false, ledger: [] });
             wx.showModal({
                 title: '请先登录',
-                content: '登录后即可查看和充值星币（新用户首次登录赠送 10 星币）。',
+                content: '登录后即可查看和充值星币（新用户可领取 10 星币）。',
                 confirmText: '去登录',
                 cancelText: '返回',
                 success(res) {
@@ -70,6 +109,8 @@ Page({
             this.setData({
                 loading: false,
                 balance: Number(info.balance || 0),
+                canClaimWelcomeBonus: Boolean(info.canClaimWelcomeBonus),
+                welcomeBonusCoins: Number(info.welcomeBonusCoins || 10),
                 rechargeAvailable: !!info.rechargeAvailable,
                 packs,
                 selectedPackId: current.id,
@@ -77,16 +118,41 @@ Page({
                 ledger,
             });
         } catch (error) {
-            const cached = auth.getSession();
+            const cached = auth.getCachedUser();
             this.setData({
                 loading: false,
                 balance: Number(cached && cached.starCoins || 0),
+                canClaimWelcomeBonus: Boolean(cached && cached.canClaimWelcomeBonus),
+                welcomeBonusCoins: Number(cached && cached.welcomeBonusCoins || 10),
             });
             const isNotDeployed = error && (error.statusCode === 404 || /^not found$/i.test(String(error.message || '').trim()));
             wx.showToast({
                 title: isNotDeployed ? '星币服务尚未更新，请先部署后端' : (error && error.message || '星币加载失败'),
                 icon: 'none',
             });
+        }
+    },
+
+    async onClaimWelcomeBonus() {
+        if (this.data.claimingBonus || !this.data.canClaimWelcomeBonus) return;
+        this.setData({ claimingBonus: true });
+        try {
+            const res = await wallet.claimWelcomeBonus();
+            wx.showToast({
+                title: '已领取 ' + Number(res && res.addedCoins || this.data.welcomeBonusCoins || 10) + ' 星币',
+                icon: 'success',
+            });
+            await this.loadWallet();
+        } catch (error) {
+            if (error && (error.statusCode === 409 || error.code === 'WELCOME_BONUS_UNAVAILABLE')) {
+                this.setData({ canClaimWelcomeBonus: false });
+            }
+            wx.showToast({
+                title: error && error.message || '领取失败，请重试',
+                icon: 'none',
+            });
+        } finally {
+            this.setData({ claimingBonus: false });
         }
     },
 

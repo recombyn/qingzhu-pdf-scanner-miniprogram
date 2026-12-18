@@ -123,6 +123,10 @@
     font-size: 21rpx;
 }
 
+.wallet-sub-bonus {
+    color: #D48112;
+}
+
 .wallet-btn {
     flex: none;
     padding: 12rpx 28rpx;
@@ -131,6 +135,15 @@
     color: #FFFFFF;
     font-size: 24rpx;
     font-weight: 500;
+}
+
+.wallet-btn-claim {
+    padding: 12rpx 34rpx;
+    background: linear-gradient(90deg, #F5A623 0%, #EE8916 100%);
+}
+
+.wallet-btn-disabled {
+    opacity: 0.65;
 }
 
 .menu-card {

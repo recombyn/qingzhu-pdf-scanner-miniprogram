@@ -28,10 +28,16 @@
                         <text class="wallet-label">星币余额</text>
                         <text class="wallet-amount">{{authState === 'signed-in' ? starCoins : '--'}}</text>
                     </view>
-                    <text class="wallet-sub">1元=10星币 · 青竹旗下小程序通用</text>
+                    <text wx:if="{{authState === 'signed-in' && canClaimWelcomeBonus}}" class="wallet-sub wallet-sub-bonus">新用户专享 {{welcomeBonusCoins}} 星币 · 点击右侧领取</text>
+                    <text wx:else class="wallet-sub">1元=10星币 · 青竹旗下小程序通用</text>
                 </view>
             </view>
-            <view class="wallet-btn">去充值</view>
+            <view
+                wx:if="{{authState === 'signed-in' && canClaimWelcomeBonus}}"
+                class="wallet-btn wallet-btn-claim {{claimingBonus ? 'wallet-btn-disabled' : ''}}"
+                catchtap="onClaimWelcomeBonus"
+            >{{claimingBonus ? '领取中' : '领取'}}</view>
+            <view wx:else class="wallet-btn">去充值</view>
         </view>
 
         <view class="menu-card">
