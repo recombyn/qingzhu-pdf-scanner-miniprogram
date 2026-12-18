@@ -35,6 +35,8 @@ Page({
         recharging: false,
         claimingBonus: false,
         balance: 0,
+        paidBalance: 0,
+        giftBalance: 0,
         canClaimWelcomeBonus: false,
         welcomeBonusCoins: 10,
         rechargeAvailable: true,
@@ -135,6 +137,8 @@ Page({
             this.setData({
                 loading: false,
                 balance: Number(info.balance || 0),
+                paidBalance: Number(info.paidBalance !== undefined ? info.paidBalance : info.balance || 0),
+                giftBalance: Number(info.giftBalance || 0),
                 canClaimWelcomeBonus: Boolean(info.canClaimWelcomeBonus),
                 welcomeBonusCoins: Number(info.welcomeBonusCoins || 10),
                 rechargeAvailable: !!info.rechargeAvailable,
