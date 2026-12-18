@@ -9,8 +9,9 @@
         bindtouchmove="{{interactive ? 'onCanvasItemTouchMove' : ''}}"
         bindtouchend="{{interactive ? 'onCanvasItemTouchEnd' : ''}}"
         bindtouchcancel="{{interactive ? 'onCanvasItemTouchEnd' : ''}}">
-        <image class="doc-sheet-image" src="{{pages[pic.index].displayPath}}" mode="aspectFit"
+        <image wx:if="{{!pages[pic.index].isBlank}}" class="doc-sheet-image" src="{{pages[pic.index].displayPath}}" mode="aspectFit"
             style="filter: {{pages[pic.index].liveFilterStyle}};"></image>
+        <view wx:else class="blank-page-hint">空白页</view>
         <block wx:if="{{interactive && selected === pic.index}}">
             <view class="canvas-ctrl canvas-ctrl-del" data-index="{{pic.index}}" catchtap="onDeleteCanvasItem">×</view>
             <view class="canvas-ctrl canvas-ctrl-rot" data-index="{{pic.index}}" catchtap="onRotateCanvasItem">↻</view>
@@ -115,6 +116,16 @@
                                 catchtouchcancel="onStampScaleEnd"
                             >⤢</view>
                         </block>
+                    </view>
+                </view>
+                <view class="paper-add-bar">
+                    <view class="paper-add-btn" bindtap="onAddPages" hover-class="icon-hover">
+                        <text class="paper-add-plus">＋</text>
+                        <text>添加图片</text>
+                    </view>
+                    <view class="paper-add-btn" bindtap="onAddBlankPage" hover-class="icon-hover">
+                        <text class="paper-add-plus">＋</text>
+                        <text>增加空白页</text>
                     </view>
                 </view>
             </view>

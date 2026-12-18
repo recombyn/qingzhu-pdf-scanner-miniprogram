@@ -384,12 +384,31 @@ Page({
         this.setData({
             layoutMode: preset.key,
             layoutModeLabel: preset.label,
+            layoutSizeLabel: 'A4',
             isCollageActive: true,
             collageActiveLabel: preset.shortLabel || preset.label,
             combine: !!preset.combine,
             selectedCanvasItem: -1,
         });
         this.syncPages(clearedPages, this.data.currentIndex);
+        this.focusSheet();
+    },
+
+    onAddBlankPage() {
+        if (this.data.processing) return;
+        const blankPage = {
+            id: 'blank-' + Date.now(),
+            isBlank: true,
+            width: 1240,
+            height: 1754,
+            sourcePath: '',
+            processedPath: '',
+            displayPath: '',
+            filter: 'original',
+            rotation: 0,
+        };
+        const pages = this.data.pages.concat([blankPage]);
+        this.syncPages(pages, pages.length - 1);
         this.focusSheet();
     },
 

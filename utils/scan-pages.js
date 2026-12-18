@@ -412,6 +412,9 @@ function whiteCanvas(width, height) {
 }
 
 async function drawImage(canvas, page, box) {
+    if (!page || page.isBlank || (!page.processedPath && !page.sourcePath)) {
+        return;
+    }
     const context = canvas.getContext('2d');
     const extraAngle = Number(box.angle || 0);
     if (page.processedPath) {
