@@ -1,7 +1,7 @@
 .recharge-page {
     min-height: 100vh;
     padding-bottom: calc(16rpx + env(safe-area-inset-bottom));
-    background: linear-gradient(180deg, #D8F1E3 0%, #EAF7F0 340rpx, #F4F7F5 500rpx, #F2F6F4 100%);
+    background: #EFF1F2;
     box-sizing: border-box;
 }
 
@@ -270,7 +270,7 @@
     color: #8E9B93;
     font-size: 21rpx;
     line-height: 1.5;
-    text-align: center;
+    text-align: left;
 }
 
 .ledger-list {
@@ -297,8 +297,27 @@
     padding-right: 16rpx;
 }
 
+.ledger-title-row {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.ledger-gift-tag {
+    flex: none;
+    margin-right: 10rpx;
+    padding: 2rpx 10rpx;
+    border-radius: 6rpx;
+    background: #FDF1DC;
+    color: #D17A0E;
+    font-size: 20rpx;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
 .ledger-title {
-    display: block;
+    flex: 1;
+    min-width: 0;
     overflow: hidden;
     color: #26362D;
     font-size: 26rpx;

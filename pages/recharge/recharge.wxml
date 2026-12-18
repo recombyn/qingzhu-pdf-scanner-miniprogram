@@ -76,8 +76,11 @@
             <view wx:if="{{ledger.length}}" class="ledger-list">
                 <view class="ledger-row" wx:for="{{ledger}}" wx:key="id">
                     <view class="ledger-copy">
-                        <text class="ledger-title">{{item.title}}</text>
-                        <text class="ledger-time">{{item.timeText}}</text>
+                        <view class="ledger-title-row">
+                            <text wx:if="{{item.isGift}}" class="ledger-gift-tag">赠</text>
+                            <text class="ledger-title">{{item.title}}</text>
+                        </view>
+                        <text class="ledger-time">{{item.timeText}}{{item.splitText ? (' · ' + item.splitText) : ''}}</text>
                     </view>
                     <text class="ledger-delta {{item.delta > 0 ? 'ledger-delta-plus' : 'ledger-delta-minus'}}">{{item.deltaText}}</text>
                 </view>

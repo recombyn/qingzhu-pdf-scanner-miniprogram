@@ -126,12 +126,23 @@ Page({
             const current = packs.find((p) => p.id === this.data.selectedPackId) || packs[2] || packs[0];
             const ledger = (info.ledger || []).map(function (item) {
                 const delta = Number(item.delta || 0);
+                const giftDelta = Number(item.giftDelta || 0);
+                const paidDelta = Number(item.paidDelta || 0);
+                const isGift = item.type === 'bonus' || giftDelta !== 0;
+                let splitText = '';
+                if (giftDelta !== 0 && paidDelta !== 0) {
+                    const gSign = giftDelta > 0 ? '+' : '';
+                    const pSign = paidDelta > 0 ? '+' : '';
+                    splitText = '赠 ' + gSign + giftDelta + ' / 通用 ' + pSign + paidDelta;
+                }
                 return {
                     id: item.id,
                     title: item.title || '星币变动',
                     timeText: formatTime(item.createdAt),
                     delta,
                     deltaText: (delta > 0 ? '+' : '') + delta + ' 星币',
+                    isGift,
+                    splitText,
                 };
             });
             this.setData({
