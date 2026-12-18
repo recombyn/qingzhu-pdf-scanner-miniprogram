@@ -72,7 +72,7 @@
                     bindtap="onTapBlankSheet"
                 >
                     <view wx:if="{{sheets.length > 1}}" class="page-badge">{{index + 1}}/{{sheets.length}}</view>
-                    <template is="paperImages" data="{{sheet: item, sheetIdx: index, pages: pages, selected: selectedCanvasItem, interactive: true, tapHandler: 'onSelectCanvasItem'}}"/>
+                    <template is="paperImages" data="{{sheet: item, sheetIdx: index, pages: pages, selected: selectedCanvasItem, interactive: isCollageActive, tapHandler: isCollageActive ? 'onSelectCanvasItem' : 'onNoop'}}"/>
 
                     <!-- 元素间智能对齐辅助线 -->
                     <view wx:if="{{snapGuideSheet === index && snapGuideV}}" class="snap-guide-v" style="{{snapGuideV}}"></view>

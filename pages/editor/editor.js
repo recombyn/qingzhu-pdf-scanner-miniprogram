@@ -1223,6 +1223,7 @@ Page({
     },
 
     onSelectCanvasItem(event) {
+        if (!this.data.isCollageActive) return;
         const index = Number(event.currentTarget.dataset.index);
         if (!Number.isFinite(index)) return;
         this.setData({ selectedCanvasItem: index, selectedStampUid: '', currentIndex: index, currentPage: this.data.pages[index] });
