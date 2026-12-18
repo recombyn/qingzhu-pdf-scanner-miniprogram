@@ -171,6 +171,99 @@
                 <view class="margin-apply" data-scope="current" bindtap="onApplyMargins">应用到本页</view>
             </view>
         </view>
+        <view wx:elif="{{collageSheetVisible}}" class="collage-dock">
+            <scroll-view class="collage-dock-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+                <view class="collage-dock-row">
+                    <view
+                        class="collage-dock-item {{!isCollageActive ? 'collage-dock-active' : ''}}"
+                        bindtap="onResetCollagePreset"
+                    >
+                        <view class="collage-dock-thumb">
+                            <view class="demo-single-doc">
+                                <view class="demo-line w70"></view>
+                                <view class="demo-line w60"></view>
+                                <view class="demo-line w50"></view>
+                            </view>
+                        </view>
+                        <text class="collage-dock-label">单页</text>
+                    </view>
+                    <view
+                        class="collage-dock-item {{layoutMode === item.key ? 'collage-dock-active' : ''}}"
+                        wx:for="{{collagePresets}}"
+                        wx:key="key"
+                        data-mode="{{item.key}}"
+                        bindtap="onSelectCollagePreset"
+                    >
+                        <view class="collage-dock-thumb">
+                            <block wx:if="{{item.demoType === 'id-card'}}">
+                                <view class="demo-id-slot demo-id-front">
+                                    <view class="demo-id-lines">
+                                        <view class="demo-line w70"></view>
+                                        <view class="demo-line w50"></view>
+                                    </view>
+                                    <view class="demo-id-avatar"></view>
+                                </view>
+                                <view class="demo-id-slot demo-id-back">
+                                    <view class="demo-id-emblem"></view>
+                                    <view class="demo-id-lines">
+                                        <view class="demo-line w65"></view>
+                                        <view class="demo-line w45"></view>
+                                    </view>
+                                </view>
+                            </block>
+                            <block wx:elif="{{item.demoType === 'bank-card'}}">
+                                <view class="demo-bank-slot">
+                                    <view class="demo-bank-chip"></view>
+                                    <view class="demo-line w70"></view>
+                                </view>
+                                <view class="demo-bank-slot demo-bank-back">
+                                    <view class="demo-bank-stripe"></view>
+                                    <view class="demo-line w55"></view>
+                                </view>
+                            </block>
+                            <block wx:elif="{{item.demoType === 'grid-2'}}">
+                                <view class="demo-grid-2">
+                                    <view class="demo-cell"><text>1</text></view>
+                                    <view class="demo-cell"><text>2</text></view>
+                                </view>
+                            </block>
+                            <block wx:elif="{{item.demoType === 'grid-4'}}">
+                                <view class="demo-grid-4">
+                                    <view class="demo-cell"><text>1</text></view>
+                                    <view class="demo-cell"><text>2</text></view>
+                                    <view class="demo-cell"><text>3</text></view>
+                                    <view class="demo-cell"><text>4</text></view>
+                                </view>
+                            </block>
+                            <block wx:elif="{{item.demoType === 'grid-6'}}">
+                                <view class="demo-grid-6">
+                                    <view class="demo-cell"><text>1</text></view>
+                                    <view class="demo-cell"><text>2</text></view>
+                                    <view class="demo-cell"><text>3</text></view>
+                                    <view class="demo-cell"><text>4</text></view>
+                                    <view class="demo-cell"><text>5</text></view>
+                                    <view class="demo-cell"><text>6</text></view>
+                                </view>
+                            </block>
+                            <block wx:else>
+                                <view class="demo-combine">
+                                    <view class="demo-combine-top"></view>
+                                    <view class="demo-combine-row">
+                                        <view class="demo-combine-half"></view>
+                                        <view class="demo-combine-half"></view>
+                                    </view>
+                                </view>
+                            </block>
+                        </view>
+                        <text class="collage-dock-label">{{item.shortLabel || item.label}}</text>
+                    </view>
+                </view>
+            </scroll-view>
+            <view class="collage-dock-bar">
+                <text class="collage-dock-tip">{{isCollageActive ? ('当前：' + layoutModeLabel + ' · 点图可拖动缩放') : '左右滑动选择拼页模板，上方实时预览'}}</text>
+                <view class="collage-dock-done" bindtap="onCloseSheets">完成</view>
+            </view>
+        </view>
         <view wx:else class="preview-bottom-bar">
             <view class="preview-mode-btn" bindtap="onOpenPreviewSheet" hover-class="icon-hover">
                 <text>{{previewMode === 'single' ? '普通预览' : '网格预览'}}</text>
@@ -427,103 +520,6 @@
                     <text class="editor-menu-label">导出全部页面为长图</text>
                 </view>
             </view>
-        </view>
-    </view>
-
-    <!-- 多图拼页排版弹窗（带案例示意图） -->
-    <view wx:if="{{collageSheetVisible}}" class="editor-sheet-backdrop" bindtap="onCloseSheets">
-        <view class="editor-sheet collage-sheet" catchtap="onNoop">
-            <view class="editor-sheet-header editor-sheet-header-muted">
-                <text class="editor-sheet-title">拼页排版</text>
-                <view class="editor-sheet-close" bindtap="onCloseSheets">×</view>
-            </view>
-            <scroll-view class="collage-scroll" scroll-y>
-                <view class="collage-grid">
-                    <view
-                        class="collage-card {{layoutMode === item.key ? 'collage-card-active' : ''}}"
-                        wx:for="{{collagePresets}}"
-                        wx:key="key"
-                        data-mode="{{item.key}}"
-                        bindtap="onSelectCollagePreset"
-                    >
-                        <view class="collage-demo-stage">
-                            <view class="collage-a4-mini">
-                                <!-- 身份证双面案例图 -->
-                                <block wx:if="{{item.demoType === 'id-card'}}">
-                                    <view class="demo-id-slot demo-id-front">
-                                        <view class="demo-id-lines">
-                                            <view class="demo-line w70"></view>
-                                            <view class="demo-line w50"></view>
-                                            <view class="demo-line w60"></view>
-                                        </view>
-                                        <view class="demo-id-avatar"></view>
-                                    </view>
-                                    <view class="demo-id-slot demo-id-back">
-                                        <view class="demo-id-emblem"></view>
-                                        <view class="demo-id-lines">
-                                            <view class="demo-line w65"></view>
-                                            <view class="demo-line w45"></view>
-                                        </view>
-                                    </view>
-                                </block>
-                                <!-- 银行卡/社保卡案例图 -->
-                                <block wx:elif="{{item.demoType === 'bank-card'}}">
-                                    <view class="demo-bank-slot">
-                                        <view class="demo-bank-chip"></view>
-                                        <view class="demo-line w70"></view>
-                                    </view>
-                                    <view class="demo-bank-slot demo-bank-back">
-                                        <view class="demo-bank-stripe"></view>
-                                        <view class="demo-line w55"></view>
-                                    </view>
-                                </block>
-                                <!-- 2 宫格案例图 -->
-                                <block wx:elif="{{item.demoType === 'grid-2'}}">
-                                    <view class="demo-grid-2">
-                                        <view class="demo-cell"><text>1</text></view>
-                                        <view class="demo-cell"><text>2</text></view>
-                                    </view>
-                                </block>
-                                <!-- 4 宫格案例图 -->
-                                <block wx:elif="{{item.demoType === 'grid-4'}}">
-                                    <view class="demo-grid-4">
-                                        <view class="demo-cell"><text>1</text></view>
-                                        <view class="demo-cell"><text>2</text></view>
-                                        <view class="demo-cell"><text>3</text></view>
-                                        <view class="demo-cell"><text>4</text></view>
-                                    </view>
-                                </block>
-                                <!-- 6 宫格案例图 -->
-                                <block wx:elif="{{item.demoType === 'grid-6'}}">
-                                    <view class="demo-grid-6">
-                                        <view class="demo-cell"><text>1</text></view>
-                                        <view class="demo-cell"><text>2</text></view>
-                                        <view class="demo-cell"><text>3</text></view>
-                                        <view class="demo-cell"><text>4</text></view>
-                                        <view class="demo-cell"><text>5</text></view>
-                                        <view class="demo-cell"><text>6</text></view>
-                                    </view>
-                                </block>
-                                <!-- 自动拼页案例图 -->
-                                <block wx:else>
-                                    <view class="demo-combine">
-                                        <view class="demo-combine-top"></view>
-                                        <view class="demo-combine-row">
-                                            <view class="demo-combine-half"></view>
-                                            <view class="demo-combine-half"></view>
-                                        </view>
-                                    </view>
-                                </block>
-                            </view>
-                        </view>
-                        <text class="collage-card-title">{{item.label}}</text>
-                        <text class="collage-card-desc">{{item.desc}}</text>
-                    </view>
-                </view>
-                <view wx:if="{{isCollageActive}}" class="collage-reset-row" bindtap="onResetCollagePreset">
-                    <text>恢复单页排版</text>
-                </view>
-            </scroll-view>
         </view>
     </view>
 

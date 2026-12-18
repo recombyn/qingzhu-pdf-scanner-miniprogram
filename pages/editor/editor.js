@@ -387,7 +387,6 @@ Page({
             isCollageActive: true,
             collageActiveLabel: preset.shortLabel || preset.label,
             combine: !!preset.combine,
-            collageSheetVisible: false,
             selectedCanvasItem: -1,
         });
         this.syncPages(clearedPages, this.data.currentIndex);
@@ -404,7 +403,6 @@ Page({
             isCollageActive: false,
             collageActiveLabel: '',
             combine: false,
-            collageSheetVisible: false,
             selectedCanvasItem: -1,
         });
         this.syncPages(clearedPages, this.data.currentIndex);
