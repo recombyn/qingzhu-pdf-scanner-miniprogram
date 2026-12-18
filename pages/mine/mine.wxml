@@ -11,16 +11,15 @@
             <view class="profile-copy">
                 <block wx:if="{{authState === 'signed-in'}}">
                     <text class="profile-name">{{displayName}}</text>
+                    <text class="profile-hint">点击修改头像与昵称</text>
                 </block>
                 <block wx:else>
                     <text class="profile-name">点击登录</text>
+                    <text class="profile-hint">登录后同步账号资料与星币</text>
                 </block>
             </view>
         </view>
-    </view>
-
-    <view class="content">
-        <view class="wallet-card" hover-class="menu-row-hover" bindtap="onOpenRecharge">
+        <view class="wallet-bar" hover-class="wallet-bar-hover" bindtap="onOpenRecharge">
             <view class="wallet-left">
                 <image class="wallet-icon" src="/assets/icons/star-coin.svg" mode="aspectFit"></image>
                 <view class="wallet-copy">
@@ -29,7 +28,7 @@
                         <text class="wallet-amount">{{authState === 'signed-in' ? starCoins : '--'}}</text>
                     </view>
                     <text wx:if="{{authState === 'signed-in' && canClaimWelcomeBonus}}" class="wallet-sub wallet-sub-bonus">新用户专享 {{welcomeBonusCoins}} 星币 · 点击右侧领取</text>
-                    <text wx:else class="wallet-sub">1元=10星币 · 青竹旗下小程序通用</text>
+                    <text wx:else class="wallet-sub">1元=10星币 · 青竹系列小程序通用</text>
                 </view>
             </view>
             <view
@@ -39,7 +38,9 @@
             >{{claimingBonus ? '领取中' : '领取'}}</view>
             <view wx:else class="wallet-btn">去充值</view>
         </view>
+    </view>
 
+    <view class="content">
         <view class="menu-card">
             <view class="menu-row" hover-class="menu-row-hover" bindtap="onOpenFiles">
                 <image class="menu-icon" src="/assets/icons/menu-order.svg" mode="aspectFit"></image>

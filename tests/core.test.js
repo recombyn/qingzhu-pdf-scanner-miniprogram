@@ -13,6 +13,7 @@ test('all declared mini program pages and Qingzhu tabbar icons exist', () => {
     const app = JSON.parse(read('app.json'));
     assert.equal(app.window.navigationBarBackgroundColor, '#FFFFFF');
     assert.equal(app.window.navigationBarTextStyle, 'black');
+    assert.equal(app.tabBar.color, '#AAB3AD');
     assert.equal(app.tabBar.selectedColor, '#49A373');
     assert.equal(app.tabBar.borderStyle, 'black');
     assert.deepEqual(
@@ -59,7 +60,7 @@ test('home follows the full-bleed white brand hero + dual primary cards + 4x2 ho
     assert.match(styles, /\.recent-sheet-item\s*\{[\s\S]*min-width:\s*140rpx;/);
     assert.match(markup, /\/assets\/images\/empty-files\.png/);
     assert.match(markup, /暂无文件/);
-    assert.match(styles, /background:\s*linear-gradient\(180deg, #D8F1E3/);
+    assert.match(styles, /background:\s*#EFF1F2/);
     assert.match(script, /RECENT_LIMIT = 6/);
     assert.match(script, /\/pages\/tools\/tools/);
     assert.doesNotMatch(script, /\/pages\/capture\/capture/);
@@ -506,7 +507,7 @@ test('files page matches Qingzhu ID photo 5-day cloud retention orders pattern',
     assert.match(markup, /bindtap="onPreview"/);
     assert.match(markup, /bindtap="onShare">分享/);
     assert.match(styles, /\.state-illustration\s*\{[^}]*width:\s*360rpx;[^}]*height:\s*220rpx;/);
-    assert.match(styles, /\.files-page\s*\{[^}]*background:\s*linear-gradient\(180deg, #DFF3E8 0%, #ECF7F1 330rpx, #E7F3EC 100%\);/);
+    assert.match(styles, /\.files-page\s*\{[^}]*background:\s*#EFF1F2;/);
     assert.match(script, /orderApi\.listOrders/);
     assert.match(script, /orderApi\.downloadFile/);
     assert.match(script, /computeSkeletonRows/);
@@ -597,7 +598,8 @@ test('Mine and Settings pages match Qingzhu ID photo login, profile setup sheet 
     assert.match(mineMarkup, /type="nickname"/);
     assert.match(mineMarkup, /onOpenSettings/);
     assert.match(mineMarkup, /退出登录/);
-    assert.match(mineStyles, /\.profile-hero\s*\{[^}]*background:\s*#FFFFFF;/);
+    assert.match(mineStyles, /\.profile-hero\s*\{[^}]*linear-gradient\(180deg, #DCF2E5/);
+    assert.match(mineMarkup, /class="wallet-bar"/);
     assert.match(mineStyles, /\.menu-card\s*\{[^}]*border-radius:\s*0;/);
     assert.match(mineStyles, /\.logout-bar\s*\{/);
     assert.match(mineScript, /auth\.loginWithWechat/);
