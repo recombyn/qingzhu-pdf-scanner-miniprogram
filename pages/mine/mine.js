@@ -326,11 +326,13 @@ Page({
             return {
                 title: '送你 10 青竹星币！新用户免费领，青竹系列小程序通用',
                 path: '/pages/home/home?promo=welcome',
+                imageUrl: '/assets/images/share-star-coin-promo.jpg',
             };
         }
         return {
             title: '青竹PDF转换助手 · 文档扫描与格式转换',
             path: '/pages/home/home',
+            imageUrl: '/assets/images/share-star-coin-promo.jpg',
         };
     },
 });

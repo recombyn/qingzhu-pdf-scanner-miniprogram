@@ -1,11 +1,13 @@
 <view wx:if="{{visible}}" class="promo-mask" catchtap="onClose">
     <view class="promo-wrap" catchtap="stopBubble">
         <view class="promo-card-shell">
-            <image
-                class="promo-art"
-                src="{{isClaimedView ? '/assets/icons/promo-gift-claimed.svg' : '/assets/icons/promo-gift-unclaimed.svg'}}"
-                mode="aspectFit"
-            ></image>
+            <view class="promo-medallion">
+                <image
+                    class="promo-art"
+                    src="{{isClaimedView ? '/assets/icons/promo-gift-claimed.svg' : '/assets/icons/promo-gift-unclaimed.svg'}}"
+                    mode="aspectFit"
+                ></image>
+            </view>
             <view class="promo-card">
                 <view class="promo-top">
                     <text class="promo-badge {{isClaimedView ? 'promo-badge-claimed' : ''}}">{{justClaimed ? '领取成功' : (isClaimedView ? '青竹星币福利' : '新用户专享福利')}}</text>
