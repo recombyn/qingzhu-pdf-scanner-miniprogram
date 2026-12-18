@@ -21,7 +21,7 @@
                     <text class="balance-value">{{balance}}</text>
                     <text class="balance-unit">星币</text>
                 </view>
-                <text class="balance-note">1 元 = 10 星币 · 证件照 / PDF 实时互通</text>
+                <text class="balance-note">1 元 = 10 星币 · 青竹系列小程序通用</text>
                 <view
                     wx:if="{{canClaimWelcomeBonus}}"
                     class="welcome-claim-btn {{claimingBonus ? 'welcome-claim-disabled' : ''}}"
