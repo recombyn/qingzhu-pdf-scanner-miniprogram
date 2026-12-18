@@ -4,8 +4,7 @@ const convertQueue = require('../../utils/convert-queue');
 const fileFilter = require('../../utils/file-filter');
 const pdfClient = require('../../utils/pdf-client');
 const pdfTools = require('../../utils/pdf-tool-registry');
-
-const OCR_MODES = ['ocr', 'ocr-excel', 'pdf-word', 'pdf-excel', 'pdf-txt', 'pdf-md'];
+const toolOptions = require('../../utils/pdf-tool-options');
 
 Page({
     data: {
@@ -18,20 +17,19 @@ Page({
         icon: '/assets/icons/card-pdf-merge.svg',
         fileExtensions: ['pdf'],
         sourceFormat: 'PDF',
-        modeTag: '度慧全能转',
+        modeTag: '文档处理',
         actionLabel: '合并并保存',
-        needsPassword: false,
-        needsWatermark: false,
-        supportsOcr: false,
-        ocrEnabled: false,
-        passwordText: '',
-        watermarkText: '',
         files: [],
         selectedFile: null,
-        rangeText: '1-3',
         busy: false,
         sourceSheetVisible: false,
         sourceSheetMode: 'file',
+        optionValues: {},
+        primaryFields: [],
+        advancedFields: [],
+        hasPrimary: false,
+        hasAdvanced: false,
+        advancedExpanded: false,
     },
 
     onLoad(options) {
@@ -44,6 +42,7 @@ Page({
             outputFormat: 'pdf',
         };
         const tool = pdfTools.getTool(options.mode) || fallback;
+        this._tool = tool;
         const mode = tool.key;
         const actionLabels = {
             merge: '合并并保存',
@@ -51,42 +50,106 @@ Page({
             split: '拆分并保存',
             'extract-pages': '提取并保存',
             compress: '压缩并保存',
-
             'pdf-encrypt': '加密并保存',
             watermark: '添加水印并保存',
             ocr: '开始 OCR 转 Word',
             'ocr-excel': '开始 OCR 转 Excel',
         };
         const modeTags = {
-            split: '按页拆分',
+            split: '智能拆分',
             'extract-pages': '提取页面',
             compress: '体积优化',
-
+            watermark: '文字水印',
+            'pdf-encrypt': '密码保护',
         };
         const multiFile = mode === 'merge' || mode === 'image-pdf';
-        const supportsOcr = OCR_MODES.includes(mode);
         const acceptsImage = (tool.extensions || []).some(function (ext) {
             return ['jpg', 'jpeg', 'png', 'webp'].includes(String(ext).toLowerCase());
         });
+
+        const schema = toolOptions.getToolOptionSchema(mode);
+        this._optionFields = schema.fields;
+        const initialValues = Object.assign({}, schema.defaults);
+        const visible = toolOptions.computeVisibleFields(schema.fields, initialValues);
+        const effectiveOutput = (initialValues.outputFormat || tool.outputFormat || 'pdf');
+
         this.setData({
             mode,
             multiFile,
-            outputFormat: tool.outputFormat || 'pdf',
+            outputFormat: effectiveOutput,
             duhuiOptions: tool.duhuiOptions || {},
             title: tool.label,
             description: tool.description,
             icon: tool.icon,
             fileExtensions: tool.extensions || ['pdf'],
             sourceFormat: formatExtensions(tool.extensions || ['pdf']),
-            modeTag: modeTags[mode] || ('目标格式 ' + String(tool.outputFormat || 'PDF').toUpperCase()),
+            modeTag: modeTags[mode] || ('目标格式 ' + String(effectiveOutput).toUpperCase()),
             actionLabel: actionLabels[mode] || '开始转换',
-            needsPassword: !!tool.needsPassword,
-            needsWatermark: !!tool.needsWatermark,
-            supportsOcr,
-            ocrEnabled: mode === 'ocr' || mode === 'ocr-excel',
             sourceSheetMode: mode === 'image-pdf' ? 'image' : (acceptsImage ? 'ocr' : 'file'),
+            optionValues: initialValues,
+            primaryFields: visible.primaryFields,
+            advancedFields: visible.advancedFields,
+            hasPrimary: visible.hasPrimary,
+            hasAdvanced: visible.hasAdvanced,
+            advancedExpanded: false,
         });
         wx.setNavigationBarTitle({ title: tool.label });
+    },
+
+    updateOptionValue(key, value) {
+        const nextValues = Object.assign({}, this.data.optionValues, { [key]: value });
+        const visible = toolOptions.computeVisibleFields(this._optionFields || [], nextValues);
+        const patch = {
+            optionValues: nextValues,
+            primaryFields: visible.primaryFields,
+            advancedFields: visible.advancedFields,
+            hasPrimary: visible.hasPrimary,
+            hasAdvanced: visible.hasAdvanced,
+        };
+        if (key === 'outputFormat' && value) {
+            patch.outputFormat = value;
+            patch.modeTag = '目标格式 ' + String(value).toUpperCase();
+        }
+        this.setData(patch);
+    },
+
+    onSelectOption(event) {
+        const key = event.currentTarget.dataset.key;
+        const value = event.currentTarget.dataset.value;
+        if (!key) return;
+        this.updateOptionValue(key, value);
+    },
+
+    onToggleMultiOption(event) {
+        const key = event.currentTarget.dataset.key;
+        const value = event.currentTarget.dataset.value;
+        if (!key) return;
+        const current = Array.isArray(this.data.optionValues[key])
+            ? this.data.optionValues[key].slice()
+            : [];
+        const index = current.indexOf(value);
+        if (index >= 0) {
+            current.splice(index, 1);
+        } else {
+            current.push(value);
+        }
+        this.updateOptionValue(key, current);
+    },
+
+    onSwitchOption(event) {
+        const key = event.currentTarget.dataset.key;
+        if (!key) return;
+        this.updateOptionValue(key, !!event.detail.value);
+    },
+
+    onInputOption(event) {
+        const key = event.currentTarget.dataset.key;
+        if (!key) return;
+        this.updateOptionValue(key, event.detail.value);
+    },
+
+    onToggleAdvanced() {
+        this.setData({ advancedExpanded: !this.data.advancedExpanded });
     },
 
     onOpenSourceSheet() {
@@ -156,10 +219,13 @@ Page({
             this.setData({ selectedFile: files[0] });
             return;
         }
-        const limit = this.data.mode === 'image-pdf' ? 30 : 9;
+        const limit = this.data.mode === 'image-pdf' ? 50 : 20;
         const merged = this.data.files.concat(files);
         if (merged.length > limit) {
-            wx.showToast({ title: '最多选择 ' + limit + (this.data.mode === 'image-pdf' ? ' 张图片' : ' 个文件'), icon: 'none' });
+            wx.showToast({
+                title: '最多选择 ' + limit + (this.data.mode === 'image-pdf' ? ' 张图片' : ' 个文件'),
+                icon: 'none',
+            });
         }
         this.setData({ files: merged.slice(0, limit) });
     },
@@ -167,7 +233,7 @@ Page({
     onChooseLocalImage(sourceType) {
         const page = this;
         const isMulti = this.data.mode === 'image-pdf';
-        const remaining = isMulti ? Math.max(1, 30 - this.data.files.length) : 1;
+        const remaining = isMulti ? Math.max(1, 50 - this.data.files.length) : 1;
         wx.chooseMedia({
             count: isMulti ? Math.min(9, remaining) : 1,
             mediaType: ['image'],
@@ -252,22 +318,6 @@ Page({
         this.setData({ selectedFile: null });
     },
 
-    onRangeInput(event) {
-        this.setData({ rangeText: event.detail.value });
-    },
-
-    onPasswordInput(event) {
-        this.setData({ passwordText: event.detail.value });
-    },
-
-    onWatermarkInput(event) {
-        this.setData({ watermarkText: event.detail.value });
-    },
-
-    onOcrToggle(event) {
-        this.setData({ ocrEnabled: !!event.detail.value });
-    },
-
     async onRun() {
         if (this.data.busy) return;
         const mode = this.data.mode;
@@ -287,21 +337,14 @@ Page({
             return;
         }
 
-        let normalizedRange = '';
-        if (mode === 'split' || mode === 'extract-pages') {
-            try {
-                normalizedRange = normalizeRangeText(this.data.rangeText);
-            } catch (error) {
-                wx.showToast({ title: error.message, icon: 'none' });
-                return;
-            }
-        }
-        if (this.data.needsPassword && String(this.data.passwordText || '').trim().length < 4) {
-            wx.showToast({ title: '请输入至少 4 位打开密码', icon: 'none' });
-            return;
-        }
-        if (this.data.needsWatermark && !String(this.data.watermarkText || '').trim()) {
-            wx.showToast({ title: '请输入水印文字', icon: 'none' });
+        let builtParams;
+        try {
+            builtParams = toolOptions.buildConvertParams(mode, this._tool || {
+                outputFormat: this.data.outputFormat,
+                duhuiOptions: this.data.duhuiOptions,
+            }, this.data.optionValues);
+        } catch (error) {
+            wx.showToast({ title: error.message || '请检查参数设置', icon: 'none' });
             return;
         }
 
@@ -324,16 +367,10 @@ Page({
         const notifySubscribed = await convertQueue.requestNotifyPermission();
 
         const title = this.data.title;
-        const outputFormat = this.data.outputFormat;
+        const outputFormat = builtParams.outputFormat;
+        const duhuiOptions = builtParams.duhuiOptions;
         const filesSnapshot = this.data.files.slice();
         const selectedSnapshot = this.data.selectedFile ? Object.assign({}, this.data.selectedFile) : null;
-        const duhuiOptionsSnapshot = Object.assign({}, this.data.duhuiOptions || {});
-        const supportsOcr = this.data.supportsOcr;
-        const ocrEnabled = this.data.ocrEnabled;
-        const needsPassword = this.data.needsPassword;
-        const passwordValue = String(this.data.passwordText || '').trim();
-        const needsWatermark = this.data.needsWatermark;
-        const watermarkValue = String(this.data.watermarkText || '').trim().slice(0, 15);
 
         let sourceName = selectedSnapshot ? selectedSnapshot.name : title;
         let runner;
@@ -347,6 +384,7 @@ Page({
                     category: title,
                     sourceFormat: 'pdf',
                     outputFormat: 'pdf',
+                    duhuiOptions,
                     async: true,
                     notifySubscribed,
                 });
@@ -361,34 +399,18 @@ Page({
                     category: title,
                     sourceFormat: 'img',
                     outputFormat: 'pdf',
+                    duhuiOptions,
                     async: true,
                     notifySubscribed,
                 });
             };
         } else {
-            const customOptions = Object.assign({}, duhuiOptionsSnapshot);
-            if (normalizedRange) {
-                customOptions.pageRanges = normalizedRange;
-            }
-            if (supportsOcr && ocrEnabled) {
-                customOptions.ocrMode = 'auto';
-                customOptions.ocrLanguage = 'zh-CN';
-            }
-            if (needsPassword) {
-                customOptions.pdfUserPassword = passwordValue;
-                customOptions.pdfPermissions = ['print'];
-            }
-            if (needsWatermark) {
-                customOptions.watermarkText = watermarkValue;
-                customOptions.watermarkLayout = 'tiled';
-                customOptions.watermarkOpacityPercent = 20;
-            }
             runner = function () {
                 return pdfClient.convert(selectedSnapshot, {
                     title: title + ' · ' + selectedSnapshot.name,
                     category: title,
                     outputFormat,
-                    duhuiOptions: customOptions,
+                    duhuiOptions,
                     async: true,
                     notifySubscribed,
                 });
@@ -430,21 +452,6 @@ function formatExtensions(extensions) {
         return '图片 / PDF';
     }
     return formats.map(function (item) { return item.toUpperCase(); }).join(' / ');
-}
-
-function normalizeRangeText(value) {
-    const source = String(value || '').trim().replace(/，/g, ',');
-    if (!source) throw new Error('请输入页码范围');
-    const segments = source.split(',').map(function (item) { return item.trim(); }).filter(Boolean);
-    if (!segments.length) throw new Error('请输入页码范围');
-    segments.forEach(function (segment) {
-        const match = segment.match(/^(\d+)(?:\s*-\s*(\d+))?$/);
-        if (!match) throw new Error('页码格式不正确，例如 1,2-3');
-        const start = Number(match[1]);
-        const end = Number(match[2] || match[1]);
-        if (start < 1 || end < start) throw new Error('页码范围无效');
-    });
-    return segments.join(',');
 }
 
 function formatSize(bytes) {

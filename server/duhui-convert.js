@@ -5,7 +5,8 @@ const crypto = require('node:crypto');
 const DEFAULT_API_URL = 'https://ap-shanghai.cloudmarket-apigw.com/service-i0k5hgdj/convert_async';
 const DEFAULT_QUERY_URL = 'https://api.duhuitech.com/q';
 const MAX_INPUT_BYTES = 25 * 1024 * 1024;
-const MAX_MULTI_FILES = 30;
+const MAX_MULTI_FILES = 50;
+const IMAGE_FORMATS = new Set(['jpg', 'jpeg', 'png', 'webp', 'img', 'bmp', 'gif', 'tif', 'tiff', 'svg']);
 const ALLOWED_FORMATS = new Set([
     'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx',
     'wps', 'et', 'dps',
@@ -40,7 +41,7 @@ function buildTencentMarketHeaders(secretId, secretKey, source, dateValue) {
     };
 }
 
-function normalizeDuhuiOptions(rawOptions, outputFormat) {
+function normalizeDuhuiOptions(rawOptions, outputFormat, sourceFormat) {
     const source = rawOptions && typeof rawOptions === 'object' ? Object.assign({}, rawOptions) : {};
     if (Object.prototype.hasOwnProperty.call(source, 'ocr')) {
         if (source.ocr && !source.ocrMode) source.ocrMode = 'auto';
@@ -54,7 +55,128 @@ function normalizeDuhuiOptions(rawOptions, outputFormat) {
         if (!source.compressionLevel) source.compressionLevel = 'medium';
         delete source.imageMaxDimension;
     }
-    return source;
+
+    const out = {};
+    const str = function (key, maxLen) {
+        const value = String(source[key] == null ? '' : source[key]).trim();
+        if (!value) return '';
+        return maxLen ? value.slice(0, maxLen) : value;
+    };
+    const enumVal = function (key, allowed) {
+        const value = str(key);
+        return allowed.includes(value) ? value : '';
+    };
+    const intVal = function (key, min, max) {
+        if (source[key] === '' || source[key] === null || source[key] === undefined) return null;
+        const num = Number(source[key]);
+        if (!Number.isFinite(num)) return null;
+        return Math.max(min, Math.min(max, Math.round(num)));
+    };
+
+    const pageRanges = str('pageRanges', 120);
+    if (pageRanges) {
+        out.pageRanges = pageRanges;
+    } else if (outputFormat === 'dxf' || outputFormat === 'dwg') {
+        out.pageRanges = '1-';
+    }
+
+    const sourcePassword = str('sourcePassword', 64);
+    if (sourcePassword) out.sourcePassword = sourcePassword;
+
+    const ocrMode = enumVal('ocrMode', ['off', 'auto', 'force']);
+    if (ocrMode && ocrMode !== 'off') {
+        out.ocrMode = ocrMode;
+        const ocrLanguage = enumVal('ocrLanguage', ['zh-CN', 'en', 'zh-TW', 'ja', 'ko']);
+        if (ocrLanguage) out.ocrLanguage = ocrLanguage;
+    }
+
+    const compressionLevel = enumVal('compressionLevel', ['none', 'low', 'medium', 'high']);
+    if (compressionLevel) out.compressionLevel = compressionLevel;
+
+    if (source.pdfImageOnly === true) out.pdfImageOnly = true;
+    if (source.pdfLinearized === true) out.pdfLinearized = true;
+    if (source.pdfFlattenAnnotations === true) out.pdfFlattenAnnotations = true;
+
+    const pageSize = enumVal('pageSize', ['source', 'a4', 'a3', 'a5', 'letter', 'legal']);
+    if (pageSize) out.pageSize = pageSize;
+
+    const pageOrientation = enumVal('pageOrientation', ['portrait', 'landscape']);
+    if (pageOrientation) out.pageOrientation = pageOrientation;
+
+    const pageSplitCount = intVal('pageSplitCount', 2, 4);
+    if (pageSplitCount !== null) out.pageSplitCount = pageSplitCount;
+
+    const pdfUserPassword = str('pdfUserPassword', 32);
+    if (pdfUserPassword) {
+        out.pdfUserPassword = pdfUserPassword;
+        const perms = Array.isArray(source.pdfPermissions)
+            ? source.pdfPermissions.filter(function (item) { return ['print', 'copy', 'edit'].includes(item); })
+            : [];
+        out.pdfPermissions = perms;
+    }
+    const pdfOwnerPassword = str('pdfOwnerPassword', 32);
+    if (pdfOwnerPassword) out.pdfOwnerPassword = pdfOwnerPassword;
+
+    const watermarkText = str('watermarkText', 15);
+    if (watermarkText) {
+        out.watermarkText = watermarkText;
+        const layout = enumVal('watermarkLayout', ['tiled', 'center']);
+        if (layout) out.watermarkLayout = layout;
+        const opacity = intVal('watermarkOpacityPercent', 1, 100);
+        if (opacity !== null) out.watermarkOpacityPercent = opacity;
+        const color = str('watermarkColor', 7);
+        if (/^#[0-9a-f]{6}$/i.test(color)) out.watermarkColor = color.toUpperCase();
+        const fontSize = intVal('watermarkFontSizePt', 10, 72);
+        if (fontSize !== null) out.watermarkFontSizePt = fontSize;
+    }
+
+    const imageOutputMode = enumVal('imageOutputMode', ['pages', 'longImage', 'animatedGif']);
+    if (imageOutputMode && imageOutputMode !== 'pages') out.imageOutputMode = imageOutputMode;
+
+    const imageMaxDimension = intVal('imageMaxDimension', 200, 8000);
+    if (imageMaxDimension !== null && Number(source.imageMaxDimension) > 0) {
+        out.imageMaxDimension = imageMaxDimension;
+    }
+
+    const longImageWidth = intVal('longImageWidth', 200, 2000);
+    if (longImageWidth !== null && (out.imageOutputMode === 'longImage' || source.longImageWidth)) {
+        out.longImageWidth = longImageWidth;
+    }
+
+    if (source.grayscale === true) out.grayscale = true;
+
+    const wordLayout = enumVal('wordLayout', ['flow', 'fixed']);
+    if (wordLayout) out.wordLayout = wordLayout;
+    if (source.wordIncludeImages === false) out.wordIncludeImages = false;
+    if (source.wordShowMarkup === true) out.wordShowMarkup = true;
+
+    const excelSheetMode = enumVal('excelSheetMode', ['auto', 'singleSheet', 'sheetPerPage']);
+    if (excelSheetMode && excelSheetMode !== 'auto') out.excelSheetMode = excelSheetMode;
+    if (source.excelShowGridlines === true) out.excelShowGridlines = true;
+    if (source.excelCenterOnPage === true) out.excelCenterOnPage = true;
+
+    const powerPointLayout = enumVal('powerPointLayout', [
+        'slides', 'twoSlideHandout', 'fourSlideHandout', 'sixSlideHandout',
+    ]);
+    if (powerPointLayout && powerPointLayout !== 'slides') out.powerPointLayout = powerPointLayout;
+
+    if (source.textPreserveLayout === true) out.textPreserveLayout = true;
+    if (source.textPreserveLayout === false) out.textPreserveLayout = false;
+    const textOutputMode = enumVal('textOutputMode', ['singleFile', 'filePerPage']);
+    if (textOutputMode && textOutputMode !== 'singleFile') out.textOutputMode = textOutputMode;
+
+    const htmlOutputMode = enumVal('htmlOutputMode', ['fullDocument', 'embedded']);
+    if (htmlOutputMode && htmlOutputMode !== 'fullDocument') out.htmlOutputMode = htmlOutputMode;
+    if (source.includeOutline === true) out.includeOutline = true;
+    if (source.includeOutline === false) out.includeOutline = false;
+
+    const cadQuality = intVal('cadQuality', 1, 5);
+    if (cadQuality !== null) out.cadQuality = cadQuality;
+    if (source.cadIncludeLayers === false) out.cadIncludeLayers = false;
+    if (source.cadRemoveEmptyPages === false) out.cadRemoveEmptyPages = false;
+
+    if (sourceFormat && false) return out;
+    return out;
 }
 
 function normalizeFormat(value) {
@@ -222,7 +344,10 @@ function createDuhuiClient(options = {}) {
 
         const sourceFormat = normalizeFormat(input && input.sourceFormat || 'pdf');
         const outputFormat = normalizeFormat(input && input.outputFormat || 'pdf');
-        const customOptions = normalizeDuhuiOptions(input && input.options, outputFormat);
+        if (Array.isArray(inputValue) && inputValue.length > 1 && !IMAGE_FORMATS.has(sourceFormat)) {
+            throw new DuhuiConvertError(422, 'DUHUI_ARRAY_IMAGES_ONLY', '该转换通道多文件数组仅支持图片，请改用单文件或 PDF 合并');
+        }
+        const customOptions = normalizeDuhuiOptions(input && input.options, outputFormat, sourceFormat);
 
         const body = {
             input: inputValue,
@@ -314,6 +439,7 @@ function createDuhuiClient(options = {}) {
 module.exports = {
     DuhuiConvertError,
     buildTencentMarketHeaders,
+    normalizeDuhuiOptions,
     createDuhuiClient,
     DEFAULT_API_URL,
     DEFAULT_QUERY_URL,

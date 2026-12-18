@@ -581,19 +581,23 @@ test('Mine and Settings pages match Qingzhu ID photo login, profile setup sheet 
 test('PDF tools page routes all conversion and PDF operations exclusively through Duhui 23731 without top intro card', () => {
     const markup = read('pages/pdf/pdf.wxml');
     const script = read('pages/pdf/pdf.js');
+    const optionSchema = read('utils/pdf-tool-options.js');
     assert.doesNotMatch(markup, /class="tool-intro"/);
     assert.match(markup, /选择多张图片/);
+    assert.match(markup, /template is="optionSection"/);
+    assert.match(markup, /高级选项/);
     assert.match(script, /pdfTools\.getTool\(options\.mode\)/);
+    assert.match(script, /toolOptions\.buildConvertParams/);
     assert.match(script, /pdfClient\.convert/);
     assert.match(script, /pdfClient\.convertMany/);
     assert.match(script, /fileFilter\.filterPickedFiles/);
-    assert.match(script, /pdfUserPassword/);
-    assert.match(script, /watermarkText/);
-    assert.match(script, /pageRanges/);
-    assert.match(script, /ocrMode/);
-    assert.match(markup, /扫描版 OCR 识别/);
-    assert.match(markup, /文档打开密码/);
-    assert.match(markup, /水印文字/);
+    assert.match(optionSchema, /pdfUserPassword/);
+    assert.match(optionSchema, /watermarkText/);
+    assert.match(optionSchema, /pageRanges/);
+    assert.match(optionSchema, /ocrMode/);
+    assert.match(optionSchema, /扫描版 OCR 识别/);
+    assert.match(optionSchema, /文档打开密码/);
+    assert.match(optionSchema, /水印文字/);
     assert.doesNotMatch(markup, /<task-banner/);
     assert.match(script, /convertQueue\.enqueue/);
     assert.match(script, /notifySubscribed/);
@@ -705,4 +709,126 @@ test('file filter strictly rejects mismatched extensions and oversized files', (
         assert.ok(fs.existsSync(iconPath), icon);
         assert.doesNotMatch(fs.readFileSync(iconPath, 'utf8'), /<text\b/i, icon + ' should use pure vector paths');
     });
+});
+
+test('pdf tool option schemas build verified Duhui options and validate inputs across all modes', () => {
+    const toolOptions = require('../utils/pdf-tool-options');
+    const registry = require('../utils/pdf-tool-registry');
+    const { normalizeDuhuiOptions } = require('../server/duhui-convert');
+
+    // PDF压缩：支持轻/中/强 + 高级选项
+    const compressed = toolOptions.buildConvertParams('compress', registry.getTool('compress'), {
+        compressionLevel: 'high',
+        pdfImageOnly: true,
+        pdfFlattenAnnotations: true,
+        sourcePassword: 'secret',
+    });
+    assert.equal(compressed.outputFormat, 'pdf');
+    assert.deepEqual(compressed.duhuiOptions, {
+        compressionLevel: 'high',
+        pdfImageOnly: true,
+        pdfFlattenAnnotations: true,
+        sourcePassword: 'secret',
+    });
+
+    // 批量水印：15字限制 + 布局/透明度/颜色/字号
+    assert.throws(() => toolOptions.buildConvertParams('watermark', registry.getTool('watermark'), { watermarkText: '  ' }), /水印文字/);
+    const watermarked = toolOptions.buildConvertParams('watermark', registry.getTool('watermark'), {
+        watermarkText: '一二三四五六七八九十十一十二十三',
+        watermarkLayout: 'center',
+        watermarkOpacityPercent: '45',
+        watermarkColor: '#d93829',
+        watermarkFontSizePt: '36',
+    });
+    assert.equal(watermarked.duhuiOptions.watermarkText.length, 15);
+    assert.equal(watermarked.duhuiOptions.watermarkLayout, 'center');
+    assert.equal(watermarked.duhuiOptions.watermarkOpacityPercent, 45);
+    assert.equal(watermarked.duhuiOptions.watermarkColor, '#D93829');
+    assert.equal(watermarked.duhuiOptions.watermarkFontSizePt, 36);
+
+    // PDF加密：权限多选
+    assert.throws(() => toolOptions.buildConvertParams('pdf-encrypt', registry.getTool('pdf-encrypt'), { pdfUserPassword: '123' }), /至少 4 位/);
+    const encrypted = toolOptions.buildConvertParams('pdf-encrypt', registry.getTool('pdf-encrypt'), {
+        pdfUserPassword: 'pass1234',
+        pdfPermissions: ['print', 'copy'],
+    });
+    assert.deepEqual(encrypted.duhuiOptions.pdfPermissions, ['print', 'copy']);
+
+    // PDF拆分：按页码范围 vs 单页对开拆分
+    const splitRange = toolOptions.buildConvertParams('split', registry.getTool('split'), {
+        splitMode: 'range',
+        pageRanges: '1，2-4',
+    });
+    assert.equal(splitRange.duhuiOptions.pageRanges, '1,2-4');
+    assert.equal(splitRange.duhuiOptions.pageSplitCount, undefined);
+
+    const splitSpread = toolOptions.buildConvertParams('split', registry.getTool('split'), {
+        splitMode: 'spread',
+        pageSplitCount: '2',
+    });
+    assert.equal(splitSpread.duhuiOptions.pageSplitCount, 2);
+    assert.equal(splitSpread.duhuiOptions.pageRanges, undefined);
+
+    // PDF转CAD：默认 1- 全部页 + 支持切换 DWG
+    const cadDefault = toolOptions.buildConvertParams('pdf-cad', registry.getTool('pdf-cad'), {});
+    assert.equal(cadDefault.outputFormat, 'dxf');
+    assert.equal(cadDefault.duhuiOptions.pageRanges, '1-');
+    const cadDwg = toolOptions.buildConvertParams('pdf-cad', registry.getTool('pdf-cad'), { outputFormat: 'dwg', pageRanges: '' });
+    assert.equal(cadDwg.outputFormat, 'dwg');
+    assert.equal(cadDwg.duhuiOptions.pageRanges, '1-');
+
+    // PDF转图片 & 转长图：支持 JPG/PNG、清晰度、灰度
+    const pdfImg = toolOptions.buildConvertParams('pdf-image', registry.getTool('pdf-image'), {
+        outputFormat: 'png',
+        imageMaxDimension: '0',
+        grayscale: true,
+    });
+    assert.equal(pdfImg.outputFormat, 'png');
+    assert.equal(pdfImg.duhuiOptions.imageMaxDimension, undefined);
+    assert.equal(pdfImg.duhuiOptions.grayscale, true);
+
+    const longImg = toolOptions.buildConvertParams('pdf-long-image', registry.getTool('pdf-long-image'), {
+        outputFormat: 'png',
+        longImageWidth: '2000',
+    });
+    assert.equal(longImg.outputFormat, 'png');
+    assert.equal(longImg.duhuiOptions.imageOutputMode, 'longImage');
+    assert.equal(longImg.duhuiOptions.longImageWidth, 2000);
+
+    // Excel转PDF / PPT转PDF / PDF转Word / 图片转PDF
+    const excelPdf = toolOptions.buildConvertParams('excel-pdf', registry.getTool('excel-pdf'), {
+        pageOrientation: 'landscape',
+        pageSize: 'a4',
+        excelShowGridlines: true,
+        excelCenterOnPage: true,
+    });
+    assert.deepEqual(excelPdf.duhuiOptions, {
+        pageOrientation: 'landscape',
+        pageSize: 'a4',
+        excelShowGridlines: true,
+        excelCenterOnPage: true,
+    });
+
+    const pptPdf = toolOptions.buildConvertParams('ppt-pdf', registry.getTool('ppt-pdf'), {
+        powerPointLayout: 'fourSlideHandout',
+    });
+    assert.equal(pptPdf.duhuiOptions.powerPointLayout, 'fourSlideHandout');
+
+    const imgPdf = toolOptions.buildConvertParams('image-pdf', registry.getTool('image-pdf'), {
+        pageSize: 'a4',
+        compressionLevel: 'low',
+        ocrSearchable: true,
+        grayscale: true,
+    });
+    assert.deepEqual(imgPdf.duhuiOptions, {
+        pageSize: 'a4',
+        compressionLevel: 'low',
+        ocrMode: 'auto',
+        ocrLanguage: 'zh-CN',
+        grayscale: true,
+    });
+
+    // 服务端 normalizeDuhuiOptions 对 CAD 补齐 1- 且过滤未知参数
+    const normalizedCad = normalizeDuhuiOptions({ bogusField: 123 }, 'dxf', 'pdf');
+    assert.deepEqual(normalizedCad, { pageRanges: '1-' });
 });

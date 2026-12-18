@@ -184,7 +184,7 @@ const CATEGORIES = [
             {
                 key: 'pdf-image',
                 label: 'PDF转图片',
-                description: '把PDF逐页导出高清JPG',
+                description: '把PDF逐页导出高清JPG/PNG',
                 icon: '/assets/icons/card-pdf-image.svg',
                 extensions: ['pdf'],
                 engine: 'duhui',
@@ -225,7 +225,7 @@ const CATEGORIES = [
             {
                 key: 'pdf-cad',
                 label: 'PDF转CAD',
-                description: '将工程PDF转换为DXF图纸',
+                description: '将工程PDF转换为DXF/DWG图纸',
                 icon: '/assets/icons/card-pdf-cad.svg',
                 extensions: ['pdf'],
                 engine: 'duhui',
@@ -311,7 +311,7 @@ const CATEGORIES = [
             {
                 key: 'split',
                 label: 'PDF拆分',
-                description: '按页码范围拆出指定页面',
+                description: '按页码范围或单页对开拆分',
                 icon: '/assets/icons/card-pdf-split.svg',
                 extensions: ['pdf'],
                 engine: 'duhui',

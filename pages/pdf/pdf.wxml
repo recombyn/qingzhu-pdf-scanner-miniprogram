@@ -1,9 +1,125 @@
+<template name="optionFieldItem">
+    <view wx:if="{{item.type === 'segmented'}}" class="option-field">
+        <text class="option-label">{{item.label}}</text>
+        <view class="option-pills">
+            <view
+                wx:for="{{item.options}}"
+                wx:for-item="opt"
+                wx:key="value"
+                class="option-pill {{opt.active ? 'option-pill-active' : ''}}"
+                data-key="{{item.key}}"
+                data-value="{{opt.value}}"
+                bindtap="onSelectOption"
+            >{{opt.label}}</view>
+        </view>
+        <text wx:if="{{item.help}}" class="option-help">{{item.help}}</text>
+    </view>
+
+    <view wx:elif="{{item.type === 'multiselect'}}" class="option-field">
+        <text class="option-label">{{item.label}}</text>
+        <view class="option-pills">
+            <view
+                wx:for="{{item.options}}"
+                wx:for-item="opt"
+                wx:key="value"
+                class="option-pill {{opt.active ? 'option-pill-active' : ''}}"
+                data-key="{{item.key}}"
+                data-value="{{opt.value}}"
+                bindtap="onToggleMultiOption"
+            >{{opt.active ? '✓ ' : ''}}{{opt.label}}</view>
+        </view>
+        <text wx:if="{{item.help}}" class="option-help">{{item.help}}</text>
+    </view>
+
+    <view wx:elif="{{item.type === 'color'}}" class="option-field">
+        <text class="option-label">{{item.label}}</text>
+        <view class="option-colors">
+            <view
+                wx:for="{{item.options}}"
+                wx:for-item="opt"
+                wx:key="value"
+                class="option-color-chip {{opt.active ? 'option-color-chip-active' : ''}}"
+                data-key="{{item.key}}"
+                data-value="{{opt.value}}"
+                bindtap="onSelectOption"
+            >
+                <view class="option-color-dot" style="background: {{opt.color}};"></view>
+                <text class="option-color-name">{{opt.label}}</text>
+            </view>
+        </view>
+        <text wx:if="{{item.help}}" class="option-help">{{item.help}}</text>
+    </view>
+
+    <view wx:elif="{{item.type === 'switch'}}" class="option-switch-row">
+        <view class="option-switch-copy">
+            <text class="option-label">{{item.label}}</text>
+            <text wx:if="{{item.help}}" class="option-help">{{item.help}}</text>
+        </view>
+        <switch
+            checked="{{item.value}}"
+            color="#49A373"
+            data-key="{{item.key}}"
+            bindchange="onSwitchOption"
+        ></switch>
+    </view>
+
+    <view wx:elif="{{item.type === 'password'}}" class="option-field">
+        <text class="option-label">{{item.label}}</text>
+        <input
+            class="option-input"
+            password="{{true}}"
+            value="{{item.value}}"
+            maxlength="{{item.maxlength || 40}}"
+            placeholder="{{item.placeholder}}"
+            data-key="{{item.key}}"
+            bindinput="onInputOption"
+        />
+        <text wx:if="{{item.help}}" class="option-help">{{item.help}}</text>
+    </view>
+
+    <view wx:else class="option-field">
+        <view class="option-label-row">
+            <text class="option-label">{{item.label}}</text>
+            <text wx:if="{{item.showCount}}" class="option-count">{{item.textLength}}/{{item.maxlength}}</text>
+        </view>
+        <input
+            class="option-input"
+            value="{{item.value}}"
+            maxlength="{{item.maxlength || 80}}"
+            placeholder="{{item.placeholder}}"
+            data-key="{{item.key}}"
+            bindinput="onInputOption"
+        />
+        <text wx:if="{{item.help}}" class="option-help">{{item.help}}</text>
+    </view>
+</template>
+
+<template name="optionSection">
+    <view wx:if="{{hasPrimary || hasAdvanced}}" class="options-block">
+        <block wx:for="{{primaryFields}}" wx:key="key">
+            <template is="optionFieldItem" data="{{item}}" />
+        </block>
+
+        <view wx:if="{{hasAdvanced}}" class="advanced-section">
+            <view class="advanced-toggle" hover-class="advanced-toggle-hover" bindtap="onToggleAdvanced">
+                <text class="advanced-toggle-title">高级选项</text>
+                <text class="advanced-toggle-arrow">{{advancedExpanded ? '收起 ▴' : '展开 ▾'}}</text>
+            </view>
+            <view wx:if="{{advancedExpanded}}" class="advanced-body">
+                <block wx:for="{{advancedFields}}" wx:key="key">
+                    <template is="optionFieldItem" data="{{item}}" />
+                </block>
+            </view>
+        </view>
+    </view>
+</template>
+
 <view class="page-shell pdf-page">
     <block wx:if="{{multiFile}}">
         <view wx:if="{{!files.length}}" class="upload-zone" hover-class="upload-zone-hover" bindtap="onOpenSourceSheet">
             <view class="upload-symbol">＋</view>
             <text class="upload-title">{{mode === 'image-pdf' ? '选择多张图片' : '选择多个 PDF'}}</text>
-            <text class="upload-caption">{{mode === 'image-pdf' ? '支持拍照、本地相册或微信图片，最多 30 张' : '支持从微信聊天或本机已存选择，最多 9 个'}}</text>
+            <text class="upload-caption">{{mode === 'image-pdf' ? '支持拍照、本地相册或微信图片，最多 50 张' : '支持从微信聊天或本机已存选择，最多 20 个'}}</text>
         </view>
 
         <block wx:else>
@@ -30,6 +146,8 @@
                     </view>
                 </view>
                 <view class="add-more" hover-class="add-more-hover" bindtap="onOpenSourceSheet">{{mode === 'image-pdf' ? '＋ 继续添加图片' : '＋ 继续添加 PDF'}}</view>
+
+                <template is="optionSection" data="{{primaryFields, advancedFields, hasPrimary, hasAdvanced, advancedExpanded}}" />
             </view>
 
             <view class="action-area">
@@ -67,46 +185,7 @@
                     <view class="file-control file-remove" bindtap="onClearSelectedFile">×</view>
                 </view>
 
-                <view wx:if="{{mode === 'split' || mode === 'extract-pages'}}" class="option-field">
-                    <text class="option-label">{{mode === 'extract-pages' ? '提取页码' : '拆分范围'}}</text>
-                    <input
-                        class="option-input"
-                        value="{{rangeText}}"
-                        placeholder="例如 1,2-3,4-5"
-                        bindinput="onRangeInput"
-                    />
-                    <text class="option-help">支持单页或区间，例如 1,2-3,5</text>
-                </view>
-
-                <view wx:if="{{needsPassword}}" class="option-field">
-                    <text class="option-label">文档打开密码</text>
-                    <input
-                        class="option-input"
-                        password="{{true}}"
-                        value="{{passwordText}}"
-                        placeholder="请输入 4-20 位打开密码"
-                        bindinput="onPasswordInput"
-                    />
-                </view>
-
-                <view wx:if="{{needsWatermark}}" class="option-field">
-                    <text class="option-label">水印文字</text>
-                    <input
-                        class="option-input"
-                        value="{{watermarkText}}"
-                        maxlength="30"
-                        placeholder="例如：仅供内部审阅"
-                        bindinput="onWatermarkInput"
-                    />
-                </view>
-
-                <view wx:if="{{supportsOcr}}" class="option-switch-row">
-                    <view class="option-switch-copy">
-                        <text class="option-label">扫描版 OCR 识别</text>
-                        <text class="option-help">适合拍照件、扫描版 PDF，转换后保留可编辑文字</text>
-                    </view>
-                    <switch checked="{{ocrEnabled}}" color="#49A373" bindchange="onOcrToggle"></switch>
-                </view>
+                <template is="optionSection" data="{{primaryFields, advancedFields, hasPrimary, hasAdvanced, advancedExpanded}}" />
             </view>
 
             <view class="action-area">
