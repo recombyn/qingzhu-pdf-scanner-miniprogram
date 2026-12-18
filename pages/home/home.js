@@ -1,6 +1,7 @@
 const pdfTools = require('../../utils/pdf-tool-registry');
 const imageSourceSheet = require('../../utils/image-source-sheet');
 const auth = require('../../utils/auth');
+const loginFlow = require('../../utils/login-flow');
 const orderApi = require('../../utils/order-api');
 const filesStore = require('../../utils/files');
 const fileFilter = require('../../utils/file-filter');
@@ -65,6 +66,7 @@ Page({
     data: {
         statusBarHeight: 20,
         navigationHeight: 64,
+        promoCtaText: '立即领取',
         imageSheetVisible: false,
         hotTools: buildHotTools(),
         recentFiles: [],
@@ -95,7 +97,24 @@ Page({
     },
 
     onShow() {
+        this.syncPromoState();
         this.loadRecentFiles();
+    },
+
+    syncPromoState() {
+        const user = auth.getCachedUser();
+        const showClaim = !user || Boolean(user.canClaimWelcomeBonus);
+        this.setData({
+            promoCtaText: showClaim ? '立即领取' : '查看星币',
+        });
+    },
+
+    onPromoBannerTap() {
+        if (!auth.isSignedIn()) {
+            loginFlow.redirectToLogin({ type: 'page', url: '/pages/recharge/recharge' });
+            return;
+        }
+        wx.navigateTo({ url: '/pages/recharge/recharge' });
     },
 
     async loadRecentFiles() {

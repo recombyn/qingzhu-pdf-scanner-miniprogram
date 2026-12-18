@@ -7,12 +7,24 @@
             <text class="nav-title">青竹PDF转换助手</text>
         </view>
 
-        <view class="hero-slide" data-action="scan" bindtap="onBannerTap">
+        <view class="hero-slide" bindtap="onPromoBannerTap">
             <view class="hero-copy">
-                <text class="hero-brand-name">文档扫描  全能转换</text>
-                <text class="hero-tagline">20+格式一键互转  高清文档处理助手</text>
+                <view class="hero-promo-row">
+                    <text class="hero-promo-badge">新用户专享</text>
+                    <text class="hero-promo-sub">青竹通用</text>
+                </view>
+                <view class="hero-brand-name">
+                    <text>免费领 </text>
+                    <text class="hero-brand-num">10</text>
+                    <text> 星币</text>
+                </view>
+                <text class="hero-tagline">证件照 / PDF转换 账号星币实时互通</text>
+                <view class="hero-cta">
+                    <text>{{promoCtaText}}</text>
+                    <view class="hero-cta-arrow"></view>
+                </view>
             </view>
-            <image class="hero-illustration" src="/assets/icons/hero-isometric-scan.svg" mode="aspectFit" aria-hidden="{{true}}"></image>
+            <image class="hero-illustration" src="/assets/icons/hero-star-coin-promo.svg" mode="aspectFit" aria-hidden="{{true}}"></image>
         </view>
     </view>
 
