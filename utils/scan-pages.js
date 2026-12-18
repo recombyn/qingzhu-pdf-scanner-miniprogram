@@ -10,6 +10,55 @@ const SHEET_WIDTH = PAPER.width * PIXELS_PER_MM;
 const SHEET_HEIGHT = PAPER.height * PIXELS_PER_MM;
 const GRID_BOX_RATIO = 388 / 303;
 
+const LAYOUT_MODES = [
+    {
+        key: 'source',
+        label: '跟随原图',
+        desc: '一图一页，纸张高度按图片原比例',
+        paper: { width: 210, height: 297 },
+        fixedPaper: false,
+        combine: false,
+    },
+    {
+        key: 'a4',
+        label: 'A4',
+        desc: '标准 A4 纸（210×297mm），每页一张居中适配',
+        paper: { width: 210, height: 297 },
+        fixedPaper: true,
+        combine: false,
+    },
+    {
+        key: 'a4-combine',
+        label: 'A4 拼页',
+        desc: '标准 A4 纸（210×297mm），多张图自动拼接同页',
+        paper: { width: 210, height: 297 },
+        fixedPaper: true,
+        combine: true,
+    },
+    {
+        key: 'a3',
+        label: 'A3',
+        desc: '标准 A3 纸（297×420mm），适合大图与工程图纸',
+        paper: { width: 297, height: 420 },
+        fixedPaper: true,
+        combine: false,
+    },
+    {
+        key: 'a5',
+        label: 'A5',
+        desc: '标准 A5 纸（148×210mm），适合便签与小册子',
+        paper: { width: 148, height: 210 },
+        fixedPaper: true,
+        combine: false,
+    },
+];
+
+function resolveLayoutMode(modeOrCombine) {
+    if (modeOrCombine === true) return LAYOUT_MODES[2];
+    if (!modeOrCombine || modeOrCombine === false) return LAYOUT_MODES[0];
+    return LAYOUT_MODES.find(item => item.key === modeOrCombine) || LAYOUT_MODES[0];
+}
+
 function gridSheetStyle(width, height) {
     const ratio = Math.max(0.1, height / Math.max(1, width));
     if (ratio > GRID_BOX_RATIO) {
@@ -23,9 +72,13 @@ function boxStyle(box, sheet) {
         + '%;width:' + box.width / sheet.width * 100 + '%;height:' + box.height / sheet.height * 100 + '%;';
 }
 
-// 默认一图一页，纸张高度等于图片等比缩放后的高度加上下边距。
-// 只有用户主动选择拼页时才使用 A4 的高度限制。
-function layoutPages(pages, combine = false) {
+// 支持跟随原图、A4、A4 拼页、A3、A5；同时兼容旧布尔参数 combine。
+function layoutPages(pages, modeOrCombine = false) {
+    const preset = resolveLayoutMode(modeOrCombine);
+    const { paper, fixedPaper, combine } = preset;
+    const ppm = Math.floor(MAX_SIDE / paper.height);
+    const sheetWidth = paper.width * ppm;
+    const sheetHeight = paper.height * ppm;
     const sheets = [];
     let sheet;
     let cursor;
@@ -34,25 +87,37 @@ function layoutPages(pages, combine = false) {
         const ratio = source.height / source.width;
         if (!combine || !sheet || cursor + sheet.area.width * ratio > sheet.area.y + sheet.area.height + 1e-7) {
             const margins = page.margins || DEFAULT_MARGINS;
-            const x = margins.left * PIXELS_PER_MM;
-            const y = margins.top * PIXELS_PER_MM;
-            const width = SHEET_WIDTH - x - margins.right * PIXELS_PER_MM;
-            const bottom = margins.bottom * PIXELS_PER_MM;
-            const height = combine ? SHEET_HEIGHT : Math.max(1, Math.round(width * ratio)) + y + bottom;
-            const area = { x, y, width, height: height - y - bottom };
+            const x = Math.min(Math.floor(sheetWidth * 0.4), margins.left * ppm);
+            const rightPx = Math.min(Math.floor(sheetWidth * 0.4), margins.right * ppm);
+            const y = margins.top * ppm;
+            const bottom = margins.bottom * ppm;
+            const width = Math.max(1, sheetWidth - x - rightPx);
+            const height = fixedPaper ? sheetHeight : Math.max(1, Math.round(width * ratio)) + y + bottom;
+            const areaHeight = Math.max(1, height - y - bottom);
+            const area = { x, y, width, height: areaHeight };
             sheet = {
-                first: index, margins, area, items: [], width: SHEET_WIDTH, height,
-                style: 'padding-top:' + height / SHEET_WIDTH * 100 + '%;',
-                gridStyle: gridSheetStyle(SHEET_WIDTH, height),
+                first: index,
+                margins,
+                area,
+                items: [],
+                width: sheetWidth,
+                height,
+                paperWidthMm: paper.width,
+                layoutMode: preset.key,
+                style: 'padding-top:' + height / sheetWidth * 100 + '%;',
+                gridStyle: gridSheetStyle(sheetWidth, height),
             };
             area.style = boxStyle(area, sheet);
             sheets.push(sheet);
             cursor = y;
         }
         const area = sheet.area;
-        const width = combine ? Math.min(area.width, area.height / ratio) : area.width;
-        const height = combine ? width * ratio : area.height;
-        const item = { index, x: area.x + (area.width - width) / 2, y: cursor, width, height };
+        const width = fixedPaper ? Math.min(area.width, area.height / ratio) : area.width;
+        const height = fixedPaper ? width * ratio : area.height;
+        const itemY = combine
+            ? cursor
+            : (fixedPaper ? area.y + (area.height - height) / 2 : cursor);
+        const item = { index, x: area.x + (area.width - width) / 2, y: itemY, width, height };
         item.style = boxStyle(item, sheet);
         sheet.items.push(item);
         cursor += height;
@@ -289,6 +354,8 @@ async function processPages(pages, sheets, onProgress, shouldCancel) {
 
 module.exports = {
     PAPER,
+    LAYOUT_MODES,
+    resolveLayoutMode,
     DEFAULT_MARGINS,
     MAX_MARGIN,
     getImageInfo,

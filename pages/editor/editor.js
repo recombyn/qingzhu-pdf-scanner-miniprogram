@@ -1,11 +1,21 @@
 const ad = require('../../utils/ad');
 const auth = require('../../utils/auth');
 const config = require('../../utils/config');
+const convertQueue = require('../../utils/convert-queue');
 const filesStore = require('../../utils/files');
 const fileFilter = require('../../utils/file-filter');
 const scanPages = require('../../utils/scan-pages');
 const documentScan = require('../../utils/document-scan');
 const pdfClient = require('../../utils/pdf-client');
+
+const EDIT_ACTIONS = [
+    { key: 'to-word', label: '转 Word', icon: '/assets/icons/edit-word.svg' },
+    { key: 'to-excel', label: '转 Excel', icon: '/assets/icons/edit-excel.svg' },
+    { key: 'crop', label: '切边与滤镜', icon: '/assets/icons/edit-crop.svg' },
+    { key: 'watermark', label: '添加水印', icon: '/assets/icons/edit-watermark.svg' },
+    { key: 'compress', label: 'PDF 压缩', icon: '/assets/icons/edit-compress.svg' },
+    { key: 'pages', label: '页面调整', icon: '/assets/icons/edit-pages.svg' },
+];
 
 const FILTERS = [
     { key: 'original', label: '原图', style: 'none' },
@@ -24,6 +34,13 @@ Page({
         previewMode: 'single',
         singleScan: false,
         combine: false,
+        layoutMode: 'source',
+        layoutModeLabel: '跟随原图',
+        layoutModes: scanPages.LAYOUT_MODES,
+        editActions: EDIT_ACTIONS,
+        layoutSheetVisible: false,
+        previewSheetVisible: false,
+        editSheetVisible: false,
         scrollTarget: '',
         photoReady: false,
         marginOpen: false,
@@ -140,7 +157,8 @@ Page({
             });
         });
         const safeIndex = Math.max(0, Math.min(currentIndex, decorated.length - 1));
-        const sheets = scanPages.layoutPages(decorated, this.data.combine);
+        const activeLayout = this.data.layoutMode || (this.data.combine ? 'a4-combine' : 'source');
+        const sheets = scanPages.layoutPages(decorated, activeLayout);
         const sheetIndex = sheets.findIndex(sheet => sheet.items.some(item => item.index === safeIndex));
         this.setData({
             sheets,
@@ -236,7 +254,8 @@ Page({
     },
 
     previewMargins(margins) {
-        const sheets = scanPages.layoutPages(this.pagesWithMargins(margins, false), this.data.combine);
+        const activeLayout = this.data.layoutMode || (this.data.combine ? 'a4-combine' : 'source');
+        const sheets = scanPages.layoutPages(this.pagesWithMargins(margins, false), activeLayout);
         this.setData({ draftMargins: margins, draftSheet: sheets[this.data.sheetIndex] });
     },
 
@@ -268,16 +287,222 @@ Page({
         this.setData({ marginOpen: false }, () => this.focusSheet());
     },
 
-    onToggleLayout() {
-        this.setData({ combine: !this.data.combine });
+    onNoop() {},
+
+    onCloseSheets() {
+        this.setData({
+            layoutSheetVisible: false,
+            previewSheetVisible: false,
+            editSheetVisible: false,
+        });
+    },
+
+    onOpenLayoutSheet() {
+        if (this.data.processing) return;
+        this.setData({
+            layoutSheetVisible: true,
+            previewSheetVisible: false,
+            editSheetVisible: false,
+        });
+    },
+
+    onSelectLayoutMode(event) {
+        const key = event.currentTarget.dataset.mode;
+        const preset = scanPages.resolveLayoutMode(key);
+        this.setData({
+            layoutMode: preset.key,
+            layoutModeLabel: preset.label,
+            combine: !!preset.combine,
+            layoutSheetVisible: false,
+        });
         this.syncPages(this.data.pages, this.data.currentIndex);
         this.focusSheet();
+    },
+
+    onToggleLayout() {
+        const nextKey = this.data.combine ? 'source' : 'a4-combine';
+        const preset = scanPages.resolveLayoutMode(nextKey);
+        this.setData({
+            layoutMode: preset.key,
+            layoutModeLabel: preset.label,
+            combine: !!preset.combine,
+        });
+        this.syncPages(this.data.pages, this.data.currentIndex);
+        this.focusSheet();
+    },
+
+    onOpenPreviewSheet() {
+        if (this.data.processing) return;
+        this.setData({
+            previewSheetVisible: true,
+            layoutSheetVisible: false,
+            editSheetVisible: false,
+        });
+    },
+
+    onSelectPreviewMode(event) {
+        const mode = event.currentTarget.dataset.mode;
+        this.setData({ previewSheetVisible: false });
+        if (mode === 'wechat') {
+            if (!this.data.pages.length) return;
+            const current = (this.data.currentPage && this.data.currentPage.displayPath)
+                || this.data.pages[0].displayPath;
+            wx.previewImage({
+                current,
+                urls: this.data.pages.map(function (page) { return page.displayPath; }),
+            });
+            return;
+        }
+        if (mode === 'single' || mode === 'grid') {
+            this.setData({ previewMode: mode }, () => this.focusSheet());
+        }
     },
 
     onTogglePreviewMode() {
         this.setData({
             previewMode: this.data.previewMode === 'single' ? 'grid' : 'single',
         }, () => this.focusSheet());
+    },
+
+    onOpenEditSheet() {
+        if (this.data.processing) return;
+        this.setData({
+            editSheetVisible: true,
+            layoutSheetVisible: false,
+            previewSheetVisible: false,
+        });
+    },
+
+    onEditSheetAction(event) {
+        const action = event.currentTarget.dataset.action;
+        this.setData({ editSheetVisible: false });
+        if (action === 'crop') {
+            this.onEnterEditMode();
+            return;
+        }
+        if (action === 'pages') {
+            this.setData({ previewMode: 'grid' });
+            return;
+        }
+        if (action === 'to-word') {
+            this.runCloudDocumentTool({
+                mode: 'ocr',
+                category: '扫描转Word',
+                outputFormat: 'docx',
+                duhuiOptions: { ocrMode: 'auto', ocrLanguage: 'zh-CN' },
+            });
+            return;
+        }
+        if (action === 'to-excel') {
+            this.runCloudDocumentTool({
+                mode: 'ocr-excel',
+                category: '扫描转Excel',
+                outputFormat: 'xlsx',
+                duhuiOptions: { ocrMode: 'auto', ocrLanguage: 'zh-CN' },
+            });
+            return;
+        }
+        if (action === 'compress') {
+            this.runCloudDocumentTool({
+                mode: 'compress',
+                category: 'PDF压缩',
+                outputFormat: 'pdf',
+                duhuiOptions: { compressionLevel: 'high' },
+            });
+            return;
+        }
+        if (action === 'watermark') {
+            wx.showModal({
+                title: '添加文字水印',
+                editable: true,
+                placeholderText: '请输入水印文字（最多 15 字）',
+                success: (result) => {
+                    if (!result.confirm) return;
+                    const text = String(result.content || '').trim().slice(0, 15);
+                    if (!text) {
+                        wx.showToast({ title: '请输入水印文字', icon: 'none' });
+                        return;
+                    }
+                    this.runCloudDocumentTool({
+                        mode: 'watermark',
+                        category: '批量水印',
+                        outputFormat: 'pdf',
+                        duhuiOptions: {
+                            watermarkText: text,
+                            watermarkLayout: 'tiled',
+                            watermarkOpacityPercent: 25,
+                        },
+                    });
+                },
+            });
+        }
+    },
+
+    async runCloudDocumentTool(taskConfig) {
+        if (this.data.processing || !this.data.pages.length) return;
+        try {
+            await auth.requireLogin({ type: 'tab', url: '/pages/files/files' });
+            await this.requestExportAccess();
+        } catch (error) {
+            if (error && !error.cancelled) {
+                wx.showToast({ title: error.message || '请先完成授权', icon: 'none' });
+            }
+            return;
+        }
+
+        const notifySubscribed = await convertQueue.requestNotifyPermission();
+        this.cancelRequested = false;
+        this.startProcessing('正在准备页面...', 15);
+        try {
+            const total = this.data.pages.length;
+            const processed = await scanPages.processPages(
+                this.data.pages,
+                this.data.sheets,
+                (current) => {
+                    this.setData({
+                        processingPercent: Math.min(88, Math.round((current / total) * 70) + 15),
+                        processingText: '正在准备页面 (' + current + '/' + total + ')...',
+                    });
+                },
+                () => this.cancelRequested
+            );
+            this.stopProcessing();
+            if (this.cancelRequested) return;
+
+            const baseName = safeDocBaseName(this.data.docTitle);
+            const uploadFiles = processed.map(function (page, index) {
+                return { name: 'scan-' + (index + 1) + '.jpg', path: page.path };
+            });
+            convertQueue.enqueue({
+                mode: taskConfig.mode,
+                title: taskConfig.category + ' · ' + baseName,
+                category: taskConfig.category,
+                sourceName: baseName + '.' + taskConfig.outputFormat,
+                outputFormat: taskConfig.outputFormat,
+                runner: function () {
+                    return pdfClient.convertMany(uploadFiles, {
+                        name: baseName,
+                        title: taskConfig.category + ' · ' + baseName,
+                        category: taskConfig.category,
+                        sourceFormat: 'img',
+                        outputFormat: taskConfig.outputFormat,
+                        duhuiOptions: taskConfig.duhuiOptions || {},
+                        async: true,
+                        notifySubscribed,
+                    });
+                },
+            });
+            wx.showToast({
+                title: notifySubscribed ? '已提交云端处理，完成后微信通知您' : '已提交云端处理，稍后在“文件”查看',
+                icon: 'none',
+                duration: 2400,
+            });
+        } catch (error) {
+            this.stopProcessing();
+            if (error && !error.cancelled) {
+                wx.showToast({ title: error.message || '文档处理失败', icon: 'none' });
+            }
+        }
     },
 
     onSelectGridPage(event) {
@@ -619,13 +844,14 @@ Page({
                 path: page.path,
             };
         });
+        const activePreset = scanPages.resolveLayoutMode(this.data.layoutMode || (this.data.combine ? 'a4-combine' : 'source'));
         const converted = await pdfClient.convertMany(uploadFiles, {
             name: safeDocBaseName(this.data.docTitle),
             title: safeDocBaseName(this.data.docTitle),
             category: '文档扫描',
             sourceFormat: 'jpg',
             outputFormat: 'pdf',
-            duhuiOptions: { scanSheets: true },
+            duhuiOptions: { scanSheets: true, paperWidthMm: activePreset.paper.width },
         });
         const first = converted.files[0];
         if (!first) throw new Error('云端未返回 PDF 文件');

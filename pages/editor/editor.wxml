@@ -24,8 +24,8 @@
                     <view class="margin-icon"></view>
                     <text>图片边距</text>
                 </view>
-                <view class="layout-switch" bindtap="onToggleLayout" hover-class="icon-hover">
-                    <text>{{combine ? 'A4 拼页' : '一图一页'}}</text>
+                <view class="layout-switch" bindtap="onOpenLayoutSheet" hover-class="icon-hover">
+                    <text>{{layoutModeLabel}}</text>
                     <view class="mode-caret"></view>
                 </view>
                 <view class="subbar-icon-btn" bindtap="onShareDocument" hover-class="icon-hover">
@@ -81,7 +81,7 @@
 
         <view wx:if="{{marginOpen}}" class="margin-panel">
             <view class="margin-heading">
-                <text>第 {{sheetIndex + 1}} 页 · {{combine ? 'A4 拼页' : '随图高度'}}</text>
+                <text>第 {{sheetIndex + 1}} 页 · {{layoutModeLabel}}</text>
                 <text class="margin-reset" bindtap="onResetMargins">恢复默认</text>
             </view>
             <view class="margin-sides">
@@ -102,7 +102,7 @@
             </view>
         </view>
         <view wx:else class="preview-bottom-bar">
-            <view class="preview-mode-btn" bindtap="onTogglePreviewMode" hover-class="icon-hover">
+            <view class="preview-mode-btn" bindtap="onOpenPreviewSheet" hover-class="icon-hover">
                 <text>{{previewMode === 'single' ? '普通预览' : '网格预览'}}</text>
                 <view class="mode-caret"></view>
             </view>
@@ -113,7 +113,7 @@
                 <view class="bottom-icon-btn" bindtap="onShareDocument" hover-class="icon-hover">
                     <image src="/assets/icons/editor-share.svg" mode="aspectFit"></image>
                 </view>
-                <view class="bottom-icon-btn" bindtap="onEnterEditMode" hover-class="icon-hover">
+                <view class="bottom-icon-btn" bindtap="onOpenEditSheet" hover-class="icon-hover">
                     <image src="/assets/icons/editor-edit.svg" mode="aspectFit"></image>
                 </view>
                 <view class="bottom-icon-btn" bindtap="onDownloadTap" hover-class="icon-hover">
@@ -201,6 +201,102 @@
         bind:select="onAddSourceSelect"
         bind:close="onCloseAddSheet"
     ></source-sheet>
+
+    <!-- 页面尺寸与排版弹窗 -->
+    <view wx:if="{{layoutSheetVisible}}" class="editor-sheet-backdrop" bindtap="onCloseSheets">
+        <view class="editor-sheet editor-sheet-cards" catchtap="onNoop">
+            <view class="editor-sheet-header">
+                <text class="editor-sheet-title">页面尺寸与排版</text>
+                <view class="editor-sheet-close" bindtap="onCloseSheets">×</view>
+            </view>
+            <view class="editor-sheet-card-list">
+                <view
+                    class="editor-sheet-card"
+                    hover-class="editor-sheet-card-hover"
+                    wx:for="{{layoutModes}}"
+                    wx:key="key"
+                    data-mode="{{item.key}}"
+                    bindtap="onSelectLayoutMode"
+                >
+                    <view class="editor-sheet-card-copy">
+                        <text class="editor-sheet-card-title">{{item.label}}</text>
+                        <text class="editor-sheet-card-desc">{{item.desc}}</text>
+                    </view>
+                    <text wx:if="{{layoutMode === item.key}}" class="editor-sheet-check">✓</text>
+                </view>
+            </view>
+        </view>
+    </view>
+
+    <!-- 切换预览方式弹窗 -->
+    <view wx:if="{{previewSheetVisible}}" class="editor-sheet-backdrop" bindtap="onCloseSheets">
+        <view class="editor-sheet editor-sheet-cards" catchtap="onNoop">
+            <view class="editor-sheet-header">
+                <text class="editor-sheet-title">切换预览方式</text>
+                <view class="editor-sheet-close" bindtap="onCloseSheets">×</view>
+            </view>
+            <view class="editor-sheet-card-list">
+                <view
+                    class="editor-sheet-card"
+                    hover-class="editor-sheet-card-hover"
+                    data-mode="single"
+                    bindtap="onSelectPreviewMode"
+                >
+                    <view class="editor-sheet-card-copy">
+                        <text class="editor-sheet-card-title">普通预览</text>
+                        <text class="editor-sheet-card-desc">逐页连续预览，真实展示纸张尺寸与边距效果</text>
+                    </view>
+                    <text wx:if="{{previewMode === 'single'}}" class="editor-sheet-check">✓</text>
+                </view>
+                <view
+                    class="editor-sheet-card"
+                    hover-class="editor-sheet-card-hover"
+                    data-mode="grid"
+                    bindtap="onSelectPreviewMode"
+                >
+                    <view class="editor-sheet-card-copy">
+                        <text class="editor-sheet-card-title">网格预览</text>
+                        <text class="editor-sheet-card-desc">统一高度宫格浏览，快速调整页序与删除页面</text>
+                    </view>
+                    <text wx:if="{{previewMode === 'grid'}}" class="editor-sheet-check">✓</text>
+                </view>
+                <view
+                    class="editor-sheet-card"
+                    hover-class="editor-sheet-card-hover"
+                    data-mode="wechat"
+                    bindtap="onSelectPreviewMode"
+                >
+                    <view class="editor-sheet-card-copy">
+                        <text class="editor-sheet-card-title">微信默认预览</text>
+                        <text class="editor-sheet-card-desc">微信自带全屏看图预览，支持双指放大查看细节</text>
+                    </view>
+                </view>
+            </view>
+        </view>
+    </view>
+
+    <!-- 编辑菜单弹窗 -->
+    <view wx:if="{{editSheetVisible}}" class="editor-sheet-backdrop" bindtap="onCloseSheets">
+        <view class="editor-sheet editor-sheet-menu" catchtap="onNoop">
+            <view class="editor-sheet-header editor-sheet-header-muted">
+                <text class="editor-sheet-title">编辑</text>
+                <view class="editor-sheet-close" bindtap="onCloseSheets">×</view>
+            </view>
+            <view class="editor-menu-list">
+                <view
+                    class="editor-menu-row"
+                    hover-class="editor-menu-row-hover"
+                    wx:for="{{editActions}}"
+                    wx:key="key"
+                    data-action="{{item.key}}"
+                    bindtap="onEditSheetAction"
+                >
+                    <image class="editor-menu-icon" src="{{item.icon}}" mode="aspectFit"></image>
+                    <text class="editor-menu-label">{{item.label}}</text>
+                </view>
+            </view>
+        </view>
+    </view>
 
     <view wx:if="{{processing}}" class="processing-mask">
         <view class="scan-flow-icons">

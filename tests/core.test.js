@@ -194,10 +194,20 @@ test('editor provides document preview, dark 8-handle crop editor, 5 filters and
     assert.match(markup, /普通预览/);
     assert.doesNotMatch(markup, /swiper|onPrintDocument/);
     assert.equal(require('../utils/pdf-tool-registry').getTool('print'), null);
-    assert.match(markup, /onToggleLayout/);
+    assert.match(markup, /onOpenLayoutSheet/);
+    assert.match(markup, /onOpenPreviewSheet/);
+    assert.match(markup, /onOpenEditSheet/);
+    assert.match(markup, /页面尺寸与排版/);
+    assert.match(markup, /切换预览方式/);
+    assert.match(markup, /微信默认预览/);
     assert.match(markup, /bindscroll="onPaperScroll"/);
     assert.match(markup, /编辑图片/);
-    assert.match(markup, /onEnterEditMode/);
+    assert.match(script, /onEnterEditMode/);
+    ['edit-crop.svg', 'edit-pages.svg', 'edit-word.svg', 'edit-excel.svg', 'edit-watermark.svg', 'edit-compress.svg'].forEach(function (icon) {
+        const iconPath = path.join(root, 'assets/icons', icon);
+        assert.ok(fs.existsSync(iconPath), icon);
+        assert.doesNotMatch(fs.readFileSync(iconPath, 'utf8'), /<text\b/i, icon);
+    });
     assert.match(markup, /onCropTouchStart/);
     assert.match(markup, /onCropTouchMove/);
     assert.match(markup, /选择全部/);
@@ -358,6 +368,16 @@ test('A4 layout defaults to zero margins, fits exact heights, and respects edits
     const tall = layoutPages([{ width: 100, height: 500 }], true)[0];
     assert.equal(tall.items[0].height, tall.area.height);
     assert.equal(tall.items[0].y, tall.area.y);
+
+    // 统一支持 A4 / A3 / A5 单页居中排版
+    const a4Sheet = layoutPages([a], 'a4')[0];
+    assert.equal(a4Sheet.paperWidthMm, 210);
+    assert.equal(a4Sheet.height, 2079);
+    assert.ok(a4Sheet.items[0].y > 0, 'square/landscape image centered vertically on A4');
+    const a3Sheet = layoutPages([a], 'a3')[0];
+    assert.equal(a3Sheet.paperWidthMm, 297);
+    const a5Sheet = layoutPages([a], 'a5')[0];
+    assert.equal(a5Sheet.paperWidthMm, 148);
 });
 
 test('PDF sheets and JPG share the portrait layout without padding the intermediate crop', async (t) => {

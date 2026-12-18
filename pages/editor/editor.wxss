@@ -758,3 +758,145 @@
     from { left: 16%; }
     to { left: 86%; }
 }
+
+/* Bottom Sheets (Layout / Preview Mode / Edit Menu) */
+.editor-sheet-backdrop {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 90;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    background: rgba(15, 23, 19, 0.45);
+}
+
+.editor-sheet {
+    overflow: hidden;
+    border-radius: 28rpx 28rpx 0 0;
+    background: #FFFFFF;
+    padding-bottom: env(safe-area-inset-bottom);
+}
+
+.editor-sheet-cards {
+    background: #F4F5F7;
+}
+
+.editor-sheet-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 30rpx 32rpx 24rpx;
+    background: #FFFFFF;
+}
+
+.editor-sheet-header-muted {
+    background: #F6F7F8;
+}
+
+.editor-sheet-title {
+    color: #1A2620;
+    font-size: 32rpx;
+    font-weight: 500;
+}
+
+.editor-sheet-close {
+    display: flex;
+    width: 52rpx;
+    height: 52rpx;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #E6E9E8;
+    color: #69756E;
+    font-size: 32rpx;
+    line-height: 1;
+}
+
+.editor-sheet-card-list {
+    max-height: 70vh;
+    overflow-y: auto;
+    padding: 20rpx 24rpx 28rpx;
+}
+
+.editor-sheet-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18rpx;
+    padding: 28rpx 28rpx;
+    border-radius: 18rpx;
+    background: #FFFFFF;
+}
+
+.editor-sheet-card:last-child {
+    margin-bottom: 0;
+}
+
+.editor-sheet-card-hover {
+    background: #F0F7F3;
+}
+
+.editor-sheet-card-copy {
+    flex: 1;
+    min-width: 0;
+    padding-right: 20rpx;
+}
+
+.editor-sheet-card-title {
+    display: block;
+    color: #1A2620;
+    font-size: 30rpx;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.editor-sheet-card-desc {
+    display: block;
+    margin-top: 8rpx;
+    color: #8A948E;
+    font-size: 23rpx;
+    line-height: 1.4;
+}
+
+.editor-sheet-check {
+    flex: none;
+    color: #25B380;
+    font-size: 36rpx;
+    font-weight: 600;
+}
+
+.editor-menu-list {
+    padding: 6rpx 0 14rpx;
+    background: #FFFFFF;
+}
+
+.editor-menu-row {
+    display: flex;
+    height: 108rpx;
+    align-items: center;
+    padding: 0 36rpx;
+    border-bottom: 1rpx solid #F0F3F1;
+}
+
+.editor-menu-row:last-child {
+    border-bottom: 0;
+}
+
+.editor-menu-row-hover {
+    background: #F5F9F7;
+}
+
+.editor-menu-icon {
+    width: 40rpx;
+    height: 40rpx;
+    flex: none;
+}
+
+.editor-menu-label {
+    margin-left: 24rpx;
+    color: #1E2B24;
+    font-size: 30rpx;
+}
