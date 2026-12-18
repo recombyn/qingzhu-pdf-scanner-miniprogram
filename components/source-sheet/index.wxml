@@ -30,22 +30,24 @@
                 <text class="local-back local-placeholder">返回</text>
             </view>
             <scroll-view wx:if="{{localFiles.length}}" scroll-y class="local-list">
-                <view
-                    class="local-row"
-                    wx:for="{{localFiles}}"
-                    wx:key="id"
-                    data-id="{{item.id}}"
-                    bindtap="onSelectLocalFile"
-                    hover-class="local-row-hover"
-                >
-                    <view class="local-ext">
-                        <image class="local-ext-icon" src="{{item.icon}}" mode="aspectFit"></image>
+                <view class="local-list-inner">
+                    <view
+                        class="local-row"
+                        wx:for="{{localFiles}}"
+                        wx:key="id"
+                        data-id="{{item.id}}"
+                        bindtap="onSelectLocalFile"
+                        hover-class="local-row-hover"
+                    >
+                        <view class="local-ext">
+                            <image class="local-ext-icon" src="{{item.icon}}" mode="aspectFit"></image>
+                        </view>
+                        <view class="local-copy">
+                            <text class="local-name">{{item.name}}</text>
+                            <text class="local-meta">{{item.sizeText}}</text>
+                        </view>
+                        <text class="local-pick">选择</text>
                     </view>
-                    <view class="local-copy">
-                        <text class="local-name">{{item.name}}</text>
-                        <text class="local-meta">{{item.sizeText}}</text>
-                    </view>
-                    <text class="local-pick">选择</text>
                 </view>
             </scroll-view>
             <view wx:else class="local-empty">
