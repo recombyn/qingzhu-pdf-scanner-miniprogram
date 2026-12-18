@@ -22,12 +22,4 @@
             <view class="row-arrow"></view>
         </view>
     </view>
-
-    <view wx:if="{{signedIn}}" class="settings-card logout-card">
-        <view
-            class="logout-button {{loggingOut ? 'logout-disabled' : ''}}"
-            catchtap="onLogout"
-        >{{loggingOut ? '正在退出…' : '退出登录'}}</view>
-    </view>
-    <text wx:else class="signed-out-tip">当前没有可退出的登录状态</text>
 </view>

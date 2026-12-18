@@ -1,18 +1,14 @@
 const preferences = require('../../utils/preferences');
-const auth = require('../../utils/auth');
 
 Page({
     data: {
         addToAlbum: preferences.isAddToAlbumEnabled(),
-        signedIn: false,
-        loggingOut: false,
     },
 
     onShow() {
         this.setData({
             addToAlbum: preferences.isAddToAlbumEnabled(),
         });
-        this.restoreSession();
     },
 
     onAlbumToggle(event) {
@@ -53,39 +49,6 @@ Page({
             title: '个人信息与权限',
             content: '头像、昵称和青竹用户编号保存在青竹云端用户服务；本机仅缓存登录状态、偏好设置与本地文件记录。相机与相册权限由微信系统管理。',
             showCancel: false,
-        });
-    },
-
-    async restoreSession() {
-        const response = await auth.getSession();
-        this.setData({ signedIn: !!(response && response.data) });
-    },
-
-    async onLogout() {
-        if (this.data.loggingOut) return;
-        const confirmed = await new Promise(function (resolve) {
-            wx.showModal({
-                title: '退出登录',
-                content: '退出后不会删除你本地已保存的 PDF 文件，需要同步资料时可重新登录。',
-                success(result) { resolve(!!result.confirm); },
-                fail() { resolve(false); },
-            });
-        });
-        if (!confirmed) return;
-        this.setData({ loggingOut: true });
-        const response = await auth.signOut();
-        this.setData({ loggingOut: false });
-        if (response.error) {
-            wx.showToast({ title: response.error.message || '退出登录失败', icon: 'none' });
-            return;
-        }
-        this.setData({ signedIn: false });
-        wx.showToast({ title: '已退出登录', icon: 'success' });
-        wx.navigateBack({
-            delta: 1,
-            fail() {
-                wx.switchTab({ url: '/pages/mine/mine' });
-            },
         });
     },
 });

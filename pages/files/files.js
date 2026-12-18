@@ -2,6 +2,7 @@ const orderApi = require('../../utils/order-api');
 const fileFilter = require('../../utils/file-filter');
 const auth = require('../../utils/auth');
 const loginFlow = require('../../utils/login-flow');
+const convertQueue = require('../../utils/convert-queue');
 
 function pad(value) {
     return String(value).padStart(2, '0');
@@ -59,6 +60,7 @@ Page({
     data: {
         state: 'loading',
         orders: [],
+        runningTasks: [],
         errorText: '',
         retentionDays: 5,
         busy: false,
@@ -66,10 +68,21 @@ Page({
     },
 
     onLoad() {
-        this.setData({ skeletonRows: computeSkeletonRows() });
+        this.setData({
+            skeletonRows: computeSkeletonRows(),
+            runningTasks: convertQueue.getRunningTasks(),
+        });
+        this._unsubscribeQueue = convertQueue.subscribe((snapshot) => {
+            this.syncRunningTasks(this._serverRunningTasks || []);
+            if (snapshot.event && (snapshot.event.type === 'done' || snapshot.event.type === 'accepted') && auth.isSignedIn()) {
+                this.loadFiles({ silent: true });
+            }
+        });
     },
 
     onShow() {
+        convertQueue.clearUnread();
+        this.syncRunningTasks(this._serverRunningTasks || []);
         if (!auth.isSignedIn()) {
             loginFlow.redirectToLogin({ type: 'tab', url: '/pages/files/files' });
             return;
@@ -77,24 +90,61 @@ Page({
         this.loadFiles();
     },
 
+    onHide() {
+        this.stopPolling();
+    },
+
     onPullDownRefresh() {
         this.loadFiles().finally(function () { wx.stopPullDownRefresh(); });
     },
 
     onUnload() {
+        this.stopPolling();
+        if (typeof this._unsubscribeQueue === 'function') {
+            this._unsubscribeQueue();
+            this._unsubscribeQueue = null;
+        }
         if (this.data.busy) wx.hideLoading();
     },
 
-    async loadFiles() {
-        this.setData({ state: 'loading', errorText: '' });
+    stopPolling() {
+        if (this._pollTimer) {
+            clearTimeout(this._pollTimer);
+            this._pollTimer = null;
+        }
+    },
+
+    syncRunningTasks(serverTasks) {
+        const remote = (Array.isArray(serverTasks) ? serverTasks : []).map(function (task) {
+            return Object.assign({}, task, {
+                createdText: task.createdText || formatDate(task.createdAt),
+            });
+        });
+        this._serverRunningTasks = remote;
+        const local = convertQueue.getRunningTasks();
+        this.setData({ runningTasks: remote.concat(local) });
+    },
+
+    async loadFiles(options) {
+        const silent = !!(options && options.silent);
+        if (!silent || !this.data.orders.length) {
+            this.setData({ state: 'loading', errorText: '' });
+        }
         try {
             const result = await orderApi.listOrders();
             const orders = result.orders.map(decorate);
+            this.syncRunningTasks(result.runningTasks || []);
             this.setData({
                 state: orders.length ? 'ready' : 'empty',
                 orders,
                 retentionDays: result.retentionDays,
             });
+            this.stopPolling();
+            if ((result.runningTasks || []).length) {
+                this._pollTimer = setTimeout(() => {
+                    this.loadFiles({ silent: true });
+                }, 3500);
+            }
         } catch (error) {
             if (error && (error.statusCode === 401 || error.code === 'LOGIN_REQUIRED')) {
                 await auth.signOut();

@@ -4,6 +4,7 @@ const auth = require('../../utils/auth');
 const orderApi = require('../../utils/order-api');
 const filesStore = require('../../utils/files');
 const fileFilter = require('../../utils/file-filter');
+const convertQueue = require('../../utils/convert-queue');
 
 const RECENT_LIMIT = 6;
 
@@ -72,6 +73,18 @@ Page({
 
     onLoad() {
         this.setData(navigationMetrics());
+        this._unsubscribeQueue = convertQueue.subscribe((snapshot) => {
+            if (snapshot.event && snapshot.event.type === 'done') {
+                this.loadRecentFiles();
+            }
+        });
+    },
+
+    onUnload() {
+        if (typeof this._unsubscribeQueue === 'function') {
+            this._unsubscribeQueue();
+            this._unsubscribeQueue = null;
+        }
     },
 
     onShow() {

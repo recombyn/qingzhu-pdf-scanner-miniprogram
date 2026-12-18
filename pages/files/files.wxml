@@ -1,10 +1,29 @@
 <view class="files-page">
     <view class="retention-notice">
         <text class="notice-icon">i</text>
-        <text>文件记录仅保留 {{retentionDays}} 天，请尽早提取文件</text>
+        <text>文件记录仅保留 {{retentionDays}} 天，请及时分享或保存</text>
     </view>
 
-    <view wx:if="{{state === 'loading'}}" class="file-skeleton" aria-hidden="true">
+    <view wx:if="{{runningTasks.length}}" class="running-task-list">
+        <view class="order-card task-card" wx:for="{{runningTasks}}" wx:key="id">
+            <view class="order-heading">
+                <text class="order-title">{{item.title}}</text>
+                <view class="task-status-pill">
+                    <view class="task-status-dot"></view>
+                    <text>转换中</text>
+                </view>
+            </view>
+            <view class="task-hint-row">
+                <text>{{item.statusText}}</text>
+            </view>
+            <view class="order-meta">
+                <text>提交：{{item.createdText}}</text>
+                <text class="task-category-tag">{{item.category}}</text>
+            </view>
+        </view>
+    </view>
+
+    <view wx:if="{{state === 'loading' && !runningTasks.length}}" class="file-skeleton" aria-hidden="true">
         <view class="skeleton-card" wx:for="{{skeletonRows}}" wx:key="*this">
             <view class="skeleton-heading">
                 <view class="skeleton-line skeleton-title"></view>
@@ -19,10 +38,6 @@
             </view>
             <view class="skeleton-meta">
                 <view class="skeleton-line skeleton-date"></view>
-                <view class="skeleton-line skeleton-count"></view>
-            </view>
-            <view class="skeleton-footer">
-                <view class="skeleton-line skeleton-expiry"></view>
                 <view class="skeleton-actions">
                     <view class="skeleton-button"></view>
                     <view class="skeleton-button skeleton-button-primary"></view>
@@ -38,20 +53,17 @@
         <view class="retry-button" bindtap="loadFiles">重新加载</view>
     </view>
 
-    <view wx:elif="{{state === 'empty'}}" class="state-block empty-state">
+    <view wx:elif="{{state === 'empty' && !runningTasks.length}}" class="state-block empty-state">
         <image class="state-illustration" src="/assets/images/empty-files.png" mode="aspectFit"></image>
         <text class="state-title">暂无文件</text>
-        <text class="state-text">扫描文档或转换处理后，可在这里提取文件</text>
+        <text class="state-text">扫描或转换文档后，可在这里打开和分享文件</text>
     </view>
 
     <view wx:else class="order-list">
         <view class="order-card" wx:for="{{orders}}" wx:key="id">
             <view class="order-heading">
-                <view class="order-title-wrap">
-                    <text class="order-title">{{item.title}}</text>
-                    <text class="order-category">{{item.category}}</text>
-                </view>
-                <text class="order-status">可提取</text>
+                <text class="order-title">{{item.title}}</text>
+                <text wx:if="{{item.category}}" class="order-category">{{item.category}}</text>
             </view>
 
             <view class="doc-list">
@@ -76,13 +88,9 @@
 
             <view class="order-meta">
                 <text>创建：{{item.createdText}}</text>
-                <text>{{item.fileCount}} 个文件</text>
-            </view>
-            <view class="order-footer">
-                <text class="expiry">保留至 {{item.expiresText}}</text>
                 <view class="order-actions">
                     <view class="preview-action" data-id="{{item.id}}" bindtap="onPreview">打开</view>
-                    <view class="save-action" data-id="{{item.id}}" bindtap="onExtract">提取文件</view>
+                    <view class="share-action" data-id="{{item.id}}" bindtap="onShare">分享</view>
                 </view>
             </view>
         </view>

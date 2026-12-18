@@ -1,8 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect x="14" y="8" width="36" height="48" rx="6" fill="#49A373"/>
-  <rect x="20" y="14" width="24" height="16" rx="3" fill="#FFFFFF"/>
-  <circle cx="26" cy="20" r="2.2" fill="#49A373"/>
-  <path d="M22 28l5-5 4 4 3-3 5 4H22Z" fill="#7CC99C"/>
-  <rect x="20" y="34" width="24" height="16" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
-  <path d="M25 40h14M25 45h10" stroke="#49A373" stroke-width="2.4" stroke-linecap="round"/>
+  <defs>
+    <linearGradient id="bg" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3ED4C4"/>
+      <stop offset="1" stop-color="#1A9F92"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="16" y1="34" x2="48" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.56"/>
+      <stop offset="1" stop-color="#C9FAF3" stop-opacity="0.28"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="48" height="48" rx="7.5" fill="url(#bg)"/>
+  <rect x="17" y="15" width="30" height="16" rx="3" fill="#FFFFFF" fill-opacity="0.92"/>
+  <circle cx="24" cy="21" r="2.2" fill="#2BB2A4"/>
+  <path d="M20 28.5l6.5-6 4.5 4.2 3.5-3.2 5.5 5H20Z" fill="#2BB2A4"/>
+  <rect x="17" y="34" width="30" height="15" rx="3" fill="url(#glass)" stroke="#FFFFFF" stroke-opacity="0.78" stroke-width="1.4"/>
+  <path d="M23 40h18M23 45h12" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
 </svg>

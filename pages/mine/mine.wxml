@@ -70,6 +70,13 @@
             </view>
         </view>
 
+        <view
+            wx:if="{{authState === 'signed-in'}}"
+            class="logout-bar {{loggingOut ? 'logout-bar-disabled' : ''}}"
+            hover-class="menu-row-hover"
+            bindtap="onLogout"
+        >{{loggingOut ? '正在退出…' : '退出登录'}}</view>
+
         <native-ad spacing="{{20}}"></native-ad>
     </view>
 

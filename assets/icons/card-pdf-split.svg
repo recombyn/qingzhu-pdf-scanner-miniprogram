@@ -1,6 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect x="10" y="14" width="18" height="36" rx="4" fill="#49A373"/>
-  <rect x="36" y="14" width="18" height="36" rx="4" fill="#8CD4AA"/>
-  <path d="M32 10v44" stroke="#49A373" stroke-width="3" stroke-dasharray="5 4" stroke-linecap="round"/>
-  <path d="M15 24h8M15 31h8M41 24h8M41 31h8" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
+  <defs>
+    <linearGradient id="bg" x1="8" y1="10" x2="30" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4FD69C"/>
+      <stop offset="1" stop-color="#22A86F"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="34" y1="10" x2="56" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#9BF2CB" stop-opacity="0.92"/>
+      <stop offset="1" stop-color="#3FC78D" stop-opacity="0.72"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="10" width="20" height="44" rx="4" fill="url(#bg)"/>
+  <rect x="36" y="10" width="20" height="44" rx="4" fill="url(#glass)" stroke="#FFFFFF" stroke-opacity="0.78" stroke-width="1.4"/>
+  <path d="M14 26h8M14 34h6M42 26h8M42 34h6" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M32 8v8M32 22v8M32 36v8M32 50v6" stroke="#28A972" stroke-width="3" stroke-linecap="round"/>
 </svg>

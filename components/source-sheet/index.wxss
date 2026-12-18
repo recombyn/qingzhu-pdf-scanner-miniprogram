@@ -150,8 +150,8 @@
 }
 
 .local-ext-icon {
-    width: 52rpx;
-    height: 52rpx;
+    width: 44rpx;
+    height: 44rpx;
 }
 
 .local-copy {

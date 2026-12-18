@@ -118,7 +118,17 @@ async function convert(file, configOptions) {
         sourceFormat,
         outputFormat,
         options: opts.duhuiOptions || {},
+        async: !!opts.async,
+        notifySubscribed: !!opts.notifySubscribed,
     });
+    if (result && result.accepted) {
+        return {
+            accepted: true,
+            taskId: result.taskId || '',
+            notifyConfigured: !!result.notifyConfigured,
+            files: [],
+        };
+    }
     return saveConvertedResult(result, outputFormat);
 }
 
@@ -164,7 +174,17 @@ async function convertMany(files, configOptions) {
         sourceFormat,
         outputFormat,
         options: opts.duhuiOptions || {},
+        async: !!opts.async,
+        notifySubscribed: !!opts.notifySubscribed,
     });
+    if (result && result.accepted) {
+        return {
+            accepted: true,
+            taskId: result.taskId || '',
+            notifyConfigured: !!result.notifyConfigured,
+            files: [],
+        };
+    }
     return saveConvertedResult(result, outputFormat);
 }
 

@@ -12,6 +12,8 @@ const CLOUD_RUN_SERVICE_NAME = 'express-h18w';
 // 在微信公众平台创建广告位后填写。为空时开发阶段直接放行。
 const REWARDED_AD_UNIT_ID = '';
 const BANNER_AD_UNIT_ID = '';
+// 可选：在微信公众平台申请「文件转换完成通知」订阅消息模板后填写模板 ID。
+const CONVERT_NOTIFY_TEMPLATE_ID = 'cXrkboGQw3ex3x4Jpzt2nbt1u-q5j0P7j-aS-SHu_fg';
 
 module.exports = {
     WECHAT_APPID,
@@ -21,6 +23,7 @@ module.exports = {
     CLOUD_RUN_SERVICE_NAME,
     REWARDED_AD_UNIT_ID,
     BANNER_AD_UNIT_ID,
+    CONVERT_NOTIFY_TEMPLATE_ID,
     FREE_ACCESS_MODE: !REWARDED_AD_UNIT_ID,
     MAX_SCAN_PAGES: 30,
 };

@@ -40,7 +40,7 @@ test('home follows the full-bleed white brand hero + dual primary cards + 4x2 ho
 
     assert.equal(homeConfig.navigationStyle, 'custom');
     assert.equal(homeConfig.navigationBarTextStyle, 'black');
-    assert.doesNotMatch(markup, /class="free-bar"|class="hero-swiper"|class="hot-swiper"|&gt;|class="recent-btn"|brand-mark/);
+    assert.doesNotMatch(markup, /class="free-bar"|class="hero-swiper"|class="hot-swiper"|&gt;|class="recent-btn"|brand-mark|更多文件/);
     assert.match(markup, /class="hero-band"/);
     assert.match(markup, /class="hero-brand-name"/);
     assert.match(markup, /查看更多文档/);
@@ -51,8 +51,9 @@ test('home follows the full-bleed white brand hero + dual primary cards + 4x2 ho
     assert.match(markup, /class="hot-grid"/);
     assert.doesNotMatch(markup, /class="hot-icon-wrap"/);
     assert.match(markup, /最近文件/);
-    assert.match(markup, /更多文件/);
-    assert.match(styles, /\.hero-band\s*\{[^}]*background:\s*#FFFFFF;/);
+    assert.match(markup, /\/assets\/images\/empty-files\.png/);
+    assert.match(markup, /暂无文件/);
+    assert.match(styles, /background:\s*linear-gradient\(180deg, #D8F1E3/);
     assert.match(script, /RECENT_LIMIT = 6/);
     assert.match(script, /\/pages\/tools\/tools/);
     assert.doesNotMatch(script, /\/pages\/capture\/capture/);
@@ -563,11 +564,14 @@ test('Mine and Settings pages match Qingzhu ID photo login, profile setup sheet 
     assert.match(mineMarkup, /open-type="chooseAvatar"/);
     assert.match(mineMarkup, /type="nickname"/);
     assert.match(mineMarkup, /onOpenSettings/);
+    assert.match(mineMarkup, /退出登录/);
     assert.match(mineStyles, /\.profile-hero\s*\{[^}]*background:\s*#FFFFFF;/);
     assert.match(mineStyles, /\.menu-card\s*\{[^}]*border-radius:\s*0;/);
+    assert.match(mineStyles, /\.logout-bar\s*\{/);
     assert.match(mineScript, /auth\.loginWithWechat/);
     assert.match(mineScript, /auth\.updateProfile/);
-    assert.match(settingsMarkup, /退出登录/);
+    assert.match(mineScript, /onLogout/);
+    assert.doesNotMatch(settingsMarkup, /退出登录/);
     assert.equal(appConfig.WECHAT_APPID, 'wx2dfc7670fdf010aa');
     assert.equal(appConfig.CLOUD_RUN_ENV_ID, 'prod-d5gt8fgyk2960411a');
     assert.equal(appConfig.CLOUD_RUN_SERVICE_NAME, 'express-h18w');
@@ -590,6 +594,80 @@ test('PDF tools page routes all conversion and PDF operations exclusively throug
     assert.match(markup, /扫描版 OCR 识别/);
     assert.match(markup, /文档打开密码/);
     assert.match(markup, /水印文字/);
+    assert.doesNotMatch(markup, /<task-banner/);
+    assert.match(script, /convertQueue\.enqueue/);
+    assert.match(script, /notifySubscribed/);
+    assert.match(script, /async:\s*true/);
+    assert.doesNotMatch(script, /wx\.showLoading/);
+});
+
+test('background conversion queue allows leaving the page, updates tab badge, and notifies on completion', async (t) => {
+    const convertQueue = require('../utils/convert-queue');
+    const filesStore = require('../utils/files');
+    const originalWx = global.wx;
+    const originalPages = global.getCurrentPages;
+    const originalAddFile = filesStore.addFile;
+    t.after(() => {
+        global.wx = originalWx;
+        global.getCurrentPages = originalPages;
+        filesStore.addFile = originalAddFile;
+        convertQueue.resetForTest();
+    });
+    convertQueue.resetForTest();
+
+    const badges = [];
+    const modals = [];
+    const opened = [];
+    const savedFiles = [];
+    filesStore.addFile = async (entry) => {
+        savedFiles.push(entry);
+        return entry;
+    };
+    global.getCurrentPages = () => [{ route: 'pages/home/home' }];
+    global.wx = {
+        vibrateShort() {},
+        setTabBarBadge(opts) { badges.push(['set', opts.index, opts.text]); },
+        removeTabBarBadge(opts) { badges.push(['remove', opts.index]); },
+        hideTabBarRedDot() {},
+        showModal(opts) { modals.push(opts); },
+        openDocument(opts) { opened.push([opts.filePath, opts.fileType]); },
+        switchTab() {},
+    };
+
+    let finish;
+    const deferred = new Promise((resolve) => { finish = resolve; });
+    const { task, promise } = convertQueue.enqueue({
+        mode: 'pdf-word',
+        title: 'PDF转Word · 合同.pdf',
+        category: 'PDF转Word',
+        sourceName: '合同.pdf',
+        outputFormat: 'docx',
+        runner: () => deferred,
+    });
+
+    assert.equal(task.status, 'running');
+    assert.equal(convertQueue.getRunningTasks().length, 1);
+    assert.equal(convertQueue.getBannerState().status, 'running');
+
+    finish({
+        files: [{ name: '合同.docx', filePath: 'wxfile://contract.docx', extension: 'docx' }],
+    });
+    await promise;
+
+    assert.equal(convertQueue.getRunningTasks().length, 0);
+    assert.equal(savedFiles.length, 1);
+    assert.equal(savedFiles[0].name, '合同.docx');
+    assert.equal(convertQueue.getBannerState().status, 'done');
+    assert.deepEqual(badges[0], ['set', 2, '1']);
+    assert.equal(modals.length, 1);
+    assert.match(modals[0].content, /合同\.pdf/);
+
+    modals[0].success({ confirm: true });
+    assert.deepEqual(opened, [['wxfile://contract.docx', 'docx']]);
+    assert.equal(convertQueue.getBannerState().visible, false);
+
+    convertQueue.clearUnread();
+    assert.ok(badges.some((entry) => entry[0] === 'remove' && entry[1] === 2));
 });
 
 test('file filter strictly rejects mismatched extensions and oversized files', () => {

@@ -79,9 +79,9 @@
 .tool-label {
     display: block;
     overflow: hidden;
-    color: #26342C;
+    color: #3B4A42;
     font-size: 25rpx;
-    font-weight: 650;
+    font-weight: 500;
     line-height: 1.35;
     text-align: left;
     text-overflow: ellipsis;

@@ -15,6 +15,7 @@ Page({
         navigationHeight: 64,
         authState: initialUser ? 'signed-in' : 'signed-out',
         loggingIn: false,
+        loggingOut: false,
         userId: initialUser && initialUser.id || '',
         displayName: initialUser && initialUser.name || defaultUserName(),
         avatarUrl: initialUser && initialUser.avatarData || DEFAULT_AVATAR,
@@ -218,6 +219,33 @@ Page({
 
     onOpenSettings() {
         wx.navigateTo({ url: '/pages/settings/settings' });
+    },
+
+    async onLogout() {
+        if (this.data.loggingOut || this.data.authState !== 'signed-in') return;
+        const confirmed = await new Promise(function (resolve) {
+            wx.showModal({
+                title: '退出登录',
+                content: '退出后不会删除你本地已保存的 PDF 文件，需要同步资料时可重新登录。',
+                success(result) { resolve(!!result.confirm); },
+                fail() { resolve(false); },
+            });
+        });
+        if (!confirmed) return;
+        this.setData({ loggingOut: true });
+        const response = await auth.signOut();
+        this.setData({ loggingOut: false });
+        if (response.error) {
+            wx.showToast({ title: response.error.message || '退出登录失败', icon: 'none' });
+            return;
+        }
+        this.setData({
+            authState: 'signed-out',
+            userId: '',
+            displayName: defaultUserName(),
+            avatarUrl: DEFAULT_AVATAR,
+        });
+        wx.showToast({ title: '已退出登录', icon: 'success' });
     },
 
     onShareAppMessage() {

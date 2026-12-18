@@ -1,6 +1,6 @@
 const ad = require('../../utils/ad');
 const auth = require('../../utils/auth');
-const filesStore = require('../../utils/files');
+const convertQueue = require('../../utils/convert-queue');
 const fileFilter = require('../../utils/file-filter');
 const pdfClient = require('../../utils/pdf-client');
 const pdfTools = require('../../utils/pdf-tool-registry');
@@ -321,93 +321,99 @@ Page({
             return;
         }
 
-        this.setData({ busy: true });
+        const notifySubscribed = await convertQueue.requestNotifyPermission();
 
+        const title = this.data.title;
+        const outputFormat = this.data.outputFormat;
+        const filesSnapshot = this.data.files.slice();
+        const selectedSnapshot = this.data.selectedFile ? Object.assign({}, this.data.selectedFile) : null;
+        const duhuiOptionsSnapshot = Object.assign({}, this.data.duhuiOptions || {});
+        const supportsOcr = this.data.supportsOcr;
+        const ocrEnabled = this.data.ocrEnabled;
+        const needsPassword = this.data.needsPassword;
+        const passwordValue = String(this.data.passwordText || '').trim();
+        const needsWatermark = this.data.needsWatermark;
+        const watermarkValue = String(this.data.watermarkText || '').trim().slice(0, 15);
 
-        wx.showLoading({
-            title: mode === 'merge' ? '正在合并' : (mode === 'split' || mode === 'extract-pages') ? '正在处理页码' : mode === 'compress' ? '正在压缩' : '正在转换',
-            mask: true,
-        });
-        try {
-            let converted;
-            if (mode === 'merge') {
-                const firstName = this.data.files[0].name.replace(/\.pdf$/i, '') + '-合并';
-                converted = await pdfClient.convertMany(this.data.files, {
+        let sourceName = selectedSnapshot ? selectedSnapshot.name : title;
+        let runner;
+        if (mode === 'merge') {
+            const firstName = filesSnapshot[0].name.replace(/\.pdf$/i, '') + '-合并';
+            sourceName = firstName + '.pdf';
+            runner = function () {
+                return pdfClient.convertMany(filesSnapshot, {
                     name: firstName,
-                    title: this.data.title + ' · ' + firstName,
-                    category: this.data.title,
+                    title: title + ' · ' + firstName,
+                    category: title,
                     sourceFormat: 'pdf',
                     outputFormat: 'pdf',
+                    async: true,
+                    notifySubscribed,
                 });
-            } else if (mode === 'image-pdf') {
-                const firstName = this.data.files[0].name.replace(/\.[a-z0-9]+$/i, '') + '-转PDF';
-                converted = await pdfClient.convertMany(this.data.files, {
+            };
+        } else if (mode === 'image-pdf') {
+            const firstName = filesSnapshot[0].name.replace(/\.[a-z0-9]+$/i, '') + '-转PDF';
+            sourceName = filesSnapshot.length + '张图片转PDF';
+            runner = function () {
+                return pdfClient.convertMany(filesSnapshot, {
                     name: firstName,
-                    title: this.data.title + ' · ' + this.data.files.length + '张图片',
-                    category: this.data.title,
+                    title: title + ' · ' + filesSnapshot.length + '张图片',
+                    category: title,
                     sourceFormat: 'img',
                     outputFormat: 'pdf',
+                    async: true,
+                    notifySubscribed,
                 });
-            } else {
-                const customOptions = Object.assign({}, this.data.duhuiOptions || {});
-                if (normalizedRange) {
-                    customOptions.pageRanges = normalizedRange;
-                }
-                if (this.data.supportsOcr && this.data.ocrEnabled) {
-                    customOptions.ocrMode = 'auto';
-                    customOptions.ocrLanguage = 'zh-CN';
-                }
-                if (this.data.needsPassword) {
-                    customOptions.pdfUserPassword = String(this.data.passwordText || '').trim();
-                    customOptions.pdfPermissions = ['print'];
-                }
-                if (this.data.needsWatermark) {
-                    customOptions.watermarkText = String(this.data.watermarkText || '').trim().slice(0, 15);
-                    customOptions.watermarkLayout = 'tiled';
-                    customOptions.watermarkOpacityPercent = 20;
-                }
-                converted = await pdfClient.convert(this.data.selectedFile, {
-                    title: this.data.title + ' · ' + this.data.selectedFile.name,
-                    category: this.data.title,
-                    outputFormat: this.data.outputFormat,
+            };
+        } else {
+            const customOptions = Object.assign({}, duhuiOptionsSnapshot);
+            if (normalizedRange) {
+                customOptions.pageRanges = normalizedRange;
+            }
+            if (supportsOcr && ocrEnabled) {
+                customOptions.ocrMode = 'auto';
+                customOptions.ocrLanguage = 'zh-CN';
+            }
+            if (needsPassword) {
+                customOptions.pdfUserPassword = passwordValue;
+                customOptions.pdfPermissions = ['print'];
+            }
+            if (needsWatermark) {
+                customOptions.watermarkText = watermarkValue;
+                customOptions.watermarkLayout = 'tiled';
+                customOptions.watermarkOpacityPercent = 20;
+            }
+            runner = function () {
+                return pdfClient.convert(selectedSnapshot, {
+                    title: title + ' · ' + selectedSnapshot.name,
+                    category: title,
+                    outputFormat,
                     duhuiOptions: customOptions,
+                    async: true,
+                    notifySubscribed,
                 });
-            }
-
-            for (const item of converted.files) {
-                await filesStore.addFile({
-                    name: item.name,
-                    filePath: item.filePath,
-                    type: item.extension || this.data.outputFormat,
-                    pages: 0,
-                });
-            }
-            wx.hideLoading();
-            const first = converted.files[0];
-            wx.showModal({
-                title: '处理完成',
-                content: '已生成 ' + converted.files.length + ' 个文件，保存在“文件”。',
-                confirmText: '查看',
-                success(result) {
-                    if (!result.confirm) return;
-                    const openable = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'];
-                    if (converted.files.length === 1 && first && openable.includes(first.extension)) {
-                        wx.openDocument({
-                            filePath: first.filePath,
-                            fileType: first.extension,
-                            showMenu: true,
-                        });
-                        return;
-                    }
-                    wx.switchTab({ url: '/pages/files/files' });
-                },
-            });
-        } catch (error) {
-            wx.hideLoading();
-            wx.showToast({ title: error.message || '文件处理失败', icon: 'none' });
-        } finally {
-            this.setData({ busy: false });
+            };
         }
+
+        convertQueue.enqueue({
+            mode,
+            title: title + ' · ' + sourceName,
+            category: title,
+            sourceName,
+            outputFormat,
+            runner,
+        });
+
+        this.setData({
+            busy: false,
+            files: [],
+            selectedFile: null,
+        });
+        wx.showToast({
+            title: notifySubscribed ? '已提交云端转换，完成后微信通知您' : '已提交云端转换，稍后在“文件”查看',
+            icon: 'none',
+            duration: 2400,
+        });
     },
 });
 

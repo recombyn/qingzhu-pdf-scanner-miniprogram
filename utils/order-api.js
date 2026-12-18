@@ -81,6 +81,7 @@ async function listOrders() {
     });
     return {
         retentionDays: Number(payload.retentionDays || 5),
+        runningTasks: Array.isArray(payload.runningTasks) ? payload.runningTasks : [],
         orders: (Array.isArray(payload.orders) ? payload.orders : []).map(function (order) {
             return Object.assign({}, order, {
                 files: (Array.isArray(order.files) ? order.files : []).map(function (file) {

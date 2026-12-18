@@ -1,5 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect x="11" y="11" width="42" height="42" rx="11" fill="#2E9E56"/>
-  <path d="M19 24v-4a2 2 0 0 1 2-2h4M39 18h4a2 2 0 0 1 2 2v4M45 40v4a2 2 0 0 1-2 2h-4M25 46h-4a2 2 0 0 1-2-2v-4" stroke="#D7F5E3" stroke-width="2.8" stroke-linecap="round"/>
-  <path d="M25 24l14 16M39 24L25 40" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
+  <defs>
+    <linearGradient id="bg" x1="7" y1="7" x2="46" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#52C892"/>
+      <stop offset="1" stop-color="#2FA670"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="30" y1="30" x2="57" y2="57" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#9CEEE4" stop-opacity="0.92"/>
+      <stop offset="1" stop-color="#2BBDA8" stop-opacity="0.74"/>
+    </linearGradient>
+  </defs>
+  <rect x="7" y="7" width="38" height="38" rx="6" fill="url(#bg)"/>
+  
+      <rect x="16.5" y="16.5" width="8.2" height="8.2" rx="1.6" fill="#FFFFFF"/>
+      <rect x="27.3" y="16.5" width="8.2" height="8.2" rx="1.6" fill="#FFFFFF"/>
+      <rect x="16.5" y="27.3" width="8.2" height="8.2" rx="1.6" fill="#FFFFFF"/>
+      <rect x="27.3" y="27.3" width="8.2" height="8.2" rx="1.6" fill="#FFFFFF"/>
+  <rect x="30" y="30" width="27" height="27" rx="4.5" fill="url(#glass)" stroke="#FFFFFF" stroke-opacity="0.8" stroke-width="1.4"/>
+  
+      <path d="M37 40.5V38a1.5 1.5 0 0 1 1.5-1.5H41M46 36.5h2.5A1.5 1.5 0 0 1 50 38v2.5M50 46.5V49a1.5 1.5 0 0 1-1.5 1.5H46M41 50.5h-2.5A1.5 1.5 0 0 1 37 49v-2.5" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M38.5 43.5h10" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
 </svg>

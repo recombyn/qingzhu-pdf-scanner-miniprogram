@@ -149,8 +149,8 @@
 }
 
 .file-type-icon {
-    width: 56rpx;
-    height: 56rpx;
+    width: 46rpx;
+    height: 46rpx;
     flex: none;
 }
 
@@ -174,8 +174,8 @@
 }
 
 .selected-document image {
-    width: 56rpx;
-    height: 56rpx;
+    width: 46rpx;
+    height: 46rpx;
 }
 
 .file-copy {

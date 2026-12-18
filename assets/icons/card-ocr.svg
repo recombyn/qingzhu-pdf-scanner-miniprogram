@@ -1,5 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect x="10" y="10" width="44" height="44" rx="11" fill="#49A373"/>
-  <path d="M18 24v-4a2 2 0 0 1 2-2h4M40 18h4a2 2 0 0 1 2 2v4M46 40v4a2 2 0 0 1-2 2h-4M24 46h-4a2 2 0 0 1-2-2v-4" stroke="#D7F5E3" stroke-width="2.8" stroke-linecap="round"/>
-  <path d="M25 41l7-18 7 18M27.5 35.5h9" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <defs>
+    <linearGradient id="bg" x1="7" y1="7" x2="46" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#52C892"/>
+      <stop offset="1" stop-color="#2FA670"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="30" y1="30" x2="57" y2="57" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#9CEEE4" stop-opacity="0.92"/>
+      <stop offset="1" stop-color="#2BBDA8" stop-opacity="0.74"/>
+    </linearGradient>
+  </defs>
+  <rect x="7" y="7" width="38" height="38" rx="6" fill="url(#bg)"/>
+  
+      <path d="M19 35l7-18 7 18M21.6 29.2h8.8" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="30" y="30" width="27" height="27" rx="4.5" fill="url(#glass)" stroke="#FFFFFF" stroke-opacity="0.8" stroke-width="1.4"/>
+  
+      <path d="M37 40.5V38a1.5 1.5 0 0 1 1.5-1.5H41M46 36.5h2.5A1.5 1.5 0 0 1 50 38v2.5M50 46.5V49a1.5 1.5 0 0 1-1.5 1.5H46M41 50.5h-2.5A1.5 1.5 0 0 1 37 49v-2.5" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M38.5 43.5h10" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
 </svg>
