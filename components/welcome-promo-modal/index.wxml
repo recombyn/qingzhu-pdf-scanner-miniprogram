@@ -34,19 +34,18 @@
 
             <view class="promo-footer">
                 <block wx:if="{{!signedIn}}">
-                    <text class="promo-note">每个青竹小程序均可免费领一次 · 仅限本应用使用</text>
-                    <button class="promo-primary-btn" bindtap="onLoginAndClaim">登录并领取 {{welcomeBonusCoins}} 星币</button>
-                    <button class="promo-text-share" open-type="share" data-share="promo">邀请好友 ›</button>
+                    <text class="promo-note">登录并分享好友后自动到账 · 仅限本应用使用</text>
+                    <button class="promo-primary-btn" bindtap="onLoginAndClaim">登录后分享领取 {{welcomeBonusCoins}} 星币</button>
                 </block>
 
                 <block wx:elif="{{canClaimWelcomeBonus}}">
-                    <text class="promo-note">本应用专享赠送 · 仅限本应用使用（充值星币通用）</text>
+                    <text class="promo-note">分享给好友后自动到账 · 仅限本应用使用</text>
                     <button
                         class="promo-primary-btn {{claiming ? 'promo-btn-disabled' : ''}}"
                         disabled="{{claiming}}"
-                        bindtap="onClaim"
-                    >{{claiming ? '正在领取…' : ('立即领取 ' + welcomeBonusCoins + ' 星币')}}</button>
-                    <button class="promo-text-share" open-type="share" data-share="promo">邀请好友 ›</button>
+                        open-type="share"
+                        data-share="promo"
+                    >{{claiming ? '正在自动领取…' : ('分享给好友领取 ' + welcomeBonusCoins + ' 星币')}}</button>
                 </block>
 
                 <block wx:else>

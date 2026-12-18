@@ -22,11 +22,13 @@
                     <text class="balance-unit">星币</text>
                 </view>
                 <text class="balance-note">{{giftBalance > 0 ? ('通用充值 ' + paidBalance + ' · 本应用赠送 ' + giftBalance) : '1 元 = 10 星币 · 充值星币青竹通用'}}</text>
-                <view
+                <button
                     wx:if="{{canClaimWelcomeBonus}}"
                     class="welcome-claim-btn {{claimingBonus ? 'welcome-claim-disabled' : ''}}"
-                    bindtap="onClaimWelcomeBonus"
-                >{{claimingBonus ? '领取中…' : ('免费领本应用 ' + welcomeBonusCoins + ' 星币')}}</view>
+                    disabled="{{claimingBonus}}"
+                    open-type="share"
+                    data-share="promo"
+                >{{claimingBonus ? '自动领取中…' : ('分享好友领 ' + welcomeBonusCoins + ' 星币')}}</button>
             </view>
             <view class="balance-visual">
                 <image class="balance-hero-art" src="/assets/icons/star-coin-hero.svg" mode="aspectFit"></image>

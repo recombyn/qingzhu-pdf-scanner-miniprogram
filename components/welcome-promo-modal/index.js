@@ -69,8 +69,8 @@ Component({
             }
         },
 
-        async onClaim() {
-            if (this.data.claiming || !this.data.canClaimWelcomeBonus) return;
+        async onClaim(fromShare) {
+            if (this.data.claiming || !this.data.canClaimWelcomeBonus) return false;
             this.setData({ claiming: true });
             try {
                 const res = await wallet.claimWelcomeBonus();
@@ -82,18 +82,32 @@ Component({
                     justClaimed: true,
                 });
                 this.triggerEvent('claimed', { balance, addedCoins: added });
-                wx.showToast({ title: '已领取 ' + added + ' 星币', icon: 'success' });
+                wx.showToast({
+                    title: (fromShare ? '分享成功，已领 ' : '已领取 ') + added + ' 星币',
+                    icon: 'success',
+                });
+                return true;
             } catch (error) {
                 if (error && (error.statusCode === 409 || error.code === 'WELCOME_BONUS_UNAVAILABLE')) {
                     this.syncState({ canClaimWelcomeBonus: false });
                 }
-                wx.showToast({
-                    title: error && error.message || '领取失败，请重试',
-                    icon: 'none',
-                });
+                if (!fromShare) {
+                    wx.showToast({
+                        title: error && error.message || '领取失败，请重试',
+                        icon: 'none',
+                    });
+                }
+                return false;
             } finally {
                 this.setData({ claiming: false });
             }
+        },
+
+        async handleShareReturn() {
+            if (!auth.isSignedIn()) return false;
+            await this.refreshStatus();
+            if (!this.data.canClaimWelcomeBonus) return false;
+            return this.onClaim(true);
         },
 
         onLoginAndClaim() {

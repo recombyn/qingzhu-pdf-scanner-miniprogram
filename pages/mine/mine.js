@@ -48,6 +48,14 @@ Page({
             welcomeBonusCoins: cachedUser ? Number(cachedUser.welcomeBonusCoins || 10) : 10,
         });
         this.restoreAuth();
+        const app = typeof getApp === 'function' ? getApp() : null;
+        if (app && app.globalData && app.globalData.pendingShareClaim) {
+            app.globalData.pendingShareClaim = null;
+            const modal = typeof this.selectComponent === 'function' ? this.selectComponent('#welcomePromoModal') : null;
+            if (modal && typeof modal.handleShareReturn === 'function') {
+                modal.handleShareReturn();
+            }
+        }
     },
 
     async restoreAuth() {
@@ -219,7 +227,10 @@ Page({
     },
 
     onHide() {
-        this.onClosePromoModal();
+        const app = typeof getApp === 'function' ? getApp() : null;
+        if (!(app && app.globalData && app.globalData.pendingShareClaim)) {
+            this.onClosePromoModal();
+        }
     },
 
     onOpenPromoModal() {
@@ -323,6 +334,10 @@ Page({
 
     onShareAppMessage(res) {
         if (res && res.from === 'button' && res.target && res.target.dataset && res.target.dataset.share === 'promo') {
+            const app = typeof getApp === 'function' ? getApp() : null;
+            if (app && app.globalData) {
+                app.globalData.pendingShareClaim = { startedAt: Date.now() };
+            }
             return {
                 title: '送你 10 青竹星币！新用户免费领，青竹系列小程序通用',
                 path: '/pages/home/home?promo=welcome',

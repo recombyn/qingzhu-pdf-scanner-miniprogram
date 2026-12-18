@@ -159,6 +159,7 @@
     </view>
 
     <welcome-promo-modal
+        id="welcomePromoModal"
         visible="{{promoModalVisible}}"
         bind:close="onClosePromoModal"
         bind:claimed="onPromoClaimed"

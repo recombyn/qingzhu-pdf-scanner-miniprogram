@@ -51,8 +51,17 @@ Page({
         this.updateNavigationMetrics();
     },
 
-    onShow() {
+    async onShow() {
         this.updateNavigationMetrics();
+        const app = typeof getApp === 'function' ? getApp() : null;
+        if (app && app.globalData && app.globalData.pendingShareClaim) {
+            app.globalData.pendingShareClaim = null;
+            await this.loadWallet({ animateFromZero: false });
+            if (this.data.canClaimWelcomeBonus) {
+                await this.onClaimWelcomeBonus(true);
+            }
+            return;
+        }
         this.loadWallet({ animateFromZero: true });
     },
 
@@ -222,24 +231,26 @@ Page({
         }
     },
 
-    async onClaimWelcomeBonus() {
+    async onClaimWelcomeBonus(fromShare) {
         if (this.data.claimingBonus || !this.data.canClaimWelcomeBonus) return;
         this.setData({ claimingBonus: true });
         try {
             const res = await wallet.claimWelcomeBonus();
             wx.showToast({
-                title: '已领取 ' + Number(res && res.addedCoins || this.data.welcomeBonusCoins || 10) + ' 星币',
+                title: (fromShare ? '分享成功，已领 ' : '已领取 ') + Number(res && res.addedCoins || this.data.welcomeBonusCoins || 10) + ' 星币',
                 icon: 'success',
             });
-            await this.loadWallet();
+            await this.loadWallet({ animateFromZero: false });
         } catch (error) {
             if (error && (error.statusCode === 409 || error.code === 'WELCOME_BONUS_UNAVAILABLE')) {
                 this.setData({ canClaimWelcomeBonus: false });
             }
-            wx.showToast({
-                title: error && error.message || '领取失败，请重试',
-                icon: 'none',
-            });
+            if (!fromShare) {
+                wx.showToast({
+                    title: error && error.message || '领取失败，请重试',
+                    icon: 'none',
+                });
+            }
         } finally {
             this.setData({ claimingBonus: false });
         }
@@ -276,5 +287,19 @@ Page({
         } finally {
             this.setData({ recharging: false });
         }
+    },
+
+    onShareAppMessage(res) {
+        if (res && res.from === 'button' && res.target && res.target.dataset && res.target.dataset.share === 'promo') {
+            const app = typeof getApp === 'function' ? getApp() : null;
+            if (app && app.globalData) {
+                app.globalData.pendingShareClaim = { startedAt: Date.now() };
+            }
+        }
+        return {
+            title: '送你 10 青竹星币！新用户免费领，青竹系列小程序通用',
+            path: '/pages/home/home?promo=welcome',
+            imageUrl: '/assets/images/share-star-coin-promo.jpg',
+        };
     },
 });
