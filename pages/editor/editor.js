@@ -706,7 +706,7 @@ Page({
         this.onCloseAddSheet();
         const remaining = config.MAX_SCAN_PAGES - this.data.pages.length;
         if (remaining <= 0) return;
-        const count = this.data.singleScan ? 1 : Math.min(9, remaining);
+        const count = Math.min(20, remaining);
         const appendPaths = paths => this.appendImages(paths.slice(0, count));
 
         if (source === 'wechat-image') {
@@ -784,20 +784,26 @@ Page({
         this.waitingForStage = !this.viewReady;
         if (this.waitingForStage) return;
         const ticket = this.layoutTicket = (this.layoutTicket || 0) + 1;
-        wx.createSelectorQuery().select('#cropStageBox').boundingClientRect(rect => {
+        const query = wx.createSelectorQuery();
+        query.select('#cropStageBox').boundingClientRect();
+        query.select('#editStageOuter').boundingClientRect();
+        query.exec(([innerRect, outerRect]) => {
             if (ticket !== this.layoutTicket || this.unloaded || !this.data.editMode) return;
             const { currentPage, draftRotation } = this.data;
+            const rect = (innerRect && innerRect.width > 20 && innerRect.height > 20) ? innerRect : outerRect;
             if (!rect || !rect.width || !rect.height || !currentPage) return;
+            const availW = rect === outerRect ? Math.max(40, rect.width - 28) : rect.width;
+            const availH = rect === outerRect ? Math.max(40, rect.height - 24) : rect.height;
             const sideways = draftRotation % 180 !== 0;
             const scale = Math.min(
-                (sideways ? rect.height : rect.width) / currentPage.width,
-                (sideways ? rect.width : rect.height) / currentPage.height
+                (sideways ? availH : availW) / Math.max(1, currentPage.width),
+                (sideways ? availW : availH) / Math.max(1, currentPage.height)
             );
             const width = currentPage.width * scale, height = currentPage.height * scale;
             this.cropStageRect = { width, height };
             const imageStyle = 'width:' + width + 'px;height:' + height + 'px;transform:rotate(' + draftRotation + 'deg);';
-            this.updateCorners(this.data.draftCorners, { imageStyle });
-        }).exec();
+            this.updateCorners(this.data.draftCorners, { imageStyle, photoReady: true });
+        });
     },
 
     updateCorners(points, extra = {}) {
