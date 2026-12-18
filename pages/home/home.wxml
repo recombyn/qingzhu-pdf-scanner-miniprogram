@@ -9,11 +9,7 @@
 
         <view class="hero-slide" bindtap="onPromoBannerTap">
             <view class="hero-copy">
-                <view class="hero-brand-name">
-                    <text>新用户免费领</text>
-                    <text class="hero-brand-num">10</text>
-                    <text>星币</text>
-                </view>
+                <text class="hero-brand-name">新用户免费领星币</text>
                 <text class="hero-tagline">证件照 / PDF转换 账号星币通用</text>
             </view>
             <image class="hero-illustration" src="/assets/icons/hero-star-coin-promo.svg" mode="aspectFit" aria-hidden="{{true}}"></image>

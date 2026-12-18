@@ -43,22 +43,12 @@
 }
 
 .hero-brand-name {
-    display: flex;
-    align-items: baseline;
     color: #0F3B26;
-    font-size: 42rpx;
+    font-size: 44rpx;
     font-weight: 800;
     line-height: 1.25;
-    letter-spacing: 0.5rpx;
+    letter-spacing: 1rpx;
     white-space: nowrap;
-}
-
-.hero-brand-num {
-    margin: 0 3rpx;
-    color: #E27D08;
-    font-size: 46rpx;
-    font-weight: 800;
-    line-height: 1;
 }
 
 .hero-tagline {
