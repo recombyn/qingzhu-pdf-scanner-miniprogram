@@ -259,19 +259,23 @@
                         <image class="dock-tool-icon" src="/assets/icons/editor-collage.svg" mode="aspectFit"></image>
                         <text class="dock-tool-label">{{isCollageActive ? collageActiveLabel : '拼页'}}</text>
                     </view>
+                    <view class="dock-tool-item" bindtap="onEnterEditMode" hover-class="icon-hover">
+                        <image class="dock-tool-icon" src="/assets/icons/edit-crop.svg" mode="aspectFit"></image>
+                        <text class="dock-tool-label">切边滤镜</text>
+                    </view>
                     <view class="dock-tool-item" bindtap="onOpenStampSheet" hover-class="icon-hover">
                         <image class="dock-tool-icon" src="/assets/icons/edit-stamp.svg" mode="aspectFit"></image>
                         <text class="dock-tool-label">签章</text>
+                    </view>
+                    <view class="dock-tool-item" bindtap="onAddWatermark" hover-class="icon-hover">
+                        <image class="dock-tool-icon" src="/assets/icons/edit-watermark.svg" mode="aspectFit"></image>
+                        <text class="dock-tool-label">水印</text>
                     </view>
                     <view class="dock-tool-item" bindtap="onAddPages" hover-class="icon-hover">
                         <image class="dock-tool-icon" src="/assets/icons/editor-add-page.svg" mode="aspectFit"></image>
                         <text class="dock-tool-label">添加图片</text>
                     </view>
-                    <view class="dock-tool-item" bindtap="onOpenEditSheet" hover-class="icon-hover">
-                        <image class="dock-tool-icon" src="/assets/icons/editor-edit.svg" mode="aspectFit"></image>
-                        <text class="dock-tool-label">编辑</text>
-                    </view>
-                    <view class="dock-tool-item" bindtap="onOpenPreviewSheet" hover-class="icon-hover">
+                    <view class="dock-tool-item" bindtap="onPreviewFullPdf" hover-class="icon-hover">
                         <image class="dock-tool-icon" src="/assets/icons/editor-preview.svg" mode="aspectFit"></image>
                         <text class="dock-tool-label">预览</text>
                     </view>
@@ -502,6 +506,33 @@
                 >
                     <image class="editor-menu-icon" src="/assets/icons/export-long.svg" mode="aspectFit"></image>
                     <text class="editor-menu-label">导出全部页面为长图</text>
+                </view>
+                <view
+                    class="editor-menu-row"
+                    hover-class="editor-menu-row-hover"
+                    data-action="to-word"
+                    bindtap="onExportSheetAction"
+                >
+                    <image class="editor-menu-icon" src="/assets/icons/edit-word.svg" mode="aspectFit"></image>
+                    <text class="editor-menu-label">导出为 Word 文档</text>
+                </view>
+                <view
+                    class="editor-menu-row"
+                    hover-class="editor-menu-row-hover"
+                    data-action="to-excel"
+                    bindtap="onExportSheetAction"
+                >
+                    <image class="editor-menu-icon" src="/assets/icons/edit-excel.svg" mode="aspectFit"></image>
+                    <text class="editor-menu-label">导出为 Excel 表格</text>
+                </view>
+                <view
+                    class="editor-menu-row"
+                    hover-class="editor-menu-row-hover"
+                    data-action="compress"
+                    bindtap="onExportSheetAction"
+                >
+                    <image class="editor-menu-icon" src="/assets/icons/edit-compress.svg" mode="aspectFit"></image>
+                    <text class="editor-menu-label">压缩并导出 PDF</text>
                 </view>
             </view>
         </view>

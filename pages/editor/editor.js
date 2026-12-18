@@ -1113,12 +1113,23 @@ Page({
         });
     },
 
+    onAddWatermark() {
+        this.onEditSheetAction({ currentTarget: { dataset: { action: 'watermark' } } });
+    },
+
+    onPreviewFullPdf() {
+        this.onSelectPreviewMode({ currentTarget: { dataset: { mode: 'wechat' } } });
+    },
+
     onExportSheetAction(event) {
         const action = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.action;
         this.setData({ exportSheetVisible: false });
         if (action === 'pdf') this.onExportPdf();
         else if (action === 'jpg') this.onExportImage();
         else if (action === 'long-jpg') this.onExportImage(true);
+        else if (action === 'to-word' || action === 'to-excel' || action === 'compress') {
+            this.onEditSheetAction({ currentTarget: { dataset: { action } } });
+        }
     },
 
     async onExportPdf() {
