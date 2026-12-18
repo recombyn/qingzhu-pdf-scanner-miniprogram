@@ -68,6 +68,8 @@ Page({
         imageSheetVisible: false,
         hotTools: buildHotTools(),
         recentFiles: [],
+        recentSheetVisible: false,
+        activeRecentFile: null,
         openingRecent: false,
     },
 
@@ -85,6 +87,11 @@ Page({
             this._unsubscribeQueue();
             this._unsubscribeQueue = null;
         }
+    },
+
+    onHide() {
+        this.onCloseImageSheet();
+        this.onCloseRecentSheet();
     },
 
     onShow() {
@@ -156,66 +163,130 @@ Page({
         wx.navigateTo({ url: '/pages/pdf/pdf?mode=' + action });
     },
 
-    async onOpenRecentFile(event) {
+    onRecentSheetNoop() {},
+
+    onOpenRecentFile(event) {
         if (this.data.openingRecent) return;
         const id = event.currentTarget.dataset.id;
         const item = this.data.recentFiles.find(function (row) { return row.id === id; });
         if (!item) return;
-        const ext = String(item.extension || '').toLowerCase();
-        const isImage = fileFilter.IMAGE_EXTENSIONS.includes(ext);
-        if (item.url && isImage) {
-            wx.previewImage({ current: item.url, urls: [item.url] });
+        if (this.data.recentSheetVisible) {
+            this.setData({ activeRecentFile: item });
             return;
         }
-        if (item.localPath) {
-            if (isImage) {
-                wx.previewImage({ current: item.localPath, urls: [item.localPath] });
-                return;
-            }
-            const openable = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'];
-            if (openable.includes(ext)) {
-                wx.openDocument({
-                    filePath: item.localPath,
-                    fileType: ext,
-                    showMenu: true,
-                    fail() { wx.switchTab({ url: '/pages/files/files' }); },
+        wx.hideTabBar({
+            animation: false,
+            complete: () => {
+                this.setData({
+                    recentSheetVisible: true,
+                    activeRecentFile: item,
                 });
-                return;
-            }
-            wx.switchTab({ url: '/pages/files/files' });
-            return;
+            },
+        });
+    },
+
+    onCloseRecentSheet() {
+        if (!this.data.recentSheetVisible && !this.data.activeRecentFile) return;
+        this.setData({
+            recentSheetVisible: false,
+            activeRecentFile: null,
+        });
+        wx.showTabBar({ animation: false });
+    },
+
+    async resolveRecentFilePath(item, loadingTitle) {
+        if (item.localPath) {
+            return { filePath: item.localPath, temporary: false };
         }
-        if (!item.url) return;
+        if (!item.url) throw new Error('文件地址无效');
         this.setData({ openingRecent: true });
-        wx.showLoading({ title: '正在打开', mask: true });
+        wx.showLoading({ title: loadingTitle || '正在加载', mask: true });
         try {
             const filePath = await orderApi.downloadFile(item.url, item.name);
             wx.hideLoading();
+            return { filePath, temporary: true };
+        } catch (error) {
+            wx.hideLoading();
+            this.setData({ openingRecent: false });
+            throw error;
+        }
+    },
+
+    async onRecentActionOpen() {
+        const item = this.data.activeRecentFile;
+        this.onCloseRecentSheet();
+        if (!item || this.data.openingRecent) return;
+        const ext = String(item.extension || '').toLowerCase();
+        const isImage = fileFilter.IMAGE_EXTENSIONS.includes(ext);
+        if (isImage && (item.localPath || item.url)) {
+            const target = item.localPath || item.url;
+            wx.previewImage({ current: target, urls: [target] });
+            return;
+        }
+        try {
+            const resolved = await this.resolveRecentFilePath(item, '正在打开');
             const openable = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'];
             if (openable.includes(ext)) {
                 wx.openDocument({
-                    filePath,
+                    filePath: resolved.filePath,
                     fileType: ext,
                     showMenu: true,
+                    fail() { wx.showToast({ title: '暂不支持直接预览，可点击分享发送', icon: 'none' }); },
                     complete: () => {
                         this.setData({ openingRecent: false });
-                        wx.getFileSystemManager().unlink({ filePath, fail() {} });
+                        if (resolved.temporary) {
+                            wx.getFileSystemManager().unlink({ filePath: resolved.filePath, fail() {} });
+                        }
                     },
                 });
                 return;
             }
+            this.setData({ openingRecent: false });
+            if (resolved.temporary) {
+                wx.getFileSystemManager().unlink({ filePath: resolved.filePath, fail() {} });
+            }
+            wx.showToast({ title: '该格式暂不支持直接打开，请选择分享', icon: 'none' });
+        } catch (error) {
+            wx.showToast({ title: error && error.message || '文件打开失败', icon: 'none' });
+        }
+    },
+
+    async onRecentActionShare() {
+        const item = this.data.activeRecentFile;
+        this.onCloseRecentSheet();
+        if (!item || this.data.openingRecent) return;
+        const ext = String(item.extension || '').toLowerCase();
+        const isImage = fileFilter.IMAGE_EXTENSIONS.includes(ext);
+        try {
+            const resolved = await this.resolveRecentFilePath(item, '正在准备分享');
+            const cleanup = () => {
+                this.setData({ openingRecent: false });
+                if (resolved.temporary) {
+                    wx.getFileSystemManager().unlink({ filePath: resolved.filePath, fail() {} });
+                }
+            };
+            if (isImage && typeof wx.showShareImageMenu === 'function') {
+                wx.showShareImageMenu({
+                    path: resolved.filePath,
+                    fail(error) {
+                        if (error && /cancel/i.test(error.errMsg || '')) return;
+                        wx.showToast({ title: '分享失败', icon: 'none' });
+                    },
+                    complete: cleanup,
+                });
+                return;
+            }
             wx.shareFileMessage({
-                filePath,
+                filePath: resolved.filePath,
                 fileName: item.name,
-                complete: () => {
-                    this.setData({ openingRecent: false });
-                    wx.getFileSystemManager().unlink({ filePath, fail() {} });
+                fail(error) {
+                    if (error && /cancel/i.test(error.errMsg || '')) return;
+                    wx.showToast({ title: '文件分享失败', icon: 'none' });
                 },
+                complete: cleanup,
             });
         } catch (error) {
-            wx.hideLoading();
-            this.setData({ openingRecent: false });
-            wx.showToast({ title: error && error.message || '文件打开失败', icon: 'none' });
+            wx.showToast({ title: error && error.message || '文件分享失败', icon: 'none' });
         }
     },
 
