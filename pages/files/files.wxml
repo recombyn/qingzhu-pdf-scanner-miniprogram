@@ -89,7 +89,7 @@
             <view class="order-meta">
                 <text>创建：{{item.createdText}}</text>
                 <view class="order-actions">
-                    <view class="preview-action" data-id="{{item.id}}" bindtap="onPreview">打开</view>
+                    <view class="preview-action" data-id="{{item.id}}" bindtap="onPreview">预览</view>
                     <view class="share-action" data-id="{{item.id}}" bindtap="onShare">分享</view>
                 </view>
             </view>

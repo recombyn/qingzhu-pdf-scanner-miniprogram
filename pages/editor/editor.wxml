@@ -299,7 +299,7 @@
             </view>
         </view>
 
-        <view class="dark-canvas-stage">
+        <view class="dark-canvas-stage" bindtouchstart="onEditSwipeStart" bindtouchend="onEditSwipeEnd">
             <view id="cropStageBox" class="crop-stage-box">
                 <view wx:if="{{currentPage && imageStyle}}" class="scan-photo {{photoReady ? 'photo-ready' : ''}}" style="{{imageStyle}}">
                     <image class="crop-source-image" src="{{currentPage.sourcePath}}" mode="scaleToFill"
@@ -313,6 +313,19 @@
                     </view>
                 </view>
             </view>
+        </view>
+        <view wx:if="{{pages.length > 1}}" class="edit-pager-bar">
+            <view
+                class="edit-pager-btn {{currentIndex <= 0 ? 'edit-pager-btn-disabled' : ''}}"
+                data-delta="-1"
+                bindtap="onStepEditPage"
+            >‹</view>
+            <text class="edit-pager-count">{{currentIndex + 1}} / {{pages.length}}</text>
+            <view
+                class="edit-pager-btn {{currentIndex >= pages.length - 1 ? 'edit-pager-btn-disabled' : ''}}"
+                data-delta="1"
+                bindtap="onStepEditPage"
+            >›</view>
         </view>
         <view class="scan-tip" wx:if="{{singleScan || pages.length > 1}}">
             <text>{{currentPage.detectedCorners ? '已识别文档边缘，保存时自动拉正' : '拖动四角微调文档边缘'}}</text>
