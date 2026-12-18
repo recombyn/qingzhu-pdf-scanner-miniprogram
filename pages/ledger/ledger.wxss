@@ -111,21 +111,52 @@
     background: #E8EFEA;
 }
 
+.ledger-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 14rpx;
+}
+
 .filter-bar {
     display: flex;
-    gap: 14rpx;
-    margin-top: 20rpx;
+    flex: 1;
+    min-width: 0;
+    gap: 10rpx;
 }
 
 .filter-tab {
     flex: 1;
-    height: 62rpx;
-    line-height: 62rpx;
+    height: 60rpx;
+    line-height: 60rpx;
     border-radius: 999rpx;
     background: #FFFFFF;
     color: #5B6C62;
-    font-size: 24rpx;
+    font-size: 23rpx;
     text-align: center;
+}
+
+.export-icon-btn {
+    flex: none;
+    display: flex;
+    width: 64rpx;
+    height: 64rpx;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #FFFFFF;
+}
+
+.export-icon-hover {
+    opacity: 0.72;
+}
+
+.export-icon-img {
+    width: 36rpx;
+    height: 36rpx;
+}
+
+.export-btn-disabled {
+    opacity: 0.5;
 }
 
 .filter-tab-active {

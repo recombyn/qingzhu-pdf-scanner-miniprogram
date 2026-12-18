@@ -34,6 +34,22 @@
             >多页</view>
         </view>
 
+        <view
+            wx:if="{{captureMode === 'batch' && capturedPhotos.length}}"
+            class="batch-float-card"
+            bindtap="onFinishBatch"
+            hover-class="action-hover"
+        >
+            <view class="batch-float-thumb-box">
+                <image class="batch-float-thumb" src="{{capturedPhotos[capturedPhotos.length - 1]}}" mode="aspectFill"></image>
+                <text class="batch-float-badge">{{capturedPhotos.length}}</text>
+            </view>
+            <view class="batch-float-cta">
+                <text>去编辑</text>
+                <text class="batch-float-arrow">›</text>
+            </view>
+        </view>
+
         <view class="flash-button" bindtap="onToggleFlash">
             <image src="/assets/icons/capture-flash.svg" mode="aspectFit"></image>
             <text>{{flashMode === 'off' ? '关闭' : flashMode === 'auto' ? '自动' : '开启'}}</text>
@@ -53,14 +69,7 @@
                 <view class="shutter-inner"></view>
             </view>
 
-            <view wx:if="{{captureMode === 'batch' && capturedPhotos.length}}" class="side-action" bindtap="onFinishBatch" hover-class="action-hover">
-                <view class="batch-thumb-wrap">
-                    <image class="batch-thumb" src="{{capturedPhotos[capturedPhotos.length - 1]}}" mode="aspectFill"></image>
-                    <text class="batch-count">{{capturedPhotos.length}}</text>
-                </view>
-                <text class="batch-done-text">完成</text>
-            </view>
-            <view wx:else class="side-action"></view>
+            <view class="side-action"></view>
         </view>
     </view>
 </view>
