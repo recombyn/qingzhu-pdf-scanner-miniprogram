@@ -535,6 +535,68 @@
 }
 
 /* Dark Filter Strip & Bottom Toolbar */
+.scan-tip-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 18rpx;
+}
+
+.scan-apply-all {
+    padding: 4rpx 14rpx;
+    border-radius: 999rpx;
+    background: rgba(82, 184, 130, 0.2);
+    color: #6CE0A0;
+    font-size: 21rpx;
+}
+
+.batch-page-strip {
+    width: 100%;
+    padding: 10rpx 0 6rpx;
+    background: #141917;
+    white-space: nowrap;
+}
+
+.batch-page-row {
+    display: inline-flex;
+    gap: 14rpx;
+    padding: 0 24rpx;
+}
+
+.batch-page-thumb {
+    position: relative;
+    width: 84rpx;
+    height: 108rpx;
+    flex: none;
+    overflow: hidden;
+    border: 3rpx solid transparent;
+    border-radius: 10rpx;
+    background: #232A27;
+}
+
+.batch-page-thumb-active {
+    border-color: #52B882;
+}
+
+.batch-page-img {
+    width: 100%;
+    height: 100%;
+}
+
+.batch-page-num {
+    position: absolute;
+    right: 4rpx;
+    bottom: 4rpx;
+    min-width: 28rpx;
+    height: 28rpx;
+    padding: 0 6rpx;
+    border-radius: 6rpx;
+    background: rgba(15, 22, 19, 0.72);
+    color: #FFFFFF;
+    font-size: 18rpx;
+    line-height: 28rpx;
+    text-align: center;
+}
+
 .dark-panel {
     flex: none;
     padding: 16rpx 0 calc(20rpx + env(safe-area-inset-bottom));
@@ -892,4 +954,638 @@
     margin-left: 24rpx;
     color: #1E2B24;
     font-size: 30rpx;
+}
+
+/* Interactive Canvas Item Controls & Snap Guides */
+.stamp-entry {
+    display: inline-flex;
+    align-items: center;
+    padding: 6rpx 18rpx;
+    border-radius: 999rpx;
+    background: #EDF7F1;
+    color: #2E8759;
+    font-size: 24rpx;
+    font-weight: 500;
+}
+
+.paper-item-active {
+    z-index: 12;
+    outline: 3rpx solid #49A373;
+    outline-offset: 2rpx;
+}
+
+.canvas-ctrl {
+    position: absolute;
+    z-index: 20;
+    display: flex;
+    width: 44rpx;
+    height: 44rpx;
+    align-items: center;
+    justify-content: center;
+    border: 3rpx solid #FFFFFF;
+    border-radius: 50%;
+    color: #FFFFFF;
+    font-size: 26rpx;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.canvas-ctrl-del {
+    top: -22rpx;
+    right: -22rpx;
+    background: #E04B4B;
+}
+
+.canvas-ctrl-rot {
+    bottom: -22rpx;
+    left: -22rpx;
+    background: #2C7A52;
+}
+
+.canvas-ctrl-scale {
+    right: -22rpx;
+    bottom: -22rpx;
+    background: #49A373;
+}
+
+.snap-guide-v {
+    position: absolute;
+    z-index: 30;
+    top: 0;
+    bottom: 0;
+    width: 0;
+    border-left: 2rpx dashed #35A46A;
+    pointer-events: none;
+}
+
+.snap-guide-h {
+    position: absolute;
+    z-index: 30;
+    right: 0;
+    left: 0;
+    height: 0;
+    border-top: 2rpx dashed #35A46A;
+    pointer-events: none;
+}
+
+/* Sheet Stamp & Cross-Page Seal Overlays */
+.sheet-stamp {
+    position: absolute;
+    z-index: 16;
+    box-sizing: border-box;
+}
+
+.sheet-stamp-active {
+    z-index: 24;
+    outline: 3rpx dashed #D93025;
+}
+
+.sheet-stamp-img {
+    width: 100%;
+    height: 100%;
+}
+
+.cross-stamp-clip {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+.cross-stamp-img {
+    position: absolute;
+    top: 0;
+    height: 100%;
+}
+
+/* Stamp Drawer */
+.stamp-sheet {
+    max-height: 82vh;
+}
+
+.stamp-tabs {
+    display: flex;
+    gap: 14rpx;
+    padding: 18rpx 28rpx 10rpx;
+    background: #FFFFFF;
+}
+
+.stamp-tab {
+    flex: 1;
+    height: 62rpx;
+    line-height: 62rpx;
+    border-radius: 999rpx;
+    background: #F3F6F4;
+    color: #5A6B61;
+    font-size: 24rpx;
+    text-align: center;
+}
+
+.stamp-tab-active {
+    background: #49A373;
+    color: #FFFFFF;
+    font-weight: 600;
+}
+
+.stamp-panel {
+    padding: 18rpx 28rpx 32rpx;
+}
+
+.cross-active-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18rpx;
+    padding: 14rpx 20rpx;
+    border-radius: 12rpx;
+    background: #FDF3F2;
+}
+
+.cross-active-text {
+    color: #B8342A;
+    font-size: 22rpx;
+}
+
+.cross-clear-btn {
+    padding: 6rpx 16rpx;
+    border-radius: 999rpx;
+    background: #E04B4B;
+    color: #FFFFFF;
+    font-size: 21rpx;
+}
+
+.stamp-grid-scroll {
+    max-height: 460rpx;
+}
+
+.stamp-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18rpx;
+}
+
+.stamp-card {
+    position: relative;
+    display: flex;
+    width: calc(50% - 9rpx);
+    box-sizing: border-box;
+    flex-direction: column;
+    align-items: center;
+    padding: 20rpx 14rpx 16rpx;
+    border: 1rpx solid #E5EEE9;
+    border-radius: 16rpx;
+    background: #FAFDFB;
+}
+
+.stamp-card-del {
+    position: absolute;
+    top: 8rpx;
+    right: 10rpx;
+    width: 36rpx;
+    height: 36rpx;
+    color: #9AA69F;
+    font-size: 28rpx;
+    line-height: 36rpx;
+    text-align: center;
+}
+
+.stamp-card-img {
+    width: 124rpx;
+    height: 124rpx;
+}
+
+.stamp-card-name {
+    max-width: 100%;
+    margin-top: 10rpx;
+    overflow: hidden;
+    color: #26362D;
+    font-size: 22rpx;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.stamp-card-ops {
+    display: flex;
+    width: 100%;
+    gap: 10rpx;
+    margin-top: 14rpx;
+}
+
+.stamp-op-btn {
+    flex: 1;
+    height: 50rpx;
+    line-height: 50rpx;
+    border-radius: 8rpx;
+    background: #49A373;
+    color: #FFFFFF;
+    font-size: 21rpx;
+    text-align: center;
+}
+
+.stamp-op-cross {
+    background: #EDF7F1;
+    color: #2C8255;
+}
+
+.stamp-empty {
+    padding: 54rpx 20rpx;
+    text-align: center;
+}
+
+.stamp-empty-title {
+    display: block;
+    color: #36473D;
+    font-size: 27rpx;
+    font-weight: 600;
+}
+
+.stamp-empty-tip {
+    display: block;
+    margin-top: 10rpx;
+    color: #8C9991;
+    font-size: 22rpx;
+}
+
+.stamp-form-row {
+    margin-bottom: 20rpx;
+}
+
+.stamp-field-label {
+    display: block;
+    margin-bottom: 10rpx;
+    color: #46574D;
+    font-size: 23rpx;
+    font-weight: 500;
+}
+
+.stamp-chips {
+    display: flex;
+    align-items: center;
+    gap: 14rpx;
+}
+
+.stamp-chip {
+    padding: 10rpx 22rpx;
+    border: 1rpx solid #DCE6E0;
+    border-radius: 999rpx;
+    background: #F6F9F7;
+    color: #4B5D53;
+    font-size: 23rpx;
+}
+
+.stamp-chip-active {
+    border-color: #49A373;
+    background: #EAF6EF;
+    color: #2B8455;
+    font-weight: 600;
+}
+
+.stamp-color-dot {
+    width: 44rpx;
+    height: 44rpx;
+    border: 4rpx solid transparent;
+    border-radius: 50%;
+}
+
+.stamp-color-active {
+    border-color: #1A2820;
+}
+
+.stamp-input {
+    width: 100%;
+    height: 76rpx;
+    padding: 0 20rpx;
+    box-sizing: border-box;
+    border: 1rpx solid #DCE6E0;
+    border-radius: 10rpx;
+    background: #F8FAF9;
+    color: #1F2E26;
+    font-size: 25rpx;
+}
+
+.stamp-submit-btn {
+    width: 100% !important;
+    height: 82rpx;
+    line-height: 82rpx;
+    margin-top: 10rpx;
+    padding: 0;
+    border: 0;
+    border-radius: 12rpx;
+    background: #49A373;
+    color: #FFFFFF;
+    font-size: 27rpx;
+    font-weight: 600;
+}
+
+.stamp-submit-btn::after {
+    border: 0;
+}
+
+.sign-pad-wrap {
+    position: relative;
+    width: 100%;
+    height: 300rpx;
+    overflow: hidden;
+    border: 2rpx dashed #CEDAD3;
+    border-radius: 16rpx;
+    background: #FAFDFB;
+}
+
+.sign-pad-canvas {
+    width: 100%;
+    height: 100%;
+}
+
+.sign-pad-placeholder {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    color: #AAB6AF;
+    font-size: 26rpx;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+
+.sign-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 22rpx;
+}
+
+.sign-btns {
+    display: flex;
+    gap: 14rpx;
+}
+
+.sign-clear-btn {
+    padding: 12rpx 28rpx;
+    border: 1rpx solid #D5E1DA;
+    border-radius: 10rpx;
+    color: #53645A;
+    font-size: 24rpx;
+}
+
+.sign-save-btn {
+    padding: 12rpx 32rpx;
+    border-radius: 10rpx;
+    background: #49A373;
+    color: #FFFFFF;
+    font-size: 24rpx;
+    font-weight: 600;
+}
+
+.offscreen-stamp-canvas {
+    position: fixed;
+    left: -9999px;
+    top: -9999px;
+    pointer-events: none;
+}
+
+/* 拼页入口与案例示意图弹窗 */
+.collage-entry {
+    display: inline-flex;
+    align-items: center;
+    padding: 6rpx 18rpx;
+    border-radius: 999rpx;
+    background: #F2F5F3;
+    color: #3D4E45;
+    font-size: 24rpx;
+    font-weight: 500;
+}
+
+.collage-entry-active {
+    background: #49A373;
+    color: #FFFFFF;
+}
+
+.collage-sheet {
+    max-height: 78vh;
+}
+
+.collage-scroll {
+    max-height: 62vh;
+    padding: 20rpx 24rpx 28rpx;
+    box-sizing: border-box;
+    background: #FFFFFF;
+}
+
+.collage-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18rpx;
+}
+
+.collage-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 18rpx 14rpx 16rpx;
+    border: 2rpx solid #E7EFEA;
+    border-radius: 18rpx;
+    background: #F8FBF9;
+    box-sizing: border-box;
+}
+
+.collage-card-active {
+    border-color: #49A373;
+    background: #EDF8F2;
+}
+
+.collage-demo-stage {
+    display: flex;
+    width: 100%;
+    height: 184rpx;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12rpx;
+}
+
+.collage-a4-mini {
+    position: relative;
+    display: flex;
+    width: 118rpx;
+    height: 166rpx;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10rpx;
+    padding: 10rpx;
+    box-sizing: border-box;
+    border: 2rpx solid #D5E2DA;
+    border-radius: 8rpx;
+    background: #FFFFFF;
+}
+
+.demo-id-slot,
+.demo-bank-slot {
+    display: flex;
+    width: 82rpx;
+    height: 50rpx;
+    padding: 6rpx 8rpx;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: space-between;
+    border: 1rpx solid #B8DEC7;
+    border-radius: 6rpx;
+    background: #EAF6EF;
+}
+
+.demo-id-lines {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 5rpx;
+}
+
+.demo-line {
+    height: 5rpx;
+    border-radius: 4rpx;
+    background: #77B994;
+}
+
+.demo-line.w70 { width: 70%; }
+.demo-line.w65 { width: 65%; }
+.demo-line.w60 { width: 60%; }
+.demo-line.w55 { width: 55%; }
+.demo-line.w50 { width: 50%; }
+.demo-line.w45 { width: 45%; }
+
+.demo-id-avatar {
+    width: 22rpx;
+    height: 28rpx;
+    border-radius: 4rpx;
+    background: #49A373;
+    opacity: 0.72;
+}
+
+.demo-id-emblem {
+    width: 18rpx;
+    height: 18rpx;
+    margin-right: 6rpx;
+    border-radius: 50%;
+    background: #E28B5B;
+    opacity: 0.75;
+}
+
+.demo-bank-slot {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    border-color: #B9D4EC;
+    background: #EEF5FC;
+}
+
+.demo-bank-chip {
+    width: 18rpx;
+    height: 13rpx;
+    border-radius: 3rpx;
+    background: #E3A74F;
+}
+
+.demo-bank-back {
+    padding: 8rpx 0 6rpx;
+}
+
+.demo-bank-stripe {
+    width: 100%;
+    height: 10rpx;
+    background: #4A6A8A;
+    opacity: 0.6;
+}
+
+.demo-bank-back .demo-line {
+    margin-left: 8rpx;
+    background: #7FA3C4;
+}
+
+.demo-grid-2,
+.demo-grid-4,
+.demo-grid-6 {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    gap: 6rpx;
+}
+
+.demo-grid-2 {
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(2, 1fr);
+}
+
+.demo-grid-4 {
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+}
+
+.demo-grid-6 {
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+}
+
+.demo-cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1rpx solid #B8DEC7;
+    border-radius: 4rpx;
+    background: #EAF6EF;
+    color: #2E8759;
+    font-size: 18rpx;
+    font-weight: 600;
+}
+
+.demo-combine {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    flex-direction: column;
+    gap: 6rpx;
+}
+
+.demo-combine-top {
+    flex: 1.15;
+    border: 1rpx solid #B8DEC7;
+    border-radius: 4rpx;
+    background: #EAF6EF;
+}
+
+.demo-combine-row {
+    display: flex;
+    flex: 1;
+    gap: 6rpx;
+}
+
+.demo-combine-half {
+    flex: 1;
+    border: 1rpx solid #B8DEC7;
+    border-radius: 4rpx;
+    background: #DDF1E5;
+}
+
+.collage-card-title {
+    color: #1F2D25;
+    font-size: 26rpx;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.collage-card-desc {
+    margin-top: 4rpx;
+    color: #7D8C84;
+    font-size: 20rpx;
+    line-height: 1.35;
+    text-align: center;
+}
+
+.collage-reset-row {
+    display: flex;
+    height: 78rpx;
+    align-items: center;
+    justify-content: center;
+    margin-top: 20rpx;
+    border: 1rpx solid #DCE7E0;
+    border-radius: 14rpx;
+    color: #54665C;
+    font-size: 26rpx;
 }

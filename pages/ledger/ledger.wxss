@@ -1,0 +1,264 @@
+.ledger-page {
+    min-height: 100vh;
+    box-sizing: border-box;
+    padding: 20rpx 24rpx calc(36rpx + env(safe-area-inset-bottom));
+    background: #F4F7F5;
+}
+
+.summary-card {
+    padding: 28rpx 28rpx 22rpx;
+    border-radius: 20rpx;
+    background: #FFFFFF;
+}
+
+.summary-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16rpx;
+}
+
+.summary-main {
+    flex: 1;
+    min-width: 0;
+}
+
+.summary-label {
+    display: block;
+    color: #6B7B72;
+    font-size: 22rpx;
+}
+
+.summary-num-row {
+    display: flex;
+    align-items: baseline;
+    margin-top: 8rpx;
+}
+
+.summary-num {
+    color: #162B20;
+    font-size: 56rpx;
+    font-weight: 700;
+    line-height: 1.05;
+}
+
+.summary-unit {
+    margin-left: 8rpx;
+    color: #5C6F64;
+    font-size: 24rpx;
+}
+
+.summary-split {
+    display: block;
+    margin-top: 10rpx;
+    color: #7D8C84;
+    font-size: 21rpx;
+}
+
+.export-btn {
+    flex: none;
+    width: auto !important;
+    height: 64rpx;
+    line-height: 64rpx;
+    margin: 4rpx 0 0;
+    padding: 0 24rpx;
+    border: 0;
+    border-radius: 999rpx;
+    background: #49A373;
+    color: #FFFFFF;
+    font-size: 23rpx;
+    font-weight: 500;
+}
+
+.export-btn::after {
+    border: 0;
+}
+
+.export-btn-disabled {
+    opacity: 0.6;
+}
+
+.summary-stats {
+    display: flex;
+    align-items: center;
+    margin-top: 24rpx;
+    padding-top: 20rpx;
+    border-top: 1rpx solid #EEF3F0;
+}
+
+.stat-item {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+}
+
+.stat-label {
+    color: #88968E;
+    font-size: 20rpx;
+}
+
+.stat-val {
+    margin-top: 6rpx;
+    color: #21342A;
+    font-size: 26rpx;
+    font-weight: 600;
+}
+
+.stat-divider {
+    width: 1rpx;
+    height: 36rpx;
+    background: #E8EFEA;
+}
+
+.filter-bar {
+    display: flex;
+    gap: 14rpx;
+    margin-top: 20rpx;
+}
+
+.filter-tab {
+    flex: 1;
+    height: 62rpx;
+    line-height: 62rpx;
+    border-radius: 999rpx;
+    background: #FFFFFF;
+    color: #5B6C62;
+    font-size: 24rpx;
+    text-align: center;
+}
+
+.filter-tab-active {
+    background: #49A373;
+    color: #FFFFFF;
+    font-weight: 500;
+}
+
+.list-card {
+    margin-top: 20rpx;
+    padding: 8rpx 26rpx;
+    border-radius: 20rpx;
+    background: #FFFFFF;
+}
+
+.ledger-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.ledger-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20rpx 0;
+    border-bottom: 1rpx solid #EEF3F0;
+}
+
+.ledger-row:last-child {
+    border-bottom: 0;
+}
+
+.ledger-copy {
+    flex: 1;
+    min-width: 0;
+    padding-right: 16rpx;
+}
+
+.ledger-title-row {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.ledger-gift-tag {
+    flex: none;
+    margin-right: 10rpx;
+    padding: 2rpx 10rpx;
+    border-radius: 6rpx;
+    background: #FDF1DC;
+    color: #D17A0E;
+    font-size: 20rpx;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.ledger-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: #26362D;
+    font-size: 26rpx;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ledger-meta-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10rpx;
+    margin-top: 8rpx;
+}
+
+.ledger-app-tag {
+    flex: none;
+    padding: 2rpx 10rpx;
+    border-radius: 6rpx;
+    background: #EEF6F1;
+    color: #3E8B60;
+    font-size: 19rpx;
+    font-weight: 500;
+    line-height: 1.35;
+}
+
+.ledger-time {
+    color: #93A098;
+    font-size: 21rpx;
+}
+
+.ledger-right {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: flex-end;
+}
+
+.ledger-delta {
+    font-size: 28rpx;
+    font-weight: 600;
+}
+
+.ledger-delta-plus {
+    color: #2F9E66;
+}
+
+.ledger-delta-minus {
+    color: #3F4F46;
+}
+
+.ledger-after {
+    margin-top: 4rpx;
+    color: #9AA69F;
+    font-size: 19rpx;
+}
+
+.list-status {
+    padding: 72rpx 0;
+    color: #8E9B93;
+    font-size: 25rpx;
+    text-align: center;
+}
+
+.load-footer {
+    padding: 28rpx 0 12rpx;
+    color: #93A098;
+    font-size: 22rpx;
+    text-align: center;
+}
+
+.offscreen-canvas {
+    position: fixed;
+    left: -9999px;
+    top: -9999px;
+    pointer-events: none;
+}

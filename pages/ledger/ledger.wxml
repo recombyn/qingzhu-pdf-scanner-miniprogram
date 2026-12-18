@@ -1,0 +1,81 @@
+<view class="ledger-page">
+    <view class="summary-card">
+        <view class="summary-top">
+            <view class="summary-main">
+                <text class="summary-label">当前可用星币</text>
+                <view class="summary-num-row">
+                    <text class="summary-num">{{balance}}</text>
+                    <text class="summary-unit">星币</text>
+                </view>
+                <text class="summary-split">通用充值 {{paidBalance}} · 本应用赠送 {{giftBalance}}</text>
+            </view>
+            <button
+                class="export-btn {{exporting ? 'export-btn-disabled' : ''}}"
+                disabled="{{exporting || loading}}"
+                bindtap="onExportPdf"
+            >{{exporting ? '导出中…' : '导出明细 PDF'}}</button>
+        </view>
+        <view class="summary-stats">
+            <view class="stat-item">
+                <text class="stat-label">累计充值</text>
+                <text class="stat-val">+{{totalRecharged}}</text>
+            </view>
+            <view class="stat-divider"></view>
+            <view class="stat-item">
+                <text class="stat-label">累计消费</text>
+                <text class="stat-val">-{{totalSpent}}</text>
+            </view>
+            <view class="stat-divider"></view>
+            <view class="stat-item">
+                <text class="stat-label">当前筛选</text>
+                <text class="stat-val">{{total}} 条</text>
+            </view>
+        </view>
+    </view>
+
+    <view class="filter-bar">
+        <view
+            wx:for="{{filterTabs}}"
+            wx:key="key"
+            class="filter-tab {{activeType === item.key ? 'filter-tab-active' : ''}}"
+            data-type="{{item.key}}"
+            bindtap="onSelectType"
+        >{{item.label}}</view>
+    </view>
+
+    <view class="list-card">
+        <view wx:if="{{items.length}}" class="ledger-list">
+            <view class="ledger-row" wx:for="{{items}}" wx:key="id">
+                <view class="ledger-copy">
+                    <view class="ledger-title-row">
+                        <text wx:if="{{item.isGift}}" class="ledger-gift-tag">赠</text>
+                        <text class="ledger-title">{{item.title}}</text>
+                    </view>
+                    <view class="ledger-meta-row">
+                        <text wx:if="{{item.appName}}" class="ledger-app-tag">{{item.appName}}</text>
+                        <text class="ledger-time">{{item.timeText}}{{item.splitText ? (' · ' + item.splitText) : ''}}</text>
+                    </view>
+                </view>
+                <view class="ledger-right">
+                    <text class="ledger-delta {{item.delta > 0 ? 'ledger-delta-plus' : 'ledger-delta-minus'}}">{{item.deltaText}}</text>
+                    <text class="ledger-after">余 {{item.balanceAfter}}</text>
+                </view>
+            </view>
+        </view>
+        <view wx:elif="{{loading}}" class="list-status">正在加载明细…</view>
+        <view wx:else class="list-status">暂无符合条件的星币明细</view>
+    </view>
+
+    <view wx:if="{{items.length}}" class="load-footer">
+        <text wx:if="{{loadingMore}}">正在加载更多…</text>
+        <text wx:elif="{{hasMore}}">上拉加载更多</text>
+        <text wx:else>已显示全部 {{total}} 条记录（不含其他小程序赠送）</text>
+    </view>
+
+    <canvas
+        type="2d"
+        id="ledgerExportCanvas"
+        class="offscreen-canvas"
+        style="width: 1190px; height: 1684px;"
+    ></canvas>
+</view>

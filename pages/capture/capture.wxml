@@ -18,7 +18,20 @@
             <view class="guide-corner corner-tr"></view>
             <view class="guide-corner corner-bl"></view>
             <view class="guide-corner corner-br"></view>
-            <text class="guide-caption">将纸张四角放入取景框内</text>
+            <text class="guide-caption">{{captureMode === 'batch' ? '连拍多页后点右下角完成' : '将纸张四角放入取景框内'}}</text>
+        </view>
+
+        <view class="mode-switch-float">
+            <view
+                class="mode-pill {{captureMode === 'single' ? 'mode-pill-active' : ''}}"
+                data-mode="single"
+                bindtap="onSwitchMode"
+            >单页</view>
+            <view
+                class="mode-pill {{captureMode === 'batch' ? 'mode-pill-active' : ''}}"
+                data-mode="batch"
+                bindtap="onSwitchMode"
+            >多页</view>
         </view>
 
         <view class="flash-button" bindtap="onToggleFlash">
@@ -35,10 +48,19 @@
                 </view>
                 <text>相册</text>
             </view>
+
             <view class="shutter {{capturing || cameraError ? 'shutter-busy' : ''}}" bindtap="onTakePhoto">
                 <view class="shutter-inner"></view>
             </view>
-            <view class="side-action"></view>
+
+            <view wx:if="{{captureMode === 'batch' && capturedPhotos.length}}" class="side-action" bindtap="onFinishBatch" hover-class="action-hover">
+                <view class="batch-thumb-wrap">
+                    <image class="batch-thumb" src="{{capturedPhotos[capturedPhotos.length - 1]}}" mode="aspectFill"></image>
+                    <text class="batch-count">{{capturedPhotos.length}}</text>
+                </view>
+                <text class="batch-done-text">完成</text>
+            </view>
+            <view wx:else class="side-action"></view>
         </view>
     </view>
 </view>

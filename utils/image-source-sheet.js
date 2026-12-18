@@ -38,7 +38,7 @@ module.exports = {
         if (!this.data.imageSheetVisible) return;
         const source = event.detail && event.detail.source;
         const single = this.imageAction === 'scan';
-        const count = single ? 1 : 9;
+        const count = 20;
         this.onCloseImageSheet();
         if (single && source === 'camera') {
             wx.navigateTo({ url: '/pages/capture/capture' });

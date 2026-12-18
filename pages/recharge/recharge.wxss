@@ -335,9 +335,48 @@
 
 .ledger-time {
     display: block;
-    margin-top: 6rpx;
     color: #93A098;
     font-size: 21rpx;
+}
+
+.ledger-meta-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10rpx;
+    margin-top: 6rpx;
+}
+
+.ledger-app-tag {
+    flex: none;
+    padding: 2rpx 10rpx;
+    border-radius: 6rpx;
+    background: #EEF6F1;
+    color: #3E8B60;
+    font-size: 19rpx;
+    font-weight: 500;
+    line-height: 1.35;
+}
+
+.section-more {
+    display: inline-flex;
+    align-items: center;
+    padding: 4rpx 0 4rpx 12rpx;
+}
+
+.section-more-text {
+    color: #49A373;
+    font-size: 23rpx;
+    font-weight: 500;
+}
+
+.section-more-arrow {
+    width: 10rpx;
+    height: 10rpx;
+    margin-left: 6rpx;
+    border-top: 2.5rpx solid #49A373;
+    border-right: 2.5rpx solid #49A373;
+    transform: rotate(45deg);
 }
 
 .ledger-delta {

@@ -73,7 +73,10 @@
         <view class="section-card">
             <view class="section-head">
                 <text class="section-title">星币明细</text>
-                <text class="section-sub">最近 30 条</text>
+                <view class="section-more" bindtap="onOpenLedger">
+                    <text class="section-more-text">查看全部</text>
+                    <view class="section-more-arrow"></view>
+                </view>
             </view>
             <view wx:if="{{ledger.length}}" class="ledger-list">
                 <view class="ledger-row" wx:for="{{ledger}}" wx:key="id">
@@ -82,7 +85,10 @@
                             <text wx:if="{{item.isGift}}" class="ledger-gift-tag">赠</text>
                             <text class="ledger-title">{{item.title}}</text>
                         </view>
-                        <text class="ledger-time">{{item.timeText}}{{item.splitText ? (' · ' + item.splitText) : ''}}</text>
+                        <view class="ledger-meta-row">
+                            <text wx:if="{{item.appName}}" class="ledger-app-tag">{{item.appName}}</text>
+                            <text class="ledger-time">{{item.timeText}}{{item.splitText ? (' · ' + item.splitText) : ''}}</text>
+                        </view>
                     </view>
                     <text class="ledger-delta {{item.delta > 0 ? 'ledger-delta-plus' : 'ledger-delta-minus'}}">{{item.deltaText}}</text>
                 </view>

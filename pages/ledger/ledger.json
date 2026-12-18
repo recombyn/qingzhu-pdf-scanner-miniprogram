@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "全部星币明细",
+  "navigationBarBackgroundColor": "#FFFFFF",
+  "navigationBarTextStyle": "black",
+  "backgroundColor": "#F4F7F5",
+  "enablePullDownRefresh": true
+}

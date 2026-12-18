@@ -130,10 +130,10 @@ test('home and tools hide the native tab bar for scan and route image-pdf direct
             if (source === 'camera') {
                 assert.deepEqual(calls.slice(-2), ['show', '/pages/capture/capture']);
             } else {
-                assert.equal(picker.count, 1);
+                assert.equal(picker.count, 20);
                 assert.equal(calls.at(-1), source);
                 picker.success({ tempFiles: ['a.jpg', 'b.jpg'].map(path => ({ path, tempFilePath: path })) });
-                assert.deepEqual(globalData.pendingPages, ['a.jpg']);
+                assert.deepEqual(globalData.pendingPages, ['a.jpg', 'b.jpg']);
                 assert.equal(calls.at(-1), '/pages/editor/editor?mode=scan');
             }
         }

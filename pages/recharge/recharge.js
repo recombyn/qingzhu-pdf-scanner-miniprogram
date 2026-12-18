@@ -176,7 +176,7 @@ Page({
             const info = await wallet.getWallet();
             const packs = Array.isArray(info.packs) && info.packs.length ? info.packs : FALLBACK_PACKS;
             const current = packs.find((p) => p.id === this.data.selectedPackId) || packs[2] || packs[0];
-            const ledger = (info.ledger || []).map(function (item) {
+            const ledger = (info.ledger || []).slice(0, 6).map(function (item) {
                 const delta = Number(item.delta || 0);
                 const giftDelta = Number(item.giftDelta || 0);
                 const paidDelta = Number(item.paidDelta || 0);
@@ -190,6 +190,7 @@ Page({
                 return {
                     id: item.id,
                     title: item.title || '星币变动',
+                    appName: item.appName || '',
                     timeText: formatTime(item.createdAt),
                     delta,
                     deltaText: (delta > 0 ? '+' : '') + delta + ' 星币',
@@ -254,6 +255,10 @@ Page({
         } finally {
             this.setData({ claimingBonus: false });
         }
+    },
+
+    onOpenLedger() {
+        wx.navigateTo({ url: '/pages/ledger/ledger' });
     },
 
     onSelectPack(event) {

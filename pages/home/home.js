@@ -7,7 +7,7 @@ const filesStore = require('../../utils/files');
 const fileFilter = require('../../utils/file-filter');
 const convertQueue = require('../../utils/convert-queue');
 
-const RECENT_LIMIT = 6;
+const RECENT_LIMIT = 10;
 
 function pad(value) {
     return String(value).padStart(2, '0');

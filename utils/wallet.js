@@ -127,6 +127,24 @@ function claimWelcomeBonus() {
     });
 }
 
+function getLedgerPage(options) {
+    const opts = options || {};
+    const page = Math.max(1, Number(opts.page || 1));
+    const pageSize = Math.max(1, Math.min(200, Number(opts.pageSize || 30)));
+    const type = String(opts.type || 'all');
+    const query = '?page=' + encodeURIComponent(String(page))
+        + '&pageSize=' + encodeURIComponent(String(pageSize))
+        + '&type=' + encodeURIComponent(type);
+    return request('GET', '/api/v1/wallet/ledger' + query, {}, true);
+}
+
+function composeLedgerPdf(pages, fileName) {
+    return request('POST', '/api/v1/wallet/ledger/pdf', {
+        pages,
+        fileName: fileName || '青竹工具集-星币明细.pdf',
+    }, true);
+}
+
 function getQuote(operation, quantity) {
     const query = '?operation=' + encodeURIComponent(String(operation || 'pdf-convert'))
         + '&quantity=' + encodeURIComponent(String(Math.max(1, Number(quantity || 1))));
@@ -257,6 +275,8 @@ module.exports = {
     PDF_OPERATION_COINS,
     classifyPdfMode,
     getWallet,
+    getLedgerPage,
+    composeLedgerPdf,
     claimWelcomeBonus,
     getQuote,
     recharge,

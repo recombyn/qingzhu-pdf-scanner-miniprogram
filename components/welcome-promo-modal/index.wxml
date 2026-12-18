@@ -45,7 +45,10 @@
                         disabled="{{claiming}}"
                         open-type="share"
                         data-share="promo"
-                    >{{claiming ? '正在自动领取…' : ('分享给好友领取 ' + welcomeBonusCoins + ' 星币')}}</button>
+                    >{{claiming ? '正在领取…' : '分享好友'}}</button>
+                    <view class="promo-direct-row" bindtap="onDirectClaim">
+                        <text class="promo-direct-text">直接领取</text>
+                    </view>
                 </block>
 
                 <block wx:else>

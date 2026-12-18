@@ -69,7 +69,12 @@ Component({
             }
         },
 
+        onDirectClaim() {
+            return this.onClaim(false);
+        },
+
         async onClaim(fromShare) {
+            const isShare = fromShare === true;
             if (this.data.claiming || !this.data.canClaimWelcomeBonus) return false;
             this.setData({ claiming: true });
             try {
@@ -83,7 +88,7 @@ Component({
                 });
                 this.triggerEvent('claimed', { balance, addedCoins: added });
                 wx.showToast({
-                    title: (fromShare ? '分享成功，已领 ' : '已领取 ') + added + ' 星币',
+                    title: (isShare ? '分享成功，已领 ' : '已领取 ') + added + ' 星币',
                     icon: 'success',
                 });
                 return true;
@@ -91,7 +96,7 @@ Component({
                 if (error && (error.statusCode === 409 || error.code === 'WELCOME_BONUS_UNAVAILABLE')) {
                     this.syncState({ canClaimWelcomeBonus: false });
                 }
-                if (!fromShare) {
+                if (!isShare) {
                     wx.showToast({
                         title: error && error.message || '领取失败，请重试',
                         icon: 'none',

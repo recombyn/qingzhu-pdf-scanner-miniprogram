@@ -10,7 +10,7 @@
         <view class="hero-slide" bindtap="onPromoBannerTap">
             <view class="hero-copy">
                 <text class="hero-brand-name">新用户免费领星币</text>
-                <text class="hero-tagline">青竹系列小程序  账号星币通用</text>
+                <text class="hero-tagline">限时免费领取  新人专享好礼</text>
             </view>
             <image class="hero-illustration" src="/assets/icons/hero-star-coin-promo.svg" mode="aspectFit" aria-hidden="{{true}}"></image>
         </view>

@@ -30,7 +30,7 @@ const LAYOUT_MODES = [
     },
     {
         key: 'a4',
-        label: 'A4',
+        label: 'A4 单页',
         desc: '标准 A4 纸（210×297mm），每页一张居中适配',
         paper: { width: 210, height: 297 },
         fixedPaper: true,
@@ -54,10 +54,86 @@ const LAYOUT_MODES = [
     },
 ];
 
+const COLLAGE_PRESETS = [
+    {
+        key: 'id-card',
+        label: '身份证双面',
+        shortLabel: '身份证',
+        desc: 'A4 1:1 实寸上下排版',
+        demoType: 'id-card',
+        paper: { width: 210, height: 297 },
+        fixedPaper: true,
+        combine: false,
+        presetSlots: [
+            { xMm: 62.2, yMm: 62, wMm: 85.6, hMm: 54 },
+            { xMm: 62.2, yMm: 162, wMm: 85.6, hMm: 54 },
+        ],
+    },
+    {
+        key: 'bank-card',
+        label: '银行卡 / 社保卡',
+        shortLabel: '卡证双面',
+        desc: 'A4 1:1 卡面居中排版',
+        demoType: 'bank-card',
+        paper: { width: 210, height: 297 },
+        fixedPaper: true,
+        combine: false,
+        presetSlots: [
+            { xMm: 62.2, yMm: 62, wMm: 85.6, hMm: 54 },
+            { xMm: 62.2, yMm: 162, wMm: 85.6, hMm: 54 },
+        ],
+    },
+    {
+        key: 'grid-2',
+        label: '2 宫格',
+        shortLabel: '2 宫格',
+        desc: 'A4 上下 2 图等分',
+        demoType: 'grid-2',
+        paper: { width: 210, height: 297 },
+        fixedPaper: true,
+        combine: false,
+        grid: { cols: 1, rows: 2, gapMm: 10, padMm: 14 },
+    },
+    {
+        key: 'grid-4',
+        label: '4 宫格',
+        shortLabel: '4 宫格',
+        desc: 'A4 2×2 四图同页',
+        demoType: 'grid-4',
+        paper: { width: 210, height: 297 },
+        fixedPaper: true,
+        combine: false,
+        grid: { cols: 2, rows: 2, gapMm: 10, padMm: 12 },
+    },
+    {
+        key: 'grid-6',
+        label: '6 宫格',
+        shortLabel: '6 宫格',
+        desc: 'A4 2×3 六图同页',
+        demoType: 'grid-6',
+        paper: { width: 210, height: 297 },
+        fixedPaper: true,
+        combine: false,
+        grid: { cols: 2, rows: 3, gapMm: 8, padMm: 12 },
+    },
+    {
+        key: 'a4-combine',
+        label: 'A4 自动拼页',
+        shortLabel: '自动拼页',
+        desc: '多图自动紧凑拼接',
+        demoType: 'combine',
+        paper: { width: 210, height: 297 },
+        fixedPaper: true,
+        combine: true,
+    },
+];
+
 function resolveLayoutMode(modeOrCombine) {
     if (modeOrCombine === true || modeOrCombine === 'a4-combine') return COMBINE_PRESET;
     if (!modeOrCombine || modeOrCombine === false) return LAYOUT_MODES[0];
-    return LAYOUT_MODES.find(item => item.key === modeOrCombine) || LAYOUT_MODES[0];
+    return LAYOUT_MODES.find(item => item.key === modeOrCombine)
+        || COLLAGE_PRESETS.find(item => item.key === modeOrCombine)
+        || LAYOUT_MODES[0];
 }
 
 function gridSheetStyle(width, height) {
@@ -69,17 +145,112 @@ function gridSheetStyle(width, height) {
 }
 
 function boxStyle(box, sheet) {
-    return 'left:' + box.x / sheet.width * 100 + '%;top:' + box.y / sheet.height * 100
-        + '%;width:' + box.width / sheet.width * 100 + '%;height:' + box.height / sheet.height * 100 + '%;';
+    const angle = Number(box.angle || 0);
+    return 'left:' + (box.x / sheet.width * 100).toFixed(3) + '%;top:' + (box.y / sheet.height * 100).toFixed(3)
+        + '%;width:' + (box.width / sheet.width * 100).toFixed(3) + '%;height:' + (box.height / sheet.height * 100).toFixed(3) + '%;'
+        + (angle ? ('transform:rotate(' + angle.toFixed(1) + 'deg);') : '');
 }
 
-// 支持跟随原图、A4、A4 拼页、A3、A5；同时兼容旧布尔参数 combine。
+function applyCustomCanvasBox(item, page, sheet) {
+    const custom = page && page.canvasBox;
+    if (!custom) return item;
+    const x = (Number(custom.xPct || 0) / 100) * sheet.width;
+    const y = (Number(custom.yPct || 0) / 100) * sheet.height;
+    const width = Math.max(sheet.width * 0.08, (Number(custom.wPct || 30) / 100) * sheet.width);
+    const height = Math.max(sheet.height * 0.05, (Number(custom.hPct || 20) / 100) * sheet.height);
+    const angle = Number(custom.angle || 0);
+    return {
+        index: item.index,
+        x,
+        y,
+        width,
+        height,
+        angle,
+        style: boxStyle({ x, y, width, height, angle }, sheet),
+    };
+}
+
+function fitInSlot(slot, ratio) {
+    const w = Math.min(slot.width, slot.height / ratio);
+    const h = w * ratio;
+    return {
+        x: slot.x + (slot.width - w) / 2,
+        y: slot.y + (slot.height - h) / 2,
+        width: w,
+        height: h,
+    };
+}
+
+// 支持跟随原图、A4、身份证/银行卡实寸、2/4/6 宫格、A4 拼页、A3、A5；支持每张图自由拖拽缩放旋转。
 function layoutPages(pages, modeOrCombine = false) {
     const preset = resolveLayoutMode(modeOrCombine);
-    const { paper, fixedPaper, combine } = preset;
+    const { paper, fixedPaper, combine, presetSlots, grid } = preset;
     const ppm = Math.floor(MAX_SIDE / paper.height);
     const sheetWidth = paper.width * ppm;
     const sheetHeight = paper.height * ppm;
+
+    if (presetSlots || grid) {
+        const slots = presetSlots
+            ? presetSlots.map(s => ({ x: s.xMm * ppm, y: s.yMm * ppm, width: s.wMm * ppm, height: s.hMm * ppm }))
+            : (function () {
+                const list = [];
+                const pad = grid.padMm * ppm;
+                const gap = grid.gapMm * ppm;
+                const cellW = (sheetWidth - pad * 2 - gap * (grid.cols - 1)) / grid.cols;
+                const cellH = (sheetHeight - pad * 2 - gap * (grid.rows - 1)) / grid.rows;
+                for (let r = 0; r < grid.rows; r += 1) {
+                    for (let c = 0; c < grid.cols; c += 1) {
+                        list.push({
+                            x: pad + c * (cellW + gap),
+                            y: pad + r * (cellH + gap),
+                            width: cellW,
+                            height: cellH,
+                        });
+                    }
+                }
+                return list;
+            })();
+        const perSheet = Math.max(1, slots.length);
+        const sheets = [];
+        for (let start = 0; start < pages.length; start += perSheet) {
+            const margins = (pages[start] && pages[start].margins) || DEFAULT_MARGINS;
+            const area = { x: 0, y: 0, width: sheetWidth, height: sheetHeight };
+            const sheet = {
+                first: start,
+                margins,
+                area,
+                items: [],
+                width: sheetWidth,
+                height: sheetHeight,
+                paperWidthMm: paper.width,
+                layoutMode: preset.key,
+                style: 'padding-top:' + sheetHeight / sheetWidth * 100 + '%;',
+                gridStyle: gridSheetStyle(sheetWidth, sheetHeight),
+            };
+            area.style = boxStyle(area, sheet);
+            for (let k = 0; k < perSheet && start + k < pages.length; k += 1) {
+                const idx = start + k;
+                const page = pages[idx];
+                const source = imageGeometry(page);
+                const ratio = source.height / source.width;
+                const fitted = fitInSlot(slots[k], ratio);
+                let item = {
+                    index: idx,
+                    x: fitted.x,
+                    y: fitted.y,
+                    width: fitted.width,
+                    height: fitted.height,
+                    angle: 0,
+                };
+                item.style = boxStyle(item, sheet);
+                item = applyCustomCanvasBox(item, page, sheet);
+                sheet.items.push(item);
+            }
+            sheets.push(sheet);
+        }
+        return sheets;
+    }
+
     const sheets = [];
     let sheet;
     let cursor;
@@ -118,8 +289,9 @@ function layoutPages(pages, modeOrCombine = false) {
         const itemY = combine
             ? cursor
             : (fixedPaper ? area.y + (area.height - height) / 2 : cursor);
-        const item = { index, x: area.x + (area.width - width) / 2, y: itemY, width, height };
+        let item = { index, x: area.x + (area.width - width) / 2, y: itemY, width, height, angle: 0 };
         item.style = boxStyle(item, sheet);
+        item = applyCustomCanvasBox(item, page, sheet);
         sheet.items.push(item);
         cursor += height;
     });
@@ -241,27 +413,49 @@ function whiteCanvas(width, height) {
 
 async function drawImage(canvas, page, box) {
     const context = canvas.getContext('2d');
+    const extraAngle = Number(box.angle || 0);
     if (page.processedPath) {
         const ready = await loadImage(canvas, page.processedPath);
-        context.drawImage(ready, box.x, box.y, box.width, box.height);
+        if (extraAngle && typeof context.save === 'function') {
+            context.save();
+            context.translate(box.x + box.width / 2, box.y + box.height / 2);
+            context.rotate(extraAngle * Math.PI / 180);
+            context.drawImage(ready, -box.width / 2, -box.height / 2, box.width, box.height);
+            context.restore();
+        } else {
+            context.drawImage(ready, box.x, box.y, box.width, box.height);
+        }
         return;
     }
     const source = imageGeometry(page);
     const image = await loadImage(canvas, page.sourcePath);
     const { x, y, width, height } = box;
+    const totalAngle = source.rotation + extraAngle;
     const sideways = source.rotation === 90 || source.rotation === 270;
     const w = sideways ? height : width;
     const h = sideways ? width : height;
-    context.translate(x + width / 2, y + height / 2);
-    context.rotate(source.rotation * Math.PI / 180);
-    context.drawImage(image, ...source.crop, -w / 2, -h / 2, w, h);
-    context.setTransform(1, 0, 0, 1, 0, 0);
+    if (totalAngle === 0 && typeof context.save !== 'function') {
+        context.drawImage(image, ...source.crop, x, y, width, height);
+    } else if (typeof context.save === 'function') {
+        context.save();
+        context.translate(x + width / 2, y + height / 2);
+        context.rotate(totalAngle * Math.PI / 180);
+        context.drawImage(image, ...source.crop, -w / 2, -h / 2, w, h);
+        context.restore();
+    } else {
+        context.translate(x + width / 2, y + height / 2);
+        context.rotate(totalAngle * Math.PI / 180);
+        context.drawImage(image, ...source.crop, -w / 2, -h / 2, w, h);
+        context.setTransform(1, 0, 0, 1, 0, 0);
+    }
     // 同一页各张图的滤镜互不影响。
-    const left = Math.round(x);
-    const top = Math.round(y);
-    const pixelWidth = Math.round(x + width) - left;
-    const pixelHeight = Math.round(y + height) - top;
-    if (pixelWidth && pixelHeight) enhancePixels(context, pixelWidth, pixelHeight, page.filter, left, top);
+    if (!extraAngle) {
+        const left = Math.round(x);
+        const top = Math.round(y);
+        const pixelWidth = Math.round(x + width) - left;
+        const pixelHeight = Math.round(y + height) - top;
+        if (pixelWidth && pixelHeight) enhancePixels(context, pixelWidth, pixelHeight, page.filter, left, top);
+    }
 }
 
 async function saveCanvas(canvas, width, height) {
@@ -363,10 +557,39 @@ async function renderImage(page) {
     return saveCanvas(canvas, width, height);
 }
 
-async function processPages(pages, sheets, onProgress, shouldCancel) {
+async function drawStampOverlay(canvas, stamp, sheetW, sheetH) {
+    if (!stamp || !stamp.path) return;
+    const context = canvas.getContext('2d');
+    const image = await loadImage(canvas, stamp.path);
+    const w = (Number(stamp.wPct || 22) / 100) * sheetW;
+    const h = (Number(stamp.hPct || 15) / 100) * sheetH;
+    const x = (Number(stamp.xPct || 65) / 100) * sheetW;
+    const y = (Number(stamp.yPct || 70) / 100) * sheetH;
+    const angle = Number(stamp.angle || 0);
+    context.save();
+    if (stamp.sliceCount && stamp.sliceCount > 1) {
+        const idx = Math.max(0, Math.min(stamp.sliceCount - 1, Number(stamp.sliceIndex || 0)));
+        const sliceSrcW = image.width / stamp.sliceCount;
+        const sliceDstW = w / stamp.sliceCount;
+        const rightX = sheetW - sliceDstW;
+        context.drawImage(
+            image,
+            idx * sliceSrcW, 0, sliceSrcW, image.height,
+            rightX, y, sliceDstW, h
+        );
+    } else {
+        context.translate(x + w / 2, y + h / 2);
+        context.rotate(angle * Math.PI / 180);
+        context.drawImage(image, -w / 2, -h / 2, w, h);
+    }
+    context.restore();
+}
+
+async function processPages(pages, sheets, onProgress, shouldCancel, stampsBySheet) {
     const output = [];
     let current = 0;
-    for (const sheet of sheets) {
+    for (let sIdx = 0; sIdx < sheets.length; sIdx += 1) {
+        const sheet = sheets[sIdx];
         // 限制长图画布尺寸，预览与导出保持相同宽高比。
         const scale = Math.min(1, 4096 / sheet.height);
         const width = Math.max(1, Math.round(sheet.width * scale));
@@ -382,8 +605,13 @@ async function processPages(pages, sheets, onProgress, shouldCancel) {
             const box = {
                 x: item.x * scale, y: item.y * scale,
                 width: item.width * scale, height: item.height * scale,
+                angle: item.angle || 0,
             };
             await drawImage(canvas, pages[item.index], box);
+        }
+        const sheetStamps = Array.isArray(stampsBySheet && stampsBySheet[sIdx]) ? stampsBySheet[sIdx] : [];
+        for (const stamp of sheetStamps) {
+            await drawStampOverlay(canvas, stamp, width, height);
         }
         output.push(await saveCanvas(canvas, width, height));
     }
@@ -393,6 +621,7 @@ async function processPages(pages, sheets, onProgress, shouldCancel) {
 module.exports = {
     PAPER,
     LAYOUT_MODES,
+    COLLAGE_PRESETS,
     resolveLayoutMode,
     DEFAULT_MARGINS,
     MAX_MARGIN,
