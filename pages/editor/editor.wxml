@@ -299,8 +299,34 @@
             </view>
         </view>
 
-        <view class="dark-canvas-stage" bindtouchstart="onEditSwipeStart" bindtouchend="onEditSwipeEnd">
-            <view id="cropStageBox" class="crop-stage-box">
+        <view class="dark-canvas-stage">
+            <swiper
+                wx:if="{{pages.length > 1}}"
+                class="edit-swiper"
+                current="{{currentIndex}}"
+                duration="240"
+                bindchange="onEditSwiperChange"
+            >
+                <swiper-item class="edit-swiper-item" wx:for="{{pages}}" wx:key="id">
+                    <view wx:if="{{index === currentIndex}}" id="cropStageBox" class="crop-stage-box">
+                        <view wx:if="{{currentPage && imageStyle}}" class="scan-photo {{photoReady ? 'photo-ready' : ''}}" style="{{imageStyle}}">
+                            <image class="crop-source-image" src="{{currentPage.sourcePath}}" mode="scaleToFill"
+                                data-id="{{currentPage.id}}" bindload="onPhotoLoad" binderror="onPhotoError" style="filter: {{draftFilterStyle}};"></image>
+                            <view wx:if="{{!processing}}" class="crop-overlay">
+                                <view class="crop-mask-piece" style="{{maskStyle}}"></view>
+                                <view class="crop-line" wx:for="{{cropLines}}" wx:key="index" wx:for-item="lineItem" style="{{lineItem.line}}">
+                                    <view class="crop-pill" data-index="{{lineItem.index}}" data-edge="{{true}}" catchtouchstart="onCropTouchStart" catchtouchmove="onCropTouchMove" catchtouchend="onCropTouchEnd" catchtouchcancel="onCropTouchEnd"></view>
+                                </view>
+                                <view class="crop-handle" wx:for="{{cropLines}}" wx:key="index" wx:for-item="lineItem" style="{{lineItem.position}}" data-index="{{lineItem.index}}" catchtouchstart="onCropTouchStart" catchtouchmove="onCropTouchMove" catchtouchend="onCropTouchEnd" catchtouchcancel="onCropTouchEnd"></view>
+                            </view>
+                        </view>
+                    </view>
+                    <view wx:else class="crop-stage-box">
+                        <image class="edit-swiper-preview" src="{{item.sourcePath}}" mode="aspectFit" style="filter: {{item.liveFilterStyle}};"></image>
+                    </view>
+                </swiper-item>
+            </swiper>
+            <view wx:else id="cropStageBox" class="crop-stage-box">
                 <view wx:if="{{currentPage && imageStyle}}" class="scan-photo {{photoReady ? 'photo-ready' : ''}}" style="{{imageStyle}}">
                     <image class="crop-source-image" src="{{currentPage.sourcePath}}" mode="scaleToFill"
                         data-id="{{currentPage.id}}" bindload="onPhotoLoad" binderror="onPhotoError" style="filter: {{draftFilterStyle}};"></image>
@@ -335,21 +361,6 @@
             </view>
         </view>
 
-        <scroll-view wx:if="{{pages.length > 1}}" class="batch-page-strip" scroll-x enhanced show-scrollbar="{{false}}">
-            <view class="batch-page-row">
-                <view
-                    class="batch-page-thumb {{index === currentIndex ? 'batch-page-thumb-active' : ''}}"
-                    wx:for="{{pages}}"
-                    wx:key="id"
-                    data-index="{{index}}"
-                    bindtap="onSwitchEditPage"
-                >
-                    <image class="batch-page-img" src="{{item.sourcePath}}" mode="aspectFill"></image>
-                    <text class="batch-page-num">{{index + 1}}</text>
-                </view>
-            </view>
-        </scroll-view>
-
         <view class="dark-panel">
             <scroll-view class="filter-strip" scroll-x enhanced show-scrollbar="{{false}}">
                 <view class="filter-thumb-row">
@@ -372,13 +383,13 @@
             </scroll-view>
 
             <view class="dark-toolbar">
-                <view class="dark-tool-btn" bindtap="onAiAutoDewarp" hover-class="icon-hover">
-                    <image src="/assets/icons/editor-ai-dewarp.svg" mode="aspectFit"></image>
-                    <text>自动矫正</text>
-                </view>
                 <view class="dark-tool-btn" bindtap="onSelectAllCrop" hover-class="icon-hover">
                     <image src="/assets/icons/editor-select-all.svg" mode="aspectFit"></image>
                     <text>选择全部</text>
+                </view>
+                <view class="dark-tool-btn" bindtap="onAiAutoDewarp" hover-class="icon-hover">
+                    <image src="/assets/icons/editor-ai-dewarp.svg" mode="aspectFit"></image>
+                    <text>自动矫正</text>
                 </view>
                 <view class="dark-tool-btn" data-delta="-90" bindtap="onDraftRotate" hover-class="icon-hover">
                     <image src="/assets/icons/editor-rotate-left.svg" mode="aspectFit"></image>

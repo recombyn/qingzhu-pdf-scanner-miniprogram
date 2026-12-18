@@ -1335,6 +1335,25 @@
     font-weight: 600;
 }
 
+.edit-swiper {
+    width: 100%;
+    height: 100%;
+}
+
+.edit-swiper-item {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    align-items: center;
+    justify-content: center;
+}
+
+.edit-swiper-preview {
+    width: 100%;
+    height: 100%;
+    opacity: 0.92;
+}
+
 .edit-pager-bar {
     display: flex;
     align-items: center;

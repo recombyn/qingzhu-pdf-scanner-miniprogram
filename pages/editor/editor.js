@@ -893,24 +893,9 @@ Page({
         }
     },
 
-    onEditSwipeStart(event) {
-        if (this.dragState || this.data.pages.length <= 1) return;
-        const touch = event.touches && event.touches[0];
-        if (!touch) return;
-        this.editSwipeStart = { x: touch.clientX, y: touch.clientY };
-    },
-
-    onEditSwipeEnd(event) {
-        const start = this.editSwipeStart;
-        this.editSwipeStart = null;
-        if (!start || this.dragState || this.data.pages.length <= 1) return;
-        const touch = event.changedTouches && event.changedTouches[0];
-        if (!touch) return;
-        const dx = touch.clientX - start.x;
-        const dy = touch.clientY - start.y;
-        if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
-        const nextIndex = dx < 0 ? this.data.currentIndex + 1 : this.data.currentIndex - 1;
-        if (nextIndex < 0 || nextIndex >= this.data.pages.length) return;
+    onEditSwiperChange(event) {
+        const nextIndex = Number(event && event.detail && event.detail.current);
+        if (!Number.isFinite(nextIndex) || nextIndex === this.data.currentIndex) return;
         this.switchEditPageTo(nextIndex);
     },
 
