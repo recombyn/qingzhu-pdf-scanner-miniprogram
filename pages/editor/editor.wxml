@@ -255,6 +255,10 @@
         <view wx:else class="preview-dock-bar">
             <scroll-view class="preview-dock-scroll" scroll-x enhanced show-scrollbar="{{false}}">
                 <view class="preview-dock-row">
+                    <view class="dock-tool-item" bindtap="onAddPages" hover-class="icon-hover">
+                        <image class="dock-tool-icon" src="/assets/icons/editor-add-page.svg" mode="aspectFit"></image>
+                        <text class="dock-tool-label">添加图片</text>
+                    </view>
                     <view class="dock-tool-item {{isCollageActive ? 'dock-tool-active' : ''}}" bindtap="onOpenCollageSheet" hover-class="icon-hover">
                         <image class="dock-tool-icon" src="/assets/icons/editor-collage.svg" mode="aspectFit"></image>
                         <text class="dock-tool-label">{{isCollageActive ? collageActiveLabel : '拼页'}}</text>
@@ -262,6 +266,14 @@
                     <view class="dock-tool-item" bindtap="onEnterEditMode" hover-class="icon-hover">
                         <image class="dock-tool-icon" src="/assets/icons/edit-crop.svg" mode="aspectFit"></image>
                         <text class="dock-tool-label">切边滤镜</text>
+                    </view>
+                    <view class="dock-tool-item" bindtap="onDownloadTap" hover-class="icon-hover">
+                        <image class="dock-tool-icon" src="/assets/icons/editor-download.svg" mode="aspectFit"></image>
+                        <text class="dock-tool-label">导出</text>
+                    </view>
+                    <view class="dock-tool-item" bindtap="onShareDocument" hover-class="icon-hover">
+                        <image class="dock-tool-icon" src="/assets/icons/editor-share.svg" mode="aspectFit"></image>
+                        <text class="dock-tool-label">分享</text>
                     </view>
                     <view class="dock-tool-item" bindtap="onOpenStampSheet" hover-class="icon-hover">
                         <image class="dock-tool-icon" src="/assets/icons/edit-stamp.svg" mode="aspectFit"></image>
@@ -271,21 +283,9 @@
                         <image class="dock-tool-icon" src="/assets/icons/edit-watermark.svg" mode="aspectFit"></image>
                         <text class="dock-tool-label">水印</text>
                     </view>
-                    <view class="dock-tool-item" bindtap="onAddPages" hover-class="icon-hover">
-                        <image class="dock-tool-icon" src="/assets/icons/editor-add-page.svg" mode="aspectFit"></image>
-                        <text class="dock-tool-label">添加图片</text>
-                    </view>
                     <view class="dock-tool-item" bindtap="onPreviewFullPdf" hover-class="icon-hover">
                         <image class="dock-tool-icon" src="/assets/icons/editor-preview.svg" mode="aspectFit"></image>
                         <text class="dock-tool-label">预览</text>
-                    </view>
-                    <view class="dock-tool-item" bindtap="onShareDocument" hover-class="icon-hover">
-                        <image class="dock-tool-icon" src="/assets/icons/editor-share.svg" mode="aspectFit"></image>
-                        <text class="dock-tool-label">分享</text>
-                    </view>
-                    <view class="dock-tool-item" bindtap="onDownloadTap" hover-class="icon-hover">
-                        <image class="dock-tool-icon" src="/assets/icons/editor-download.svg" mode="aspectFit"></image>
-                        <text class="dock-tool-label">导出</text>
                     </view>
                 </view>
             </scroll-view>
