@@ -103,12 +103,17 @@
         <view wx:if="{{hasAdvanced}}" class="advanced-section">
             <view class="advanced-toggle" hover-class="advanced-toggle-hover" bindtap="onToggleAdvanced">
                 <text class="advanced-toggle-title">高级选项</text>
-                <text class="advanced-toggle-arrow">{{advancedExpanded ? '收起 ▴' : '展开 ▾'}}</text>
+                <view class="advanced-toggle-right">
+                    <text class="advanced-toggle-arrow">{{advancedExpanded ? '收起' : '展开'}}</text>
+                    <view class="advanced-caret {{advancedExpanded ? 'advanced-caret-open' : ''}}"></view>
+                </view>
             </view>
-            <view wx:if="{{advancedExpanded}}" class="advanced-body">
-                <block wx:for="{{advancedFields}}" wx:key="key">
-                    <template is="optionFieldItem" data="{{item}}" />
-                </block>
+            <view class="advanced-collapse {{advancedExpanded ? 'advanced-collapse-open' : ''}}">
+                <view class="advanced-body">
+                    <block wx:for="{{advancedFields}}" wx:key="key">
+                        <template is="optionFieldItem" data="{{item}}" />
+                    </block>
+                </view>
             </view>
         </view>
     </view>

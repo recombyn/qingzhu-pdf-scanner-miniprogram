@@ -1,7 +1,7 @@
 .pdf-page {
     min-height: 100vh;
     padding: 22rpx 22rpx calc(54rpx + env(safe-area-inset-bottom));
-    background: linear-gradient(180deg, #DFF3E8 0%, #ECF7F1 330rpx, #E7F3EC 100%);
+    background: #EFF1F2;
 }
 
 .tool-intro {
@@ -381,9 +381,42 @@
     font-weight: 500;
 }
 
+.advanced-toggle-right {
+    display: inline-flex;
+    align-items: center;
+}
+
 .advanced-toggle-arrow {
     color: #49A373;
     font-size: 22rpx;
+}
+
+.advanced-caret {
+    width: 10rpx;
+    height: 10rpx;
+    margin-left: 10rpx;
+    border-right: 2.5rpx solid #49A373;
+    border-bottom: 2.5rpx solid #49A373;
+    transform: translateY(-2rpx) rotate(45deg);
+    transition: transform 0.24s ease;
+}
+
+.advanced-caret-open {
+    transform: translateY(3rpx) rotate(-135deg);
+}
+
+.advanced-collapse {
+    max-height: 0;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(-8rpx);
+    transition: max-height 0.28s ease, opacity 0.22s ease, transform 0.24s ease;
+}
+
+.advanced-collapse-open {
+    max-height: 1600rpx;
+    opacity: 1;
+    transform: translateY(0);
 }
 
 .advanced-body {
