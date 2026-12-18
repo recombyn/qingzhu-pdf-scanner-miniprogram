@@ -224,18 +224,12 @@ Page({
 
     onOpenPromoModal() {
         if (this.data.promoModalVisible) return;
-        wx.hideTabBar({
-            animation: false,
-            complete: () => {
-                this.setData({ promoModalVisible: true });
-            },
-        });
+        this.setData({ promoModalVisible: true });
     },
 
     onClosePromoModal() {
         if (!this.data.promoModalVisible) return;
         this.setData({ promoModalVisible: false });
-        wx.showTabBar({ animation: false });
     },
 
     onPromoClaimed(event) {
