@@ -43,15 +43,13 @@
                     <view class="margin-icon"></view>
                     <text>图片边距</text>
                 </view>
-                <view class="layout-switch" bindtap="onOpenLayoutSheet" hover-class="icon-hover">
-                    <text>{{layoutSizeLabel}}</text>
-                    <view class="mode-caret"></view>
-                </view>
-                <view class="collage-entry {{isCollageActive ? 'collage-entry-active' : ''}}" bindtap="onOpenCollageSheet" hover-class="icon-hover">
-                    <text>{{isCollageActive ? collageActiveLabel : '拼页'}}</text>
-                </view>
-                <view class="stamp-entry" bindtap="onOpenStampSheet" hover-class="icon-hover">
-                    <text>签章</text>
+                <view class="subbar-right-group">
+                    <view class="collage-entry {{isCollageActive ? 'collage-entry-active' : ''}}" bindtap="onOpenCollageSheet" hover-class="icon-hover">
+                        <text>{{isCollageActive ? collageActiveLabel : '拼页'}}</text>
+                    </view>
+                    <view class="stamp-entry" bindtap="onOpenStampSheet" hover-class="icon-hover">
+                        <text>签章</text>
+                    </view>
                 </view>
             </view>
         </view>
@@ -410,32 +408,6 @@
         bind:select="onAddSourceSelect"
         bind:close="onCloseAddSheet"
     ></source-sheet>
-
-    <!-- 页面尺寸与排版弹窗 -->
-    <view wx:if="{{layoutSheetVisible}}" class="editor-sheet-backdrop" bindtap="onCloseSheets">
-        <view class="editor-sheet editor-sheet-menu" catchtap="onNoop">
-            <view class="editor-sheet-header editor-sheet-header-muted">
-                <text class="editor-sheet-title">页面尺寸</text>
-                <view class="editor-sheet-close" bindtap="onCloseSheets">×</view>
-            </view>
-            <view class="editor-menu-list">
-                <view
-                    class="editor-option-row"
-                    hover-class="editor-menu-row-hover"
-                    wx:for="{{layoutModes}}"
-                    wx:key="key"
-                    data-mode="{{item.key}}"
-                    bindtap="onSelectLayoutMode"
-                >
-                    <view class="editor-option-copy">
-                        <text class="editor-option-title {{layoutMode === item.key ? 'editor-option-title-active' : ''}}">{{item.label}}</text>
-                        <text class="editor-option-desc">{{item.desc}}</text>
-                    </view>
-                    <text wx:if="{{layoutMode === item.key}}" class="editor-sheet-check">✓</text>
-                </view>
-            </view>
-        </view>
-    </view>
 
     <!-- 切换预览方式弹窗 -->
     <view wx:if="{{previewSheetVisible}}" class="editor-sheet-backdrop" bindtap="onCloseSheets">

@@ -14,13 +14,25 @@ Page({
         ],
         color: '#111815',
         strokeWidth: 5,
+        brushPanelOpen: false,
         strokes: [],
+        redoStrokes: [],
         hasStroke: false,
         saving: false,
     },
 
     onReady() {
         this.initCanvas();
+    },
+
+    onNoop() {},
+
+    onCancel() {
+        wx.navigateBack({ fail() {} });
+    },
+
+    onToggleBrushPanel() {
+        this.setData({ brushPanelOpen: !this.data.brushPanelOpen });
     },
 
     initCanvas() {
@@ -43,14 +55,15 @@ Page({
     },
 
     onSelectColor(event) {
-        this.setData({ color: event.currentTarget.dataset.color });
+        this.setData({ color: event.currentTarget.dataset.color, brushPanelOpen: false });
     },
 
     onSelectWidth(event) {
-        this.setData({ strokeWidth: Number(event.currentTarget.dataset.width || 5) });
+        this.setData({ strokeWidth: Number(event.currentTarget.dataset.width || 5), brushPanelOpen: false });
     },
 
     onTouchStart(event) {
+        if (this.data.brushPanelOpen) this.setData({ brushPanelOpen: false });
         const touch = event.touches && event.touches[0];
         if (!touch || !this.ctx || !this.boardRect) return;
         const x = touch.clientX - this.boardRect.left;
@@ -87,34 +100,31 @@ Page({
         if (!this.activeStroke) return;
         const nextStrokes = this.data.strokes.concat([this.activeStroke]);
         this.activeStroke = null;
-        this.setData({ strokes: nextStrokes, hasStroke: nextStrokes.length > 0 });
+        this.setData({ strokes: nextStrokes, redoStrokes: [], hasStroke: nextStrokes.length > 0 });
     },
 
     redrawAll(strokes) {
         if (!this.ctx || !this.boardRect) return;
         this.ctx.clearRect(0, 0, this.boardRect.width, this.boardRect.height);
-        (strokes || []).forEach(st => {
-            if (!st.points || !st.points.length) return;
-            this.ctx.strokeStyle = st.color;
-            this.ctx.lineWidth = st.width;
-            this.ctx.beginPath();
-            this.ctx.moveTo(st.points[0].x, st.points[0].y);
-            for (let i = 1; i < st.points.length; i += 1) {
-                const prev = st.points[i - 1];
-                const cur = st.points[i];
-                this.ctx.quadraticCurveTo(prev.x, prev.y, (prev.x + cur.x) / 2, (prev.y + cur.y) / 2);
-            }
-            const last = st.points[st.points.length - 1];
-            this.ctx.lineTo(last.x + 0.1, last.y + 0.1);
-            this.ctx.stroke();
-        });
+        drawStrokesOnCtx(this.ctx, strokes);
     },
 
     onUndo() {
         if (!this.data.strokes.length) return;
+        const removed = this.data.strokes[this.data.strokes.length - 1];
         const next = this.data.strokes.slice(0, -1);
+        const nextRedo = this.data.redoStrokes.concat([removed]);
         this.redrawAll(next);
-        this.setData({ strokes: next, hasStroke: next.length > 0 });
+        this.setData({ strokes: next, redoStrokes: nextRedo, hasStroke: next.length > 0 });
+    },
+
+    onRedo() {
+        if (!this.data.redoStrokes.length) return;
+        const restored = this.data.redoStrokes[this.data.redoStrokes.length - 1];
+        const nextRedo = this.data.redoStrokes.slice(0, -1);
+        const next = this.data.strokes.concat([restored]);
+        this.redrawAll(next);
+        this.setData({ strokes: next, redoStrokes: nextRedo, hasStroke: next.length > 0 });
     },
 
     onClear() {
@@ -122,65 +132,83 @@ Page({
             this.ctx.clearRect(0, 0, this.boardRect.width, this.boardRect.height);
         }
         this.activeStroke = null;
-        this.setData({ strokes: [], hasStroke: false });
+        this.setData({ strokes: [], redoStrokes: [], hasStroke: false });
     },
 
-    computeTrimBounds() {
-        let minX = Infinity;
-        let minY = Infinity;
-        let maxX = -Infinity;
-        let maxY = -Infinity;
-        let pad = 16;
-        this.data.strokes.forEach(st => {
-            pad = Math.max(pad, (st.width || 5) * 2 + 10);
-            (st.points || []).forEach(pt => {
-                if (pt.x < minX) minX = pt.x;
-                if (pt.y < minY) minY = pt.y;
-                if (pt.x > maxX) maxX = pt.x;
-                if (pt.y > maxY) maxY = pt.y;
+    // 将横握手机书写的竖向笔画逆时针旋转 90° 扶正为水平签名并裁剪空白边缘
+    exportUprightSignature() {
+        return new Promise((resolve, reject) => {
+            const rotatedStrokes = this.data.strokes.map(st => ({
+                color: st.color,
+                width: st.width,
+                points: (st.points || []).map(pt => ({ x: pt.y, y: -pt.x })),
+            }));
+            let minX = Infinity;
+            let minY = Infinity;
+            let maxX = -Infinity;
+            let maxY = -Infinity;
+            let pad = 18;
+            rotatedStrokes.forEach(st => {
+                pad = Math.max(pad, (st.width || 5) * 2 + 12);
+                st.points.forEach(pt => {
+                    if (pt.x < minX) minX = pt.x;
+                    if (pt.y < minY) minY = pt.y;
+                    if (pt.x > maxX) maxX = pt.x;
+                    if (pt.y > maxY) maxY = pt.y;
+                });
             });
-        });
-        if (!Number.isFinite(minX) || !this.boardRect) {
-            return { x: 0, y: 0, width: this.boardRect.width, height: this.boardRect.height };
-        }
-        const x = Math.max(0, Math.floor(minX - pad));
-        const y = Math.max(0, Math.floor(minY - pad));
-        const right = Math.min(this.boardRect.width, Math.ceil(maxX + pad));
-        const bottom = Math.min(this.boardRect.height, Math.ceil(maxY + pad));
-        return {
-            x,
-            y,
-            width: Math.max(60, right - x),
-            height: Math.max(40, bottom - y),
-        };
-    },
+            if (!Number.isFinite(minX)) return reject(new Error('请先手写签名'));
 
-    async onSave() {
-        if (!this.data.hasStroke || this.data.saving || !this.canvas) return;
-        this.setData({ saving: true });
-        try {
-            const bounds = this.computeTrimBounds();
-            const dpr = this.dpr || 2;
-            const tempFilePath = await new Promise((resolve, reject) => {
+            const logicalW = Math.max(80, Math.ceil(maxX - minX + pad * 2));
+            const logicalH = Math.max(48, Math.ceil(maxY - minY + pad * 2));
+            const scale = 2;
+            const outW = Math.round(logicalW * scale);
+            const outH = Math.round(logicalH * scale);
+
+            const shifted = rotatedStrokes.map(st => ({
+                color: st.color,
+                width: st.width,
+                points: st.points.map(pt => ({ x: pt.x - minX + pad, y: pt.y - minY + pad })),
+            }));
+
+            wx.createSelectorQuery().select('#exportSignatureCanvas').fields({ node: true }).exec(res => {
+                const canvas = res && res[0] && res[0].node;
+                if (!canvas) return reject(new Error('导出画布未就绪'));
+                canvas.width = outW;
+                canvas.height = outH;
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, outW, outH);
+                ctx.scale(scale, scale);
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                drawStrokesOnCtx(ctx, shifted);
                 wx.canvasToTempFilePath({
-                    canvas: this.canvas,
-                    x: bounds.x,
-                    y: bounds.y,
-                    width: bounds.width,
-                    height: bounds.height,
-                    destWidth: Math.round(bounds.width * dpr),
-                    destHeight: Math.round(bounds.height * dpr),
+                    canvas,
+                    x: 0,
+                    y: 0,
+                    width: outW,
+                    height: outH,
+                    destWidth: outW,
+                    destHeight: outH,
                     fileType: 'png',
-                    success: r => resolve(r.tempFilePath),
+                    success: r => resolve({ tempFilePath: r.tempFilePath, width: outW, height: outH }),
                     fail: reject,
                 });
             });
+        });
+    },
+
+    async onSave() {
+        if (!this.data.hasStroke || this.data.saving) return;
+        this.setData({ saving: true });
+        try {
+            const exported = await this.exportUprightSignature();
             const saved = await stampStore.saveStamp({
                 name: '手写签名',
                 kind: 'signature',
-                tempFilePath,
-                width: Math.round(bounds.width * dpr),
-                height: Math.round(bounds.height * dpr),
+                tempFilePath: exported.tempFilePath,
+                width: exported.width,
+                height: exported.height,
             });
             const app = typeof getApp === 'function' ? getApp() : null;
             if (app && app.globalData) {
@@ -189,7 +217,7 @@ Page({
             wx.showToast({ title: '签名已保存', icon: 'success' });
             setTimeout(() => {
                 wx.navigateBack({ fail() {} });
-            }, 320);
+            }, 300);
         } catch (error) {
             wx.showToast({ title: (error && error.message) || '保存失败，请重试', icon: 'none' });
         } finally {
@@ -197,3 +225,21 @@ Page({
         }
     },
 });
+
+function drawStrokesOnCtx(ctx, strokes) {
+    (strokes || []).forEach(st => {
+        if (!st.points || !st.points.length) return;
+        ctx.strokeStyle = st.color;
+        ctx.lineWidth = st.width;
+        ctx.beginPath();
+        ctx.moveTo(st.points[0].x, st.points[0].y);
+        for (let i = 1; i < st.points.length; i += 1) {
+            const prev = st.points[i - 1];
+            const cur = st.points[i];
+            ctx.quadraticCurveTo(prev.x, prev.y, (prev.x + cur.x) / 2, (prev.y + cur.y) / 2);
+        }
+        const last = st.points[st.points.length - 1];
+        ctx.lineTo(last.x + 0.1, last.y + 0.1);
+        ctx.stroke();
+    });
+}

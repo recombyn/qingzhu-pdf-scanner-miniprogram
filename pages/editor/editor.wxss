@@ -1413,6 +1413,12 @@
     pointer-events: none;
 }
 
+.subbar-right-group {
+    display: flex;
+    align-items: center;
+    gap: 14rpx;
+}
+
 /* 拼页入口与案例示意图弹窗 */
 .collage-entry {
     display: inline-flex;

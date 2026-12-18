@@ -1,38 +1,31 @@
-<view class="sig-page">
-    <view class="sig-toolbar">
-        <view class="sig-group">
-            <text class="sig-group-label">墨色</text>
-            <view class="sig-colors">
-                <view
-                    wx:for="{{colors}}"
-                    wx:key="value"
-                    class="sig-color-ring {{color === item.value ? 'sig-color-ring-active' : ''}}"
-                    data-color="{{item.value}}"
-                    bindtap="onSelectColor"
-                >
-                    <view class="sig-color-dot" style="background: {{item.value}};"></view>
-                </view>
+<view class="sig-shell">
+    <!-- 左侧栏（横握手机时位于底部） -->
+    <view class="sig-side sig-side-left">
+        <view class="side-icon-btn" bindtap="onToggleBrushPanel" hover-class="side-hover">
+            <view class="brush-dot" style="background: {{color}};"></view>
+        </view>
+
+        <view class="side-center-tip">
+            <text class="rot90-tip">请用正楷签署您的姓名</text>
+        </view>
+
+        <view class="side-bottom-ops">
+            <view class="side-icon-btn {{strokes.length ? '' : 'side-disabled'}}" bindtap="onUndo" hover-class="side-hover">
+                <text class="rot90-op">↶</text>
+            </view>
+            <view class="side-icon-btn {{redoStrokes.length ? '' : 'side-disabled'}}" bindtap="onRedo" hover-class="side-hover">
+                <text class="rot90-op">↷</text>
+            </view>
+            <view class="side-icon-btn {{hasStroke ? '' : 'side-disabled'}}" bindtap="onClear" hover-class="side-hover">
+                <text class="rot90-clear">清空</text>
             </view>
         </view>
-        <view class="sig-group">
-            <text class="sig-group-label">笔锋</text>
-            <view class="sig-widths">
-                <view
-                    wx:for="{{widths}}"
-                    wx:key="value"
-                    class="sig-width-chip {{strokeWidth === item.value ? 'sig-width-chip-active' : ''}}"
-                    data-width="{{item.value}}"
-                    bindtap="onSelectWidth"
-                >{{item.label}}</view>
-            </view>
-        </view>
-        <view class="sig-undo {{strokes.length ? '' : 'sig-undo-disabled'}}" bindtap="onUndo">撤销</view>
     </view>
 
-    <view class="sig-stage">
+    <!-- 中间超大签名画布 -->
+    <view class="sig-board-wrap">
         <view class="sig-board">
-            <view class="sig-baseline"></view>
-            <text wx:if="{{!hasStroke}}" class="sig-placeholder">请在此区域手写您的签名</text>
+            <text wx:if="{{!hasStroke}}" class="sig-placeholder-rot">请在此处签名</text>
             <canvas
                 type="2d"
                 id="fullSignatureCanvas"
@@ -44,13 +37,52 @@
                 bindtouchcancel="onTouchEnd"
             ></canvas>
         </view>
-        <text class="sig-tip">签名自动透明抠底并裁去四周空白，保存后可直接加盖到文档任意位置</text>
-    </view>
 
-    <view class="sig-footer">
-        <view class="sig-btn sig-btn-ghost" bindtap="onClear">重写</view>
-        <view class="sig-btn sig-btn-primary {{!hasStroke || saving ? 'sig-btn-disabled' : ''}}" bindtap="onSave">
-            {{saving ? '保存中…' : '保存签名'}}
+        <!-- 笔锋与墨色浮层 -->
+        <view wx:if="{{brushPanelOpen}}" class="brush-popover" catchtap="onNoop">
+            <view class="brush-pop-row">
+                <view
+                    wx:for="{{colors}}"
+                    wx:key="value"
+                    class="brush-color-ring {{color === item.value ? 'brush-color-active' : ''}}"
+                    data-color="{{item.value}}"
+                    bindtap="onSelectColor"
+                >
+                    <view class="brush-color-core" style="background: {{item.value}};"></view>
+                </view>
+            </view>
+            <view class="brush-pop-divider"></view>
+            <view class="brush-pop-row">
+                <view
+                    wx:for="{{widths}}"
+                    wx:key="value"
+                    class="brush-width-btn {{strokeWidth === item.value ? 'brush-width-active' : ''}}"
+                    data-width="{{item.value}}"
+                    bindtap="onSelectWidth"
+                >{{item.label}}</view>
+            </view>
         </view>
     </view>
+
+    <!-- 右侧栏（横握手机时位于顶部） -->
+    <view class="sig-side sig-side-right">
+        <view class="side-cancel-btn" bindtap="onCancel" hover-class="side-hover">
+            <text class="rot90-cancel">取消</text>
+        </view>
+
+        <view class="side-center-title">
+            <text class="rot90-title">手写签名</text>
+        </view>
+
+        <view
+            class="side-done-btn {{!hasStroke || saving ? 'side-done-disabled' : ''}}"
+            bindtap="onSave"
+            hover-class="side-hover"
+        >
+            <text class="rot90-done">{{saving ? '保存' : '完成'}}</text>
+        </view>
+    </view>
+
+    <!-- 离屏扶正导出画布 -->
+    <canvas type="2d" id="exportSignatureCanvas" class="offscreen-export-canvas"></canvas>
 </view>
