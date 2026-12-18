@@ -6,10 +6,24 @@
 }
 
 .balance-hero {
-    padding: 36rpx 32rpx 32rpx;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    overflow: hidden;
+    padding: 32rpx 24rpx 30rpx 32rpx;
+    border: 2rpx solid #D9EDE1;
     border-radius: 24rpx;
-    background: linear-gradient(135deg, #2D8A5E 0%, #49A373 62%, #67BE8D 100%);
-    color: #FFFFFF;
+    background: linear-gradient(135deg, #FFFFFF 0%, #F4FBF7 56%, #E5F5EC 100%);
+    box-shadow: 0 8rpx 24rpx rgba(46, 125, 82, 0.06);
+}
+
+.balance-left {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    min-width: 0;
+    padding-right: 12rpx;
 }
 
 .balance-top {
@@ -17,40 +31,63 @@
     align-items: center;
 }
 
-.balance-coin-icon {
-    width: 38rpx;
-    height: 38rpx;
-    margin-right: 10rpx;
-}
-
 .balance-caption {
     font-size: 25rpx;
-    color: rgba(255, 255, 255, 0.9);
+    color: #54695D;
+}
+
+.balance-pill {
+    margin-left: 12rpx;
+    padding: 3rpx 12rpx;
+    border-radius: 999rpx;
+    background: rgba(73, 163, 115, 0.13);
+    color: #2B8757;
+    font-size: 19rpx;
+    font-weight: 500;
+    line-height: 1.4;
 }
 
 .balance-row {
     display: flex;
     align-items: baseline;
-    margin-top: 16rpx;
+    margin-top: 14rpx;
 }
 
 .balance-value {
-    font-size: 64rpx;
+    color: #18271F;
+    font-size: 66rpx;
     font-weight: 700;
-    line-height: 1.1;
+    line-height: 1.08;
 }
 
 .balance-unit {
     margin-left: 10rpx;
+    color: #556B5F;
     font-size: 26rpx;
-    color: rgba(255, 255, 255, 0.88);
 }
 
 .balance-note {
     display: block;
     margin-top: 16rpx;
-    font-size: 22rpx;
-    color: rgba(255, 255, 255, 0.84);
+    color: #778B80;
+    font-size: 21rpx;
+    line-height: 1.4;
+}
+
+.balance-visual {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex: none;
+    width: 148rpx;
+    height: 148rpx;
+    align-items: center;
+    justify-content: center;
+}
+
+.balance-hero-art {
+    width: 148rpx;
+    height: 148rpx;
 }
 
 .section-card {

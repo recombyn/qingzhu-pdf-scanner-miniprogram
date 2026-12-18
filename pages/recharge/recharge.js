@@ -77,8 +77,16 @@ Page({
                 ledger,
             });
         } catch (error) {
-            this.setData({ loading: false });
-            wx.showToast({ title: error && error.message || '星币加载失败', icon: 'none' });
+            const cached = auth.getSession();
+            this.setData({
+                loading: false,
+                balance: Number(cached && cached.starCoins || 0),
+            });
+            const isNotDeployed = error && (error.statusCode === 404 || /^not found$/i.test(String(error.message || '').trim()));
+            wx.showToast({
+                title: isNotDeployed ? '星币服务尚未更新，请先部署后端' : (error && error.message || '星币加载失败'),
+                icon: 'none',
+            });
         }
     },
 

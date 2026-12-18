@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 148 148" fill="none">
+  <defs>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFE49E" stop-opacity="0.48"/>
+      <stop offset="62%" stop-color="#8FD4B0" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#8FD4B0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="backCoin" x1="88" y1="22" x2="124" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFE694"/>
+      <stop offset="100%" stop-color="#F2AA2A"/>
+    </linearGradient>
+    <linearGradient id="mainRim" x1="28" y1="36" x2="108" y2="116" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF5C2"/>
+      <stop offset="50%" stop-color="#F8B636"/>
+      <stop offset="100%" stop-color="#D97C10"/>
+    </linearGradient>
+    <linearGradient id="mainFace" x1="34" y1="40" x2="102" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFE07D"/>
+      <stop offset="55%" stop-color="#F7AD2A"/>
+      <stop offset="100%" stop-color="#E48814"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1="40" y1="42" x2="88" y2="76" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <circle cx="74" cy="76" r="64" fill="url(#halo)"/>
+
+  <g opacity="0.92">
+    <circle cx="106" cy="40" r="17" fill="url(#backCoin)" stroke="#FFF4C8" stroke-width="2"/>
+    <circle cx="106" cy="40" r="12" stroke="#FFF9E0" stroke-opacity="0.6" stroke-width="1.2"/>
+    <path d="M106 32.5l1.9 4.1 4.5.6-3.3 3.1.8 4.4-3.9-2.1-3.9 2.1.8-4.4-3.3-3.1 4.5-.6 1.9-4.1z" fill="#FFFDF4"/>
+  </g>
+
+  <ellipse cx="68" cy="122" rx="34" ry="6" fill="#2E8B5A" fill-opacity="0.12"/>
+
+  <circle cx="68" cy="78" r="40" fill="url(#mainRim)"/>
+  <circle cx="68" cy="78" r="35.5" fill="url(#mainFace)"/>
+  <circle cx="68" cy="78" r="29.5" stroke="#FFF6D4" stroke-opacity="0.62" stroke-width="1.8"/>
+  <path d="M40 66C44 50 56 42 71 43C80 43.6 88 47.6 93 53.5C82 50 67 52 54 61C48 65 43.5 70 40 75C39.2 72 39.2 69 40 66Z" fill="url(#gloss)"/>
+  <path d="M68 56.5l5.9 12.4 13.7 1.8-10 9.5 2.5 13.5L68 87.2l-12.1 6.5 2.5-13.5-10-9.5 13.7-1.8L68 56.5z" fill="#FFFDF6"/>
+
+  <path d="M29 44l2.2 5.2 5.2 2.2-5.2 2.2L29 58.8l-2.2-5.2-5.2-2.2 5.2-2.2L29 44z" fill="#49A373" fill-opacity="0.72"/>
+  <path d="M119 88l1.6 3.8 3.8 1.6-3.8 1.6-1.6 3.8-1.6-3.8-3.8-1.6 3.8-1.6 1.6-3.8z" fill="#F5A623" fill-opacity="0.88"/>
+  <circle cx="24" cy="96" r="3.2" fill="#49A373" fill-opacity="0.35"/>
+</svg>

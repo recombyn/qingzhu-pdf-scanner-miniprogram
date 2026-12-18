@@ -1,14 +1,19 @@
 <view class="recharge-page">
     <view class="balance-hero">
-        <view class="balance-top">
-            <image class="balance-coin-icon" src="/assets/icons/star-coin.svg" mode="aspectFit"></image>
-            <text class="balance-caption">当前星币余额</text>
+        <view class="balance-left">
+            <view class="balance-top">
+                <text class="balance-caption">当前星币余额</text>
+                <text class="balance-pill">青竹通用</text>
+            </view>
+            <view class="balance-row">
+                <text class="balance-value">{{balance}}</text>
+                <text class="balance-unit">星币</text>
+            </view>
+            <text class="balance-note">1 元 = 10 星币 · 证件照 / PDF 实时互通</text>
         </view>
-        <view class="balance-row">
-            <text class="balance-value">{{balance}}</text>
-            <text class="balance-unit">星币</text>
+        <view class="balance-visual">
+            <image class="balance-hero-art" src="/assets/icons/star-coin-hero.svg" mode="aspectFit"></image>
         </view>
-        <text class="balance-note">1 元 = 10 星币 · 青竹旗下小程序账号与星币通用</text>
     </view>
 
     <view class="section-card">
