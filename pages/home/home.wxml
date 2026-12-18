@@ -53,18 +53,35 @@
                 <text class="panel-title">热门推荐</text>
             </view>
 
-            <view class="hot-grid">
+            <swiper
+                class="hot-pager"
+                current="{{hotPageIndex}}"
+                duration="220"
+                bindchange="onHotPageChange"
+            >
+                <swiper-item wx:for="{{hotToolPages}}" wx:for-item="pageItems" wx:key="index">
+                    <view class="hot-grid">
+                        <view
+                            class="hot-item"
+                            wx:for="{{pageItems}}"
+                            wx:key="key"
+                            data-action="{{item.key}}"
+                            bindtap="onToolTap"
+                            hover-class="hot-item-hover"
+                        >
+                            <image class="hot-icon" src="{{item.icon}}" mode="aspectFit"></image>
+                            <text class="hot-label">{{item.label}}</text>
+                        </view>
+                    </view>
+                </swiper-item>
+            </swiper>
+
+            <view wx:if="{{hotToolPages.length > 1}}" class="hot-dots">
                 <view
-                    class="hot-item"
-                    wx:for="{{hotTools}}"
-                    wx:key="key"
-                    data-action="{{item.key}}"
-                    bindtap="onToolTap"
-                    hover-class="hot-item-hover"
-                >
-                    <image class="hot-icon" src="{{item.icon}}" mode="aspectFit"></image>
-                    <text class="hot-label">{{item.label}}</text>
-                </view>
+                    wx:for="{{hotToolPages}}"
+                    wx:key="index"
+                    class="hot-dot {{hotPageIndex === index ? 'hot-dot-active' : ''}}"
+                ></view>
             </view>
         </view>
 

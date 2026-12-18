@@ -37,6 +37,15 @@ function buildHotTools() {
     }).filter(Boolean);
 }
 
+function buildHotToolPages() {
+    const items = buildHotTools();
+    const pages = [];
+    for (let i = 0; i < items.length; i += 5) {
+        pages.push(items.slice(i, i + 5));
+    }
+    return pages;
+}
+
 function navigationMetrics() {
     let statusBarHeight = 20;
     let navigationHeight = 64;
@@ -69,6 +78,8 @@ Page({
         promoCtaText: '立即领取',
         imageSheetVisible: false,
         hotTools: buildHotTools(),
+        hotToolPages: buildHotToolPages(),
+        hotPageIndex: 0,
         recentFiles: [],
         recentSheetVisible: false,
         activeRecentFile: null,
@@ -163,6 +174,10 @@ Page({
 
     onViewAllTools() {
         wx.switchTab({ url: '/pages/tools/tools' });
+    },
+
+    onHotPageChange(event) {
+        this.setData({ hotPageIndex: Number(event && event.detail && event.detail.current || 0) });
     },
 
     onOpenFiles() {
