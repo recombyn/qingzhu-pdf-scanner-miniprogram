@@ -1124,7 +1124,9 @@ Page({
     onExportSheetAction(event) {
         const action = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.action;
         this.setData({ exportSheetVisible: false });
-        if (action === 'pdf') this.onExportPdf();
+        if (action === 'preview-pdf') this.onPreviewFullPdf();
+        else if (action === 'share-pdf') this.onShareDocument();
+        else if (action === 'pdf') this.onExportPdf();
         else if (action === 'jpg') this.onExportImage();
         else if (action === 'long-jpg') this.onExportImage(true);
         else if (action === 'to-word' || action === 'to-excel' || action === 'compress') {

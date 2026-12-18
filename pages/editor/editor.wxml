@@ -267,14 +267,6 @@
                         <image class="dock-tool-icon" src="/assets/icons/edit-crop.svg" mode="aspectFit"></image>
                         <text class="dock-tool-label">切边滤镜</text>
                     </view>
-                    <view class="dock-tool-item" bindtap="onDownloadTap" hover-class="icon-hover">
-                        <image class="dock-tool-icon" src="/assets/icons/editor-download.svg" mode="aspectFit"></image>
-                        <text class="dock-tool-label">导出</text>
-                    </view>
-                    <view class="dock-tool-item" bindtap="onShareDocument" hover-class="icon-hover">
-                        <image class="dock-tool-icon" src="/assets/icons/editor-share.svg" mode="aspectFit"></image>
-                        <text class="dock-tool-label">分享</text>
-                    </view>
                     <view class="dock-tool-item" bindtap="onOpenStampSheet" hover-class="icon-hover">
                         <image class="dock-tool-icon" src="/assets/icons/edit-stamp.svg" mode="aspectFit"></image>
                         <text class="dock-tool-label">签章</text>
@@ -283,9 +275,9 @@
                         <image class="dock-tool-icon" src="/assets/icons/edit-watermark.svg" mode="aspectFit"></image>
                         <text class="dock-tool-label">水印</text>
                     </view>
-                    <view class="dock-tool-item" bindtap="onPreviewFullPdf" hover-class="icon-hover">
-                        <image class="dock-tool-icon" src="/assets/icons/editor-preview.svg" mode="aspectFit"></image>
-                        <text class="dock-tool-label">预览</text>
+                    <view class="dock-tool-item" bindtap="onDownloadTap" hover-class="icon-hover">
+                        <image class="dock-tool-icon" src="/assets/icons/editor-download.svg" mode="aspectFit"></image>
+                        <text class="dock-tool-label">导出</text>
                     </view>
                 </view>
             </scroll-view>
@@ -479,6 +471,24 @@
                 <view class="editor-sheet-close" bindtap="onCloseSheets">×</view>
             </view>
             <view class="editor-menu-list">
+                <view
+                    class="editor-menu-row"
+                    hover-class="editor-menu-row-hover"
+                    data-action="preview-pdf"
+                    bindtap="onExportSheetAction"
+                >
+                    <image class="editor-menu-icon" src="/assets/icons/editor-preview.svg" mode="aspectFit"></image>
+                    <text class="editor-menu-label">预览整份 PDF</text>
+                </view>
+                <view
+                    class="editor-menu-row"
+                    hover-class="editor-menu-row-hover"
+                    data-action="share-pdf"
+                    bindtap="onExportSheetAction"
+                >
+                    <image class="editor-menu-icon" src="/assets/icons/editor-share.svg" mode="aspectFit"></image>
+                    <text class="editor-menu-label">分享给微信好友</text>
+                </view>
                 <view
                     class="editor-menu-row"
                     hover-class="editor-menu-row-hover"
