@@ -211,6 +211,27 @@ function recharge(packId) {
                         const msg = String(error && error.errMsg || '');
                         const cancelled = Number(error && error.errCode) === -2 || /cancel/i.test(msg);
                         const payError = new Error(cancelled ? '已取消充值' : (msg || '充值失败，请稍后重试'));
+                        if (!cancelled && /PRODUCT_ID_NOT_PUBLISH/i.test(msg)) {
+                            payError.message = '微信未找到已发布的充值道具';
+                            let account = {};
+                            let params = {};
+                            try { account = wx.getAccountInfoSync().miniProgram || {}; } catch (_) {}
+                            try { params = JSON.parse(order.signData) || {}; } catch (_) {}
+                            // 仅取公开配置，禁止输出完整订单、登录码和签名。
+                            const details = [
+                                'PRODUCT_ID_NOT_PUBLISH',
+                                '错误码 ' + (error.errCode == null ? '未知' : error.errCode),
+                                'AppID ' + (account.appId || config.WECHAT_APPID),
+                                'OfferID ' + (params.offerId || '缺失'),
+                                '道具 ' + (params.productId || '缺失'),
+                                '环境 ' + (params.env === 0 ? '正式 (0)' : params.env === 1 ? '沙箱 (1)' : '未知'),
+                                '单价 ' + (params.goodsPrice == null ? '缺失' : params.goodsPrice + ' 分'),
+                            ].join('\n');
+                            console.error('[wallet] ' + details);
+                            if (account.envVersion === 'develop' || account.envVersion === 'trial') {
+                                payError.paymentDetails = details;
+                            }
+                        }
                         payError.cancelled = cancelled;
                         reject(payError);
                     },
@@ -271,7 +292,17 @@ async function ensureSufficientCoins(operation) {
     }
 }
 
+function copyRechargeOrder(event) {
+    const orderId = event.currentTarget.dataset.orderId;
+    if (!orderId) return;
+    wx.setClipboardData({
+        data: orderId,
+        fail() { wx.showToast({ title: '订单号复制失败，请重试', icon: 'none' }); },
+    });
+}
+
 module.exports = {
+    copyRechargeOrder,
     PDF_OPERATION_COINS,
     classifyPdfMode,
     getWallet,

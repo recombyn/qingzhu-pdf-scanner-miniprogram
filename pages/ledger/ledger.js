@@ -45,6 +45,7 @@ function formatRow(item) {
     }
     return {
         id: item.id,
+        rechargeOrderId: item.rechargeOrderId || '',
         type: item.type || '',
         title: item.title || '星币变动',
         appName: item.appName || '青竹工具集',
@@ -91,6 +92,7 @@ function drawWatermark(ctx, width, height, text) {
 }
 
 Page({
+    onCopyRechargeOrder: wallet.copyRechargeOrder,
     data: {
         filterTabs: FILTER_TABS,
         activeType: 'all',

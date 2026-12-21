@@ -8,11 +8,7 @@ Component({
             type: Boolean,
             value: false,
             observer(val) {
-                if (val) {
-                    this.refreshStatus();
-                } else {
-                    this.setData({ justClaimed: false });
-                }
+                if (val) this.refreshStatus();
             },
         },
     },
@@ -23,7 +19,6 @@ Component({
         welcomeBonusCoins: 10,
         balance: 0,
         claiming: false,
-        justClaimed: false,
         isClaimedView: false,
     },
 
@@ -46,7 +41,6 @@ Component({
                     canClaimWelcomeBonus: false,
                     welcomeBonusCoins: 10,
                     balance: 0,
-                    justClaimed: false,
                 });
                 return;
             }
@@ -84,9 +78,9 @@ Component({
                 this.syncState({
                     canClaimWelcomeBonus: false,
                     balance,
-                    justClaimed: true,
                 });
                 this.triggerEvent('claimed', { balance, addedCoins: added });
+                this.onClose();
                 wx.showToast({
                     title: (isShare ? '分享成功，已领 ' : '已领取 ') + added + ' 星币',
                     icon: 'success',

@@ -25,6 +25,7 @@ function formatTime(ms) {
 }
 
 Page({
+    onCopyRechargeOrder: wallet.copyRechargeOrder,
     data: {
         statusBarHeight: 20,
         navigationHeight: 64,
@@ -171,8 +172,8 @@ Page({
                 }
                 return {
                     id: item.id,
+                    rechargeOrderId: item.rechargeOrderId || '',
                     title: item.title || '星币变动',
-                    appName: item.appName || '',
                     timeText: formatTime(item.createdAt),
                     delta,
                     deltaText: (delta > 0 ? '+' : '') + delta + ' 星币',
@@ -279,7 +280,9 @@ Page({
                 loginFlow.redirectToLogin({ type: 'page', url: '/pages/recharge/recharge' });
                 return;
             }
-            if (!error || !error.cancelled) {
+            if (error && error.paymentDetails) {
+                wx.showModal({ title: '充值失败', content: error.paymentDetails, showCancel: false });
+            } else if (!error || !error.cancelled) {
                 wx.showToast({ title: error && error.message || '充值失败，请重试', icon: 'none' });
             }
         } finally {

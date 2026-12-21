@@ -87,8 +87,9 @@
                             <text class="ledger-title">{{item.title}}</text>
                         </view>
                         <view class="ledger-meta-row">
-                            <text wx:if="{{item.appName}}" class="ledger-app-tag">{{item.appName}}</text>
                             <text class="ledger-time">{{item.timeText}}{{item.splitText ? (' · ' + item.splitText) : ''}}</text>
+                            <view wx:if="{{item.rechargeOrderId}}" class="copy-order" role="button" aria-label="复制充值订单号"
+                                data-order-id="{{item.rechargeOrderId}}" bindtap="onCopyRechargeOrder" hover-class="copy-order-active">复制单号</view>
                         </view>
                     </view>
                     <text class="ledger-delta {{item.delta > 0 ? 'ledger-delta-plus' : 'ledger-delta-minus'}}">{{item.deltaText}}</text>
