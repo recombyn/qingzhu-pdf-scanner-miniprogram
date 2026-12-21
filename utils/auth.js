@@ -1,6 +1,6 @@
 const profileApi = require('./profile');
 
-const SESSION_KEY = 'qingzhu_pdf_wechat_login_v1';
+const SESSION_KEY = 'qingzhu_pdf_wechat_login_v3';
 
 function readSession() {
     try {
@@ -84,21 +84,25 @@ async function loginWithWechat() {
     try {
         const code = await requestWechatCode();
         const payload = await profileApi.openSession(code);
-        const session = {
-            loggedIn: true,
-            authToken: payload.authToken,
-            expiresAtMs: Date.parse(payload.expiresAt) || Date.now() + 30 * 24 * 60 * 60 * 1000,
-            profile: payload.profile,
-            createdAt: new Date().toISOString(),
-        };
-        wx.setStorageSync(SESSION_KEY, session);
-        return { data: sessionPayload(session), error: null };
+        return { data: saveSessionPayload(payload), error: null };
     } catch (error) {
         return {
             data: null,
             error: { message: error && error.message || '微信登录失败，请重试' },
         };
     }
+}
+
+function saveSessionPayload(payload) {
+    const session = {
+        loggedIn: true,
+        authToken: payload.authToken,
+        expiresAtMs: Date.parse(payload.expiresAt) || Date.now() + 30 * 24 * 60 * 60 * 1000,
+        profile: payload.profile,
+        createdAt: new Date().toISOString(),
+    };
+    wx.setStorageSync(SESSION_KEY, session);
+    return sessionPayload(session);
 }
 
 async function updateProfile(input) {

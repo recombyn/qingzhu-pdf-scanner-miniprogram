@@ -20,6 +20,55 @@ const EDIT_ACTIONS = [
     { key: 'compress', label: 'PDF 压缩', icon: '/assets/icons/edit-compress.svg' },
 ];
 
+const CONVERT_ACTIONS = [
+    { key: 'to-word', label: 'PDF 转 Word', icon: '/assets/icons/edit-word.svg' },
+    { key: 'to-excel', label: 'PDF 转 Excel', icon: '/assets/icons/edit-excel.svg' },
+    { key: 'compress', label: 'PDF 压缩', icon: '/assets/icons/edit-compress.svg' },
+    { key: 'watermark', label: '添加水印', icon: '/assets/icons/edit-watermark.svg' },
+];
+
+const TEXT_FONTS = [
+    { key: 'sans', label: '默认字体', css: 'sans-serif' },
+    { key: 'hei', label: '黑体', css: '"PingFang SC", "Microsoft YaHei", sans-serif' },
+    { key: 'song', label: '宋体', css: '"Songti SC", "SimSun", serif' },
+    { key: 'kai', label: '楷体', css: '"Kaiti SC", "KaiTi", serif' },
+];
+
+const TEXT_COLORS = [
+    { key: 'black', label: '黑色', value: '#111815' },
+    { key: 'white', label: '白色', value: '#FFFFFF' },
+    { key: 'red', label: '红色', value: '#D93025' },
+    { key: 'blue', label: '蓝色', value: '#2563EB' },
+    { key: 'green', label: '绿色', value: '#20866E' },
+    { key: 'gray', label: '灰色', value: '#66756D' },
+];
+
+const TEXT_BACKGROUNDS = [
+    { key: 'transparent', label: '透明', value: 'transparent' },
+    { key: 'white', label: '白色', value: '#FFFFFF' },
+    { key: 'yellow', label: '浅黄', value: '#FFF3B0' },
+    { key: 'blue', label: '浅蓝', value: '#DCEEFF' },
+    { key: 'green', label: '浅绿', value: '#DFF5EA' },
+    { key: 'dark', label: '深灰', value: '#333333' },
+];
+
+const TEXT_SIZES = [
+    { key: 'small', label: '小号', value: 4 },
+    { key: 'medium', label: '中号', value: 5.5 },
+    { key: 'large', label: '大号', value: 7.5 },
+];
+
+function normalizeHexColor(value) {
+    let raw = String(value == null ? '' : value).trim();
+    if (raw.charAt(0) === '#') raw = raw.slice(1);
+    if (!/^(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(raw)) return '';
+    let hex = raw.toUpperCase();
+    if (hex.length === 3) {
+        hex = hex.split('').map(function (char) { return char + char; }).join('');
+    }
+    return '#' + hex;
+}
+
 const FILTERS = [
     { key: 'original', label: '原图', style: 'none' },
     { key: 'enhance', label: '增强并锐化', style: 'brightness(1.06) contrast(1.22) saturate(1.08)' },
@@ -46,8 +95,29 @@ Page({
         layoutModes: scanPages.LAYOUT_MODES,
         collagePresets: scanPages.COLLAGE_PRESETS,
         editActions: EDIT_ACTIONS,
+        convertActions: CONVERT_ACTIONS,
+        textFonts: TEXT_FONTS,
+        textColors: TEXT_COLORS,
+        textBackgrounds: TEXT_BACKGROUNDS,
+        textSizes: TEXT_SIZES,
+        textFontIndex: 1,
+        textColorIndex: 0,
+        textBackgroundIndex: 1,
+        textCustomColor: '#111815',
+        textCustomBackground: '#FFFFFF',
+        eyedropperMode: false,
+        eyedropperTarget: '',
+        eyedropperSampling: false,
+        textSizeIndex: 1,
+        textEditMode: false,
+        textOptionType: '',
+        placedTexts: [],
+        placedTextsBySheet: [],
+        selectedTextUid: '',
         layoutSheetVisible: false,
         collageSheetVisible: false,
+        convertSheetVisible: false,
+        moreSheetVisible: false,
         previewSheetVisible: false,
         editSheetVisible: false,
         exportSheetVisible: false,
@@ -104,16 +174,33 @@ Page({
         processing: false,
         processingPercent: 0,
         processingText: '图片正在处理...',
+        pendingConvertActive: false,
         rewardMode: !config.FREE_ACCESS_MODE,
+        externalPdf: null,
     },
 
     async onLoad(options = {}) {
         this.updateNavMetrics();
         const singleScan = options.mode === 'scan';
         const projectMode = options.mode === 'project';
+        const pdfMode = options.mode === 'pdf';
         let docTitle = '';
         if (options.title) {
             try { docTitle = decodeURIComponent(options.title); } catch (error) { docTitle = options.title; }
+        }
+        if (pdfMode) {
+            const app = getApp();
+            const pdf = app && app.globalData && app.globalData.pendingPdf;
+            if (pdf) {
+                if (app.globalData) app.globalData.pendingPdf = null;
+                this.setData({
+                    externalPdf: pdf,
+                    editMode: false,
+                    singleScan: false,
+                    docTitle: docTitle || String(pdf.name || 'PDF 文档').replace(/\.pdf$/i, ''),
+                });
+                return;
+            }
         }
         const paths = (getApp().globalData.pendingPages || []).slice(0, config.MAX_SCAN_PAGES);
         this.setData({
@@ -223,6 +310,15 @@ Page({
             return { ...stamp, sheetIndex: next < 0 ? Math.min(stamp.sheetIndex, sheets.length - 1) : next };
         });
         const placedStampsBySheet = this.computePlacedStampsBySheet(sheets, placedStamps, this.data.crossPageStamp);
+        const placedTexts = this.data.placedTexts.map(text => {
+            const previous = this.data.sheets[text.sheetIndex];
+            if (!previous || this.data.sheets.length === sheets.length) return text;
+            const anchor = this.data.pages[previous.first];
+            const index = anchor && decorated.findIndex(page => page.id === anchor.id);
+            const next = sheets.findIndex(sheet => sheet.first === index || sheet.items.some(item => item.index === index));
+            return { ...text, sheetIndex: next < 0 ? Math.min(text.sheetIndex, sheets.length - 1) : next };
+        });
+        const placedTextsBySheet = this.computePlacedTextsBySheet(sheets, placedTexts);
         this.setData({
             sheets,
             sheetIndex,
@@ -233,13 +329,18 @@ Page({
             currentPage: decorated[safeIndex] || null,
             placedStamps,
             placedStampsBySheet,
+            placedTexts,
+            placedTextsBySheet,
             ...patch,
         });
     },
 
     onNavigateBack() {
+        if (this.data.eyedropperMode) return this.onCancelEyedropper();
+        if (this.data.textEditMode) return this.onFinishTextEdit();
         if (this.data.collageSheetVisible) return this.onCloseSheets();
         if (this.data.marginOpen) return this.onCloseMargins();
+        this.submitPendingCloudConversion();
         wx.navigateBack({
             fail() { wx.switchTab({ url: '/pages/home/home' }); },
         });
@@ -367,9 +468,11 @@ Page({
         if (this.data.stampSheetVisible) return this.setData({ stampSheetVisible: false });
         const wasCollage = this.data.collageSheetVisible;
         this.setData({
-            selectedCanvasItem: -1, selectedStampUid: '',
+            selectedCanvasItem: -1, selectedStampUid: '', selectedTextUid: '',
             layoutSheetVisible: false,
             collageSheetVisible: false,
+            convertSheetVisible: false,
+            moreSheetVisible: false,
             previewSheetVisible: false,
             editSheetVisible: false,
             exportSheetVisible: false,
@@ -382,11 +485,84 @@ Page({
         this.setData({
             layoutSheetVisible: true,
             collageSheetVisible: false,
+            convertSheetVisible: false,
+            moreSheetVisible: false,
             previewSheetVisible: false,
             editSheetVisible: false,
             exportSheetVisible: false,
             stampSheetVisible: false,
         });
+    },
+
+    onOpenConvertSheet() {
+        if (this.data.processing || !this.data.pages.length) return;
+        this.setData({
+            convertSheetVisible: true,
+            layoutSheetVisible: false,
+            collageSheetVisible: false,
+            moreSheetVisible: false,
+            previewSheetVisible: false,
+            editSheetVisible: false,
+            exportSheetVisible: false,
+            stampSheetVisible: false,
+        });
+    },
+
+    onOpenMoreSheet() {
+        if (this.data.processing) return;
+        this.setData({
+            moreSheetVisible: true,
+            layoutSheetVisible: false,
+            collageSheetVisible: false,
+            convertSheetVisible: false,
+            previewSheetVisible: false,
+            editSheetVisible: false,
+            exportSheetVisible: false,
+            stampSheetVisible: false,
+        });
+    },
+
+    onConvertSheetAction(event) {
+        const action = event.currentTarget.dataset.action;
+        this.setData({ convertSheetVisible: false });
+        if (!action) return;
+        if (action === 'to-word' || action === 'to-excel' || action === 'compress' || action === 'watermark') {
+            return this.onEditSheetAction({ currentTarget: { dataset: { action } } });
+        }
+    },
+
+    onOpenMarginsFromSheet() {
+        this.setData({ layoutSheetVisible: false });
+        this.onOpenMargins();
+    },
+
+    onAddBlankPageFromSheet() {
+        this.setData({ layoutSheetVisible: false });
+        this.onAddBlankPage();
+    },
+
+    onAddPagesFromSheet() {
+        this.setData({ layoutSheetVisible: false });
+        this.onAddPages();
+    },
+
+    onOpenPageGridFromSheet() {
+        this.setData({ layoutSheetVisible: false, previewMode: 'grid' });
+    },
+
+    onAddPagesFromMore() {
+        this.setData({ moreSheetVisible: false });
+        this.onAddPages();
+    },
+
+    onEnterMoreImageEdit() {
+        this.setData({ moreSheetVisible: false });
+        this.onEnterEditMode();
+    },
+
+    onPreviewPdfFromMore() {
+        this.setData({ moreSheetVisible: false });
+        this.onPreviewFullPdf();
     },
 
     onOpenCollageSheet() {
@@ -397,6 +573,10 @@ Page({
             templatesVisible: true,
             previewMode: 'single',
             layoutSheetVisible: false,
+            convertSheetVisible: false,
+            moreSheetVisible: false,
+            textEditMode: false,
+            selectedTextUid: '',
             previewSheetVisible: false,
             editSheetVisible: false,
             exportSheetVisible: false,
@@ -473,14 +653,16 @@ Page({
     },
 
     onDeleteSheet() {
-        const { sheets, sheetIndex, pages, placedStamps } = this.data;
+        const { sheets, sheetIndex, pages, placedStamps, placedTexts } = this.data;
         if (sheets.length <= 1) return wx.showToast({ title: '至少保留 1 页', icon: 'none' });
         const sheet = sheets[sheetIndex];
         const remove = () => {
             const remaining = pages.slice();
             remaining.splice(sheet.first, Math.max(1, sheet.items.length));
             const stamps = placedStamps.filter(st => st.sheetIndex !== sheetIndex);
-            this.setData({ selectedStampUid: '', selectedCanvasItem: -1, placedStamps: stamps });
+            const texts = placedTexts.filter(tx => tx.sheetIndex !== sheetIndex)
+                .map(tx => tx.sheetIndex > sheetIndex ? { ...tx, sheetIndex: tx.sheetIndex - 1 } : tx);
+            this.setData({ selectedStampUid: '', selectedTextUid: '', selectedCanvasItem: -1, placedStamps: stamps, placedTexts: texts });
             this.syncPages(remaining, Math.min(sheet.first, remaining.length - 1));
             this.focusSheet();
         };
@@ -524,6 +706,8 @@ Page({
         this.setData({
             previewSheetVisible: true,
             layoutSheetVisible: false,
+            convertSheetVisible: false,
+            moreSheetVisible: false,
             editSheetVisible: false,
             exportSheetVisible: false,
         });
@@ -657,61 +841,62 @@ Page({
             const coinCheck = await wallet.ensureSufficientCoins(costInfo.operation);
             if (!coinCheck.ok) return;
         }
-
-        const notifySubscribed = await convertQueue.requestNotifyPermission();
         this.cancelRequested = false;
-        this.startProcessing('正在准备页面...', 15);
+        this.startProcessing('加载中');
         try {
-            const total = this.data.pages.length;
             const processed = await scanPages.processPages(
                 this.data.pages,
                 this.data.sheets,
-                (current) => {
-                    this.setData({
-                        processingPercent: Math.min(88, Math.round((current / total) * 70) + 15),
-                        processingText: '正在准备页面 (' + current + '/' + total + ')...',
-                    });
-                },
-                () => this.cancelRequested,
-                this.data.placedStampsBySheet
+                null,
+                null,
+                this.data.placedStampsBySheet,
+                this.data.placedTextsBySheet
             );
             this.stopProcessing();
-            if (this.cancelRequested) return;
-
             const baseName = safeDocBaseName(this.data.docTitle);
             const uploadFiles = processed.map(function (page, index) {
                 return { name: 'scan-' + (index + 1) + '.jpg', path: page.path };
             });
-            convertQueue.enqueue({
-                mode: taskConfig.mode,
-                title: taskConfig.category + ' · ' + baseName,
-                category: taskConfig.category,
-                sourceName: baseName + '.' + taskConfig.outputFormat,
-                outputFormat: taskConfig.outputFormat,
-                runner: function () {
-                    return pdfClient.convertMany(uploadFiles, {
-                        name: baseName,
-                        title: taskConfig.category + ' · ' + baseName,
-                        category: taskConfig.category,
-                        sourceFormat: 'img',
-                        outputFormat: taskConfig.outputFormat,
-                        duhuiOptions: taskConfig.duhuiOptions || {},
-                        async: true,
-                        notifySubscribed,
-                    });
-                },
-            });
-            wx.showToast({
-                title: notifySubscribed ? '已提交云端处理，完成后微信通知您' : '已提交云端处理，稍后在“文件”查看',
-                icon: 'none',
-                duration: 2400,
-            });
+            this.pendingCloudTask = { taskConfig, baseName, uploadFiles };
+            this.cloudConversionSubmitted = false;
+            this.setData({ pendingConvertActive: true });
         } catch (error) {
             this.stopProcessing();
             if (error && !error.cancelled) {
                 wx.showToast({ title: error.message || '文档处理失败', icon: 'none' });
             }
         }
+    },
+
+    submitPendingCloudConversion() {
+        const pending = this.pendingCloudTask;
+        if (!pending || this.cloudConversionSubmitted) return false;
+        this.cloudConversionSubmitted = true;
+        this.pendingCloudTask = null;
+        if (this.data.pendingConvertActive) this.setData({ pendingConvertActive: false });
+        const taskConfig = pending.taskConfig;
+        const baseName = pending.baseName;
+        const uploadFiles = pending.uploadFiles;
+        convertQueue.enqueue({
+            mode: taskConfig.mode,
+            title: taskConfig.category + ' · ' + baseName,
+            category: taskConfig.category,
+            sourceName: baseName + '.' + taskConfig.outputFormat,
+            outputFormat: taskConfig.outputFormat,
+            runner: function () {
+                return pdfClient.convertMany(uploadFiles, {
+                    name: baseName,
+                    title: taskConfig.category + ' · ' + baseName,
+                    category: taskConfig.category,
+                    sourceFormat: 'img',
+                    outputFormat: taskConfig.outputFormat,
+                    duhuiOptions: taskConfig.duhuiOptions || {},
+                    async: true,
+                    notifySubscribed: false,
+                });
+            },
+        });
+        return true;
     },
 
     onSelectGridPage(event) {
@@ -818,6 +1003,8 @@ Page({
         this.dragState = null;
         this.setData({
             editMode: true,
+            textEditMode: false,
+            selectedTextUid: '',
             collageSheetVisible: false,
             editIndex: this.data.editImages.findIndex(img => img.id === page.id),
             draftFilter: filterObj.key,
@@ -1082,19 +1269,17 @@ Page({
     },
 
     /* ====== Processing Overlay (Screenshot 4) ====== */
-    startProcessing(text, initialPercent) {
+    startProcessing(text) {
         this.stopProgressTimer();
         this.setData({
             processing: true,
-            processingText: text || '图片正在处理...',
-            processingPercent: initialPercent || 15,
+            processingText: text || '加载中',
+            processingPercent: 0,
         });
-        this.progressTimer = setInterval(() => {
-            const current = this.data.processingPercent;
-            if (current < 90) {
-                this.setData({ processingPercent: Math.min(90, current + 7) });
-            }
-        }, 260);
+        if (!this.nativeLoadingVisible && typeof wx.showLoading === 'function') {
+            this.nativeLoadingVisible = true;
+            wx.showLoading({ title: '加载中', mask: true });
+        }
     },
 
     stopProgressTimer() {
@@ -1107,24 +1292,29 @@ Page({
     stopProcessing() {
         this.stopProgressTimer();
         this.setData({ processing: false });
-    },
-
-    onCancelProcessing() {
-        this.cancelRequested = true;
-        this.stopProcessing();
-        wx.showToast({ title: '已取消处理', icon: 'none' });
+        if (this.nativeLoadingVisible && typeof wx.hideLoading === 'function') {
+            this.nativeLoadingVisible = false;
+            wx.hideLoading();
+        }
     },
 
     onHide() {
         if (this.objectDrag) this.onObjectCancel();
+        this.onCancelEyedropper();
     },
 
     onUnload() {
         clearInterval(this.edgeTimer);
         this.objectDrag = null;
+        this.submitPendingCloudConversion();
         this.unloaded = true;
         this.cancelRequested = true;
         this.stopProgressTimer();
+        this.eyedropperBusy = false;
+        if (this.nativeLoadingVisible && typeof wx.hideLoading === 'function') {
+            this.nativeLoadingVisible = false;
+            wx.hideLoading();
+        }
     },
 
     /* ====== Export / Share ====== */
@@ -1148,7 +1338,8 @@ Page({
                 });
             },
             () => this.cancelRequested,
-            this.data.placedStampsBySheet
+            this.data.placedStampsBySheet,
+            this.data.placedTextsBySheet
         );
         if (this.cancelRequested) {
             const error = new Error('已取消处理');
@@ -1197,6 +1388,8 @@ Page({
             exportSheetVisible: true,
             collageSheetVisible: false,
             layoutSheetVisible: false,
+            convertSheetVisible: false,
+            moreSheetVisible: false,
             previewSheetVisible: false,
             editSheetVisible: false,
         });
@@ -1226,7 +1419,61 @@ Page({
     },
 
     onPreviewFullPdf() {
+        const external = this.data.externalPdf;
+        if (external && external.path) {
+            wx.openDocument({
+                filePath: external.path,
+                fileType: 'pdf',
+                showMenu: true,
+                fail() { wx.showToast({ title: '无法打开 PDF 预览', icon: 'none' }); },
+            });
+            return;
+        }
         this.onSelectPreviewMode({ currentTarget: { dataset: { mode: 'wechat' } } });
+    },
+
+    onOpenExternalConvert() {
+        const external = this.data.externalPdf;
+        if (!external || !external.path) return;
+        const items = [
+            { key: 'pdf-word', label: 'PDF 转 Word' },
+            { key: 'pdf-excel', label: 'PDF 转 Excel' },
+            { key: 'compress', label: 'PDF 压缩' },
+            { key: 'watermark', label: '添加水印' },
+            { key: 'pdf-encrypt', label: 'PDF 加密' },
+        ];
+        wx.showActionSheet({
+            itemList: items.map(function (item) { return item.label; }),
+            success: ({ tapIndex }) => {
+                const target = items[tapIndex];
+                if (!target) return;
+                const app = typeof getApp === 'function' ? getApp() : null;
+                if (app && app.globalData) {
+                    app.globalData.pendingPdfFile = {
+                        name: external.name || (this.data.docTitle + '.pdf'),
+                        path: external.path,
+                        size: Number(external.size || 0),
+                    };
+                }
+                wx.navigateTo({
+                    url: '/pages/pdf/pdf?mode=' + target.key + '&prefilled=1',
+                    fail() { wx.showToast({ title: '无法打开转换页面', icon: 'none' }); },
+                });
+            },
+        });
+    },
+
+    onShareExternalPdf() {
+        const external = this.data.externalPdf;
+        if (!external || !external.path) return;
+        wx.shareFileMessage({
+            filePath: external.path,
+            fileName: external.name || (this.data.docTitle + '.pdf'),
+            fail(error) {
+                if (error && /cancel/i.test(error.errMsg || '')) return;
+                wx.showToast({ title: '文件分享失败', icon: 'none' });
+            },
+        });
     },
 
     onExportSheetAction(event) {
@@ -1300,7 +1547,8 @@ Page({
             this.startProcessing('图片正在处理...', 25);
             const sheets = long ? this.data.sheets : [this.data.sheets[this.data.sheetIndex]];
             const stamps = long ? this.data.placedStampsBySheet : [this.data.placedStampsBySheet[this.data.sheetIndex] || []];
-            const rendered = await scanPages.processPages(this.data.pages, sheets, null, () => this.cancelRequested, stamps);
+            const texts = long ? this.data.placedTextsBySheet : [this.data.placedTextsBySheet[this.data.sheetIndex] || []];
+            const rendered = await scanPages.processPages(this.data.pages, sheets, null, () => this.cancelRequested, stamps, texts);
             if (this.cancelRequested) return;
             let page = rendered[0];
             if (long) {
@@ -1344,35 +1592,44 @@ Page({
         const sheetIndex = Number(event.currentTarget.dataset.sheet);
         const sheet = this.data.sheets[sheetIndex];
         if (!sheet || this.objectDrag) return;
-        this.setData({ selectedCanvasItem: -1, selectedStampUid: '', sheetIndex,
+        this.setData({ selectedCanvasItem: -1, selectedStampUid: '', selectedTextUid: '', sheetIndex,
             currentIndex: sheet.first, currentPage: this.data.pages[sheet.first] });
+    },
+
+    onDeselectSelection(event) {
+        if (this.objectDrag || Date.now() < (this.suppressObjectTapUntil || 0)) return;
+        this.onTapBlankSheet(event);
     },
 
     onSelectCanvasItem(event) {
         if (!this.data.isCollageActive && !this.data.collageSheetVisible) return;
         const index = Number(event.currentTarget.dataset.index);
         if (!this.data.pages[index]) return;
-        this.setData({ selectedCanvasItem: index, selectedStampUid: '', sheetIndex: Number(event.currentTarget.dataset.sheet),
+        this.setData({ selectedCanvasItem: index, selectedStampUid: '', selectedTextUid: '', sheetIndex: Number(event.currentTarget.dataset.sheet),
             currentIndex: index, currentPage: this.data.pages[index] });
     },
 
     onObjectStart(event) {
         const touch = event.touches[0];
         if (!touch || this.objectDrag || this.data.processing) return;
-        const { uid, action = 'move' } = event.currentTarget.dataset;
+        this.suppressObjectTapUntil = 0;
+        const { uid, action = 'move', kind } = event.currentTarget.dataset;
+        const isText = kind === 'text';
         const sheetIdx = Number(event.currentTarget.dataset.sheet);
         const index = Number(event.currentTarget.dataset.index);
         const sheet = this.data.sheets[sheetIdx];
-        if (!sheet || (uid ? this.data.selectedStampUid !== uid : this.data.selectedCanvasItem !== index)) return;
-        const list = uid ? this.data.placedStampsBySheet[sheetIdx] : sheet.items;
+        if (!sheet || (isText ? this.data.selectedTextUid !== uid : uid ? this.data.selectedStampUid !== uid : this.data.selectedCanvasItem !== index)) return;
+        const list = isText ? this.data.placedTextsBySheet[sheetIdx] : uid ? this.data.placedStampsBySheet[sheetIdx] : sheet.items;
         const slot = list.findIndex(item => uid ? item.uid === uid : item.index === index);
         if (slot < 0) return;
         const item = list[slot];
         const drag = {
-            action, uid, index, sheetIdx, target: sheetIdx, cross: !!item.isCrossPage,
+            kind: isText ? 'text' : uid ? 'stamp' : 'image', action, uid, index, sheetIdx, target: sheetIdx,
+            cross: isText ? false : !!item.isCrossPage,
             start: { clientX: touch.clientX, clientY: touch.clientY },
             box: uid ? item : gestures.imageBox(item, sheet),
-            path: uid ? 'placedStampsBySheet[' + sheetIdx + '][' + slot + '].style'
+            path: isText ? 'placedTextsBySheet[' + sheetIdx + '][' + slot + '].style'
+                : uid ? 'placedStampsBySheet[' + sheetIdx + '][' + slot + '].style'
                 : 'sheets[' + sheetIdx + '].items[' + slot + '].style',
             initialStyle: item.style,
         };
@@ -1457,6 +1714,7 @@ Page({
         if (!cancelled && event && event.changedTouches && event.changedTouches.length) {
             this.onObjectMove({ touches: event.changedTouches });
         }
+        if (drag.moved) this.suppressObjectTapUntil = Date.now() + 250;
         if (!cancelled && drag.moved && !drag.rects) {
             drag.ended = true;
             return;
@@ -1474,6 +1732,23 @@ Page({
         }
         const { xPct, yPct, wPct, hPct, angle } = drag.result;
         const box = { xPct, yPct, wPct, hPct, angle: angle || 0 };
+        if (drag.kind === 'text') {
+            const placedTexts = this.data.placedTexts.map(tx => tx.uid === drag.uid
+                ? Object.assign({}, tx, box, { sheetIndex: drag.target })
+                : tx);
+            const placedTextsBySheet = this.computePlacedTextsBySheet(this.data.sheets, placedTexts);
+            const first = this.data.sheets[drag.target].first;
+            this.setData({
+                ...patch,
+                placedTexts,
+                placedTextsBySheet,
+                selectedTextUid: drag.uid,
+                sheetIndex: drag.target,
+                currentIndex: first,
+                currentPage: this.data.pages[first],
+            });
+            return;
+        }
         if (drag.uid) {
             const placedStamps = this.data.placedStamps.map(st => st.uid === drag.uid ?
                 { ...st, ...box, sheetIndex: drag.target } : st);
@@ -1544,12 +1819,335 @@ Page({
         return result;
     },
 
+    computePlacedTextsBySheet(sheets, placedTexts) {
+        const list = Array.isArray(placedTexts) ? placedTexts : [];
+        return (sheets || []).map(function (sheet, sheetIndex) {
+            const displayHeight = 702 * sheet.height / Math.max(1, sheet.width);
+            return list.filter(function (item) { return item.sheetIndex === sheetIndex; }).map(function (item) {
+                const font = TEXT_FONTS.find(function (entry) { return entry.key === item.fontKey; }) || TEXT_FONTS[0];
+                const fontRpx = Math.max(20, Math.round(displayHeight * (Number(item.fontSize) || 5.5) / 100));
+                return Object.assign({}, item, {
+                    style: gestures.boxStyle(item),
+                    textStyle: 'font-family:' + font.css + ';color:' + (item.color || '#111815')
+                        + ';font-size:' + fontRpx + 'rpx;background:' + (item.background || 'transparent') + ';',
+                });
+            });
+        });
+    },
+
+    onOpenTextEditMode() {
+        if (this.data.processing || this.data.externalPdf) return;
+        this.setData({
+            textEditMode: true,
+            textOptionType: '',
+            selectedTextUid: '',
+            selectedStampUid: '',
+            selectedCanvasItem: -1,
+            previewMode: 'single',
+            layoutSheetVisible: false,
+            collageSheetVisible: false,
+            convertSheetVisible: false,
+            moreSheetVisible: false,
+            previewSheetVisible: false,
+            editSheetVisible: false,
+            exportSheetVisible: false,
+            stampSheetVisible: false,
+        }, () => this.focusSheet());
+    },
+
+    onFinishTextEdit() {
+        this.setData({
+            textEditMode: false,
+            textOptionType: '',
+            selectedTextUid: '',
+            eyedropperMode: false,
+            eyedropperTarget: '',
+            eyedropperSampling: false,
+        });
+    },
+
+    onAddText() {
+        if (this.data.processing || !this.data.sheets.length) return;
+        this.setData({ textOptionType: '' });
+        wx.showModal({
+            title: '添加文本',
+            editable: true,
+            placeholderText: '请输入要添加的文字',
+            confirmText: '添加',
+            confirmColor: '#319765',
+            success: (result) => {
+                if (!result.confirm) return;
+                const text = String(result.content || '').trim();
+                if (!text) {
+                    wx.showToast({ title: '请输入文字', icon: 'none' });
+                    return;
+                }
+                this.addTextOverlay(text);
+            },
+        });
+    },
+
+    addTextOverlay(text) {
+        const font = TEXT_FONTS[this.data.textFontIndex] || TEXT_FONTS[0];
+        const color = this.data.textColorIndex >= 0
+            ? (TEXT_COLORS[this.data.textColorIndex] || TEXT_COLORS[0]).value
+            : (normalizeHexColor(this.data.textCustomColor) || TEXT_COLORS[0].value);
+        const background = this.data.textBackgroundIndex >= 0
+            ? (TEXT_BACKGROUNDS[this.data.textBackgroundIndex] || TEXT_BACKGROUNDS[0]).value
+            : (normalizeHexColor(this.data.textCustomBackground) || '#FFFFFF');
+        const size = TEXT_SIZES[this.data.textSizeIndex] || TEXT_SIZES[1];
+        const uid = 'text-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+        const hPct = Math.max(6, Math.min(20, Number(size.value) * 1.5));
+        const placedTexts = this.data.placedTexts.concat({
+            uid,
+            text: String(text).slice(0, 120),
+            sheetIndex: this.data.sheetIndex,
+            xPct: 25,
+            yPct: Math.max(4, 74 - hPct / 2),
+            wPct: 50,
+            hPct,
+            angle: 0,
+            fontKey: font.key,
+            color,
+            background,
+            fontSize: size.value,
+        });
+        const placedTextsBySheet = this.computePlacedTextsBySheet(this.data.sheets, placedTexts);
+        this.setData({
+            textEditMode: true,
+            placedTexts,
+            placedTextsBySheet,
+            selectedTextUid: uid,
+            selectedStampUid: '',
+            selectedCanvasItem: -1,
+        });
+    },
+
+    applyTextStyleToSelected(patch) {
+        if (!this.data.selectedTextUid) return;
+        const placedTexts = this.data.placedTexts.map(item => item.uid === this.data.selectedTextUid
+            ? Object.assign({}, item, patch)
+            : item);
+        this.setData({
+            placedTexts,
+            placedTextsBySheet: this.computePlacedTextsBySheet(this.data.sheets, placedTexts),
+        });
+    },
+
+    onTextFontTap() {
+        this.setData({ textOptionType: this.data.textOptionType === 'font' ? '' : 'font' });
+    },
+
+    onTextColorTap() {
+        this.setData({ textOptionType: this.data.textOptionType === 'color' ? '' : 'color' });
+    },
+
+    onTextSizeTap() {
+        this.setData({ textOptionType: this.data.textOptionType === 'size' ? '' : 'size' });
+    },
+
+    onTextBackgroundTap() {
+        this.setData({ textOptionType: this.data.textOptionType === 'background' ? '' : 'background' });
+    },
+
+    onCloseTextOption() {
+        this.setData({ textOptionType: '' });
+    },
+
+    onSelectTextFont(event) {
+        const index = Number(event.currentTarget.dataset.index);
+        const font = TEXT_FONTS[index];
+        if (!font) return;
+        this.setData({ textFontIndex: index, textOptionType: '' });
+        this.applyTextStyleToSelected({ fontKey: font.key });
+    },
+
+    onSelectTextColor(event) {
+        const index = Number(event.currentTarget.dataset.index);
+        const color = TEXT_COLORS[index];
+        if (!color) return;
+        this.setData({ textColorIndex: index, textCustomColor: color.value, textOptionType: '' });
+        this.applyTextStyleToSelected({ color: color.value });
+    },
+
+    onSelectTextBackground(event) {
+        const index = Number(event.currentTarget.dataset.index);
+        const background = TEXT_BACKGROUNDS[index];
+        if (!background) return;
+        const patch = { textBackgroundIndex: index, textOptionType: '' };
+        if (background.value !== 'transparent') patch.textCustomBackground = background.value;
+        this.setData(patch);
+        this.applyTextStyleToSelected({ background: background.value });
+    },
+
+    applyCustomTextColor(kind, color) {
+        if (kind === 'background') {
+            this.setData({ textBackgroundIndex: -1, textCustomBackground: color });
+            this.applyTextStyleToSelected({ background: color });
+            return;
+        }
+        this.setData({ textColorIndex: -1, textCustomColor: color });
+        this.applyTextStyleToSelected({ color });
+    },
+
+    onOpenCustomTextColor(event) {
+        const kind = event && event.currentTarget && event.currentTarget.dataset &&
+            event.currentTarget.dataset.kind === 'background' ? 'background' : 'color';
+        const current = kind === 'background'
+            ? this.data.textCustomBackground
+            : this.data.textCustomColor;
+        this.setData({ textOptionType: '', eyedropperMode: false }, () => {
+            wx.showModal({
+                title: kind === 'background' ? '自定义背景色' : '自定义文字颜色',
+                content: current,
+                editable: true,
+                placeholderText: '输入 #RRGGBB 或 #RGB',
+                confirmText: '应用',
+                confirmColor: '#319765',
+                success: (result) => {
+                    if (!result.confirm) return;
+                    const color = normalizeHexColor(result.content);
+                    if (!color) {
+                        wx.showToast({ title: '请输入正确的颜色值', icon: 'none' });
+                        return;
+                    }
+                    this.applyCustomTextColor(kind, color);
+                },
+            });
+        });
+    },
+
+    onStartEyedropper(event) {
+        const kind = event && event.currentTarget && event.currentTarget.dataset &&
+            event.currentTarget.dataset.kind === 'background' ? 'background' : 'color';
+        this.setData({
+            textOptionType: '',
+            eyedropperMode: true,
+            eyedropperTarget: kind,
+            eyedropperSampling: false,
+        });
+    },
+
+    onCancelEyedropper() {
+        if (!this.data.eyedropperMode && !this.data.eyedropperSampling) return;
+        this.eyedropperBusy = false;
+        this.setData({ eyedropperMode: false, eyedropperTarget: '', eyedropperSampling: false });
+    },
+
+    async onEyedropperTap(event) {
+        if (!this.data.eyedropperMode || this.eyedropperBusy) return;
+        const sheetIndex = Number(event.currentTarget.dataset.sheet);
+        const sheet = this.data.sheets[sheetIndex];
+        const touch = (event.changedTouches && event.changedTouches[0]) ||
+            (event.touches && event.touches[0]);
+        if (!sheet || !touch) return;
+        const touchX = Number(touch.clientX);
+        const touchY = Number(touch.clientY);
+        if (!Number.isFinite(touchX) || !Number.isFinite(touchY)) return;
+        const rect = await new Promise(function (resolve) {
+            wx.createSelectorQuery()
+                .select('#eyedropper-sheet-' + sheetIndex)
+                .boundingClientRect(resolve)
+                .exec();
+        });
+        if (!this.data.eyedropperMode || !rect || !(rect.width > 0) || !(rect.height > 0)) return;
+        const xRatio = Math.max(0, Math.min(1, (touchX - rect.left) / rect.width));
+        const yRatio = Math.max(0, Math.min(1, (touchY - rect.top) / rect.height));
+        const kind = this.data.eyedropperTarget === 'background' ? 'background' : 'color';
+        this.eyedropperBusy = true;
+        this.setData({ eyedropperSampling: true });
+        try {
+            const color = await scanPages.sampleSheetColor(
+                this.data.pages,
+                sheet,
+                this.data.placedStampsBySheet[sheetIndex],
+                this.data.placedTextsBySheet[sheetIndex],
+                xRatio,
+                yRatio
+            );
+            if (!this.data.eyedropperMode || this.data.eyedropperTarget !== kind) return;
+            this.applyCustomTextColor(kind, color);
+            this.setData({ eyedropperMode: false, eyedropperTarget: '', eyedropperSampling: false });
+            wx.showToast({ title: '已吸取 ' + color, icon: 'none' });
+        } catch (error) {
+            if (this.data.eyedropperMode) {
+                wx.showToast({ title: (error && error.message) || '取色失败，请重试', icon: 'none' });
+            }
+        } finally {
+            this.eyedropperBusy = false;
+            if (this.data.eyedropperSampling) this.setData({ eyedropperSampling: false });
+        }
+    },
+
+    onSelectTextSize(event) {
+        const index = Number(event.currentTarget.dataset.index);
+        const size = TEXT_SIZES[index];
+        if (!size) return;
+        this.setData({ textSizeIndex: index, textOptionType: '' });
+        this.applyTextStyleToSelected({
+            fontSize: size.value,
+            hPct: Math.max(6, Math.min(20, Number(size.value) * 1.5)),
+        });
+    },
+
+    onDeleteSelectedText() {
+        if (!this.data.selectedTextUid) {
+            wx.showToast({ title: '请先选中要删除的文本', icon: 'none' });
+            return;
+        }
+        this.onDeleteText({ currentTarget: { dataset: { uid: this.data.selectedTextUid } } });
+    },
+
+    onDeleteText(event) {
+        const uid = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.uid;
+        if (!uid) return;
+        const placedTexts = this.data.placedTexts.filter(function (item) { return item.uid !== uid; });
+        this.setData({
+            placedTexts,
+            placedTextsBySheet: this.computePlacedTextsBySheet(this.data.sheets, placedTexts),
+            selectedTextUid: '',
+        });
+    },
+
+    onSelectText(event) {
+        const uid = event.currentTarget.dataset.uid;
+        const sheetIndex = Number(event.currentTarget.dataset.sheet);
+        const sheet = this.data.sheets[sheetIndex];
+        if (!sheet) return;
+        const textItem = this.data.placedTexts.find(function (item) { return item.uid === uid; });
+        const stylePatch = {};
+        if (textItem) {
+            const color = normalizeHexColor(textItem.color) || TEXT_COLORS[0].value;
+            const colorIndex = TEXT_COLORS.findIndex(function (item) { return item.value === color; });
+            stylePatch.textColorIndex = colorIndex;
+            stylePatch.textCustomColor = color;
+            const background = textItem.background || 'transparent';
+            const backgroundIndex = TEXT_BACKGROUNDS.findIndex(function (item) { return item.value === background; });
+            stylePatch.textBackgroundIndex = backgroundIndex;
+            if (backgroundIndex !== 0) {
+                stylePatch.textCustomBackground = normalizeHexColor(background) || '#FFFFFF';
+            }
+        }
+        const first = sheet.first;
+        this.setData({
+            ...stylePatch,
+            selectedTextUid: uid,
+            selectedStampUid: '',
+            selectedCanvasItem: -1,
+            sheetIndex,
+            currentIndex: first,
+            currentPage: this.data.pages[first],
+        });
+    },
+
     onOpenStampSheet() {
         if (this.data.processing) return;
         this.setData({
             stampSheetVisible: true,
             collageSheetVisible: false,
             layoutSheetVisible: false,
+            convertSheetVisible: false,
+            moreSheetVisible: false,
             previewSheetVisible: false,
             editSheetVisible: false,
             exportSheetVisible: false,
@@ -1619,6 +2217,7 @@ Page({
             placedStamps: nextPlaced,
             placedStampsBySheet,
             selectedStampUid: uid,
+            selectedTextUid: '',
             selectedCanvasItem: -1,
             stampSheetVisible: false,
         });
@@ -1647,7 +2246,7 @@ Page({
         const uid = event.currentTarget.dataset.uid;
         const sheetIndex = Number(event.currentTarget.dataset.sheet);
         const first = this.data.sheets[sheetIndex].first;
-        this.setData({ selectedStampUid: uid, selectedCanvasItem: -1, sheetIndex,
+        this.setData({ selectedStampUid: uid, selectedTextUid: '', selectedCanvasItem: -1, sheetIndex,
             currentIndex: first, currentPage: this.data.pages[first] });
     },
 

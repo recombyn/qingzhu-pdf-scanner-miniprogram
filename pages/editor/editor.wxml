@@ -1,13 +1,13 @@
 <template name="objectControls">
-    <view class="object-move-area" data-index="{{idx}}" data-uid="{{uid}}" data-sheet="{{sheet}}" data-action="move" catchtap="onNoop"
+    <view class="object-move-area" data-index="{{idx}}" data-uid="{{uid}}" data-kind="{{kind || ''}}" data-sheet="{{sheet}}" data-action="move" catchtap="onDeselectSelection"
         catchtouchstart="onObjectStart" catchtouchmove="onObjectMove"
         catchtouchend="onObjectEnd" catchtouchcancel="onObjectCancel"></view>
-    <view class="canvas-ctrl canvas-ctrl-del" data-index="{{idx}}" data-uid="{{uid}}"
-        catchtouchstart="onNoop" catchtap="{{uid ? 'onDeleteStamp' : 'onDeleteCanvasItem'}}">
+    <view class="canvas-ctrl canvas-ctrl-del" data-index="{{idx}}" data-uid="{{uid}}" data-kind="{{kind || ''}}"
+        catchtouchstart="onNoop" catchtap="{{deleteHandler || (uid ? 'onDeleteStamp' : 'onDeleteCanvasItem')}}">
         <image class="ctrl-glyph" src="/assets/icons/canvas-close.svg" mode="aspectFit"/>
     </view>
     <view wx:if="{{!cross}}" wx:for="{{['rotate', 'scale']}}" wx:key="*this" wx:for-item="action"
-        class="canvas-ctrl canvas-ctrl-{{action}}" data-action="{{action}}" data-index="{{idx}}"
+        class="canvas-ctrl canvas-ctrl-{{action}}" data-action="{{action}}" data-index="{{idx}}" data-kind="{{kind || ''}}"
         data-uid="{{uid}}" data-sheet="{{sheet}}" catchtap="onNoop"
         catchtouchstart="onObjectStart" catchtouchmove="onObjectMove"
         catchtouchend="onObjectEnd" catchtouchcancel="onObjectCancel">
@@ -36,21 +36,22 @@
                 <view class="nav-back" bindtap="onNavigateBack" hover-class="icon-hover">
                     <view class="nav-back-chevron"></view>
                 </view>
-                <view wx:if="{{marginOpen}}" class="nav-doc-title">图片边距</view>
-                <view wx:else class="nav-doc-title" bindtap="onRenameDoc">{{docTitle}}</view>
+                <view class="nav-doc-title" bindtap="onRenameDoc">{{docTitle}}</view>
                 <view class="nav-right-spacer"></view>
             </view>
         </view>
 
-        <!-- 普通预览 -->
-        <scroll-view wx:if="{{marginOpen}}" class="preview-stage" scroll-y>
-            <view class="paper-list">
-                <view class="doc-sheet-card" style="{{draftSheet.style}}">
-                    <template is="paperImages" data="{{sheet: draftSheet, pages: pages, tapHandler: 'onPreviewImage'}}"/>
-                    <view class="margin-guide" style="{{draftSheet.area.style}}"></view>
-                </view>
+        <!-- 外部 PDF 工作区 -->
+        <view wx:if="{{externalPdf}}" class="external-pdf-stage">
+            <view class="external-pdf-card">
+                <image class="external-pdf-icon" src="/assets/icons/doc-pdf.svg" mode="aspectFit"></image>
+                <text class="external-pdf-name">{{externalPdf.name || docTitle}}</text>
+                <text class="external-pdf-desc">PDF 文档</text>
+                <button class="external-pdf-preview" bindtap="onPreviewFullPdf">微信预览 PDF</button>
             </view>
-        </scroll-view>
+        </view>
+
+        <!-- 普通预览 -->
         <scroll-view wx:elif="{{previewMode === 'single'}}" class="preview-stage" scroll-y
             scroll-into-view="{{scrollTarget}}" scroll-top="{{dragScrollTop}}" bindscroll="onPaperScroll">
             <view class="paper-list">
@@ -64,7 +65,7 @@
                     bindtap="onTapBlankSheet"
                 >
                     <view wx:if="{{sheets.length > 1}}" class="page-badge {{collageSheetVisible && sheetIndex === index ? 'page-badge-active' : ''}}">{{index + 1}}/{{sheets.length}}</view>
-                    <template is="paperImages" data="{{sheet: item, sheetIdx: index, pages: pages, selected: selectedCanvasItem, interactive: isCollageActive || collageSheetVisible, tapHandler: (isCollageActive || collageSheetVisible) ? 'onSelectCanvasItem' : 'onNoop'}}"/>
+                    <template is="paperImages" data="{{sheet: item, sheetIdx: index, pages: pages, selected: selectedCanvasItem, interactive: isCollageActive || collageSheetVisible, tapHandler: (isCollageActive || collageSheetVisible) ? 'onSelectCanvasItem' : 'onTapBlankSheet'}}"/>
 
                     <!-- 元素间智能对齐辅助线 -->
                     <view wx:if="{{snapGuideSheet === index && snapGuideV}}" class="snap-guide-v" style="{{snapGuideV}}"></view>
@@ -88,66 +89,36 @@
                         <template wx:if="{{selectedStampUid === st.uid}}" is="objectControls"
                             data="{{uid: st.uid, sheet: index, cross: st.isCrossPage}}"/>
                     </view>
-                </view>
-                <view wx:if="{{!collageSheetVisible}}" class="paper-add-bar">
-                    <view class="paper-add-btn" bindtap="onAddBlankPage" hover-class="icon-hover">
-                        <text class="paper-add-plus">＋</text>
-                        <text>增加空白页</text>
+
+                    <!-- 页面文本 -->
+                    <view
+                        wx:for="{{placedTextsBySheet[index]}}"
+                        wx:key="uid"
+                        wx:for-item="tx"
+                        class="sheet-text {{textEditMode && selectedTextUid === tx.uid ? 'sheet-text-active' : ''}}"
+                        style="{{tx.style}}"
+                        data-uid="{{tx.uid}}"
+                        data-sheet="{{index}}"
+                        catchtap="{{textEditMode ? 'onSelectText' : 'onTapBlankSheet'}}"
+                    >
+                        <view class="sheet-text-inner" style="{{tx.textStyle}}"><text>{{tx.text}}</text></view>
+                        <template wx:if="{{textEditMode && selectedTextUid === tx.uid}}" is="objectControls"
+                            data="{{uid: tx.uid, sheet: index, kind: 'text', deleteHandler: 'onDeleteText'}}"/>
                     </view>
+                    <view
+                        wx:if="{{eyedropperMode}}"
+                        id="eyedropper-sheet-{{index}}"
+                        class="eyedropper-layer"
+                        data-sheet="{{index}}"
+                        catchtap="onEyedropperTap"
+                    ></view>
                 </view>
             </view>
         </scroll-view>
-
-        <!-- 网格预览（调整页序/删除） -->
-        <scroll-view wx:else class="grid-stage" scroll-y>
-            <view class="grid-list">
-                <view
-                    class="grid-page-card {{index === sheetIndex ? 'grid-page-card-active' : ''}}"
-                    wx:for="{{sheets}}"
-                    wx:key="first"
-                    data-index="{{item.first}}"
-                    bindtap="onSelectGridPage"
-                >
-                    <view class="grid-page-thumb">
-                        <view class="grid-page-sheet" style="{{item.gridStyle}}">
-                            <template is="paperImages" data="{{sheet: item, pages: pages, selected: currentIndex, tapHandler: 'onSelectGridPage'}}"/>
-                        </view>
-                        <text class="grid-page-num">{{index + 1}}</text>
-                    </view>
-                    <view class="grid-page-ops" wx:if="{{!item.items.length}}">
-                        <text class="grid-op grid-op-danger" data-index="{{item.first}}" catchtap="onRemoveGridPage">删除空白页</text>
-                    </view>
-                    <view class="grid-page-ops" wx:for="{{item.items}}" wx:for-item="pic" wx:for-index="position" wx:key="index" data-index="{{pic.index}}" catchtap="onSelectGridPage">
-                        <text wx:if="{{item.items.length > 1}}" class="grid-image-index">图{{position + 1}}</text>
-                        <text class="grid-op" data-index="{{pic.index}}" data-direction="-1" catchtap="onMoveGridPage">前移</text>
-                        <text class="grid-op" data-index="{{pic.index}}" data-direction="1" catchtap="onMoveGridPage">后移</text>
-                        <text class="grid-op grid-op-danger" data-index="{{pic.index}}" catchtap="onRemoveGridPage">删除</text>
-                    </view>
-                </view>
-            </view>
-        </scroll-view>
-
-        <view wx:if="{{marginOpen}}" class="margin-panel">
-            <view class="margin-heading">
-                <text>第 {{sheetIndex + 1}} 页 · {{layoutModeLabel}}</text>
-                <text class="margin-reset" bindtap="onResetMargins">恢复默认</text>
-            </view>
-            <view class="margin-sides">
-                <view wx:for="{{marginSides}}" wx:key="key" class="margin-side {{marginSide === item.key ? 'margin-active' : ''}}"
-                    data-side="{{item.key}}" bindtap="onSelectMargin">{{item.label}} {{draftMargins[item.key]}} mm</view>
-            </view>
-            <view class="margin-controls">
-                <view class="margin-step" data-delta="-1" bindtap="onChangeMargin">−</view>
-                <slider class="margin-slider" min="0" max="{{maxMargin}}" step="1" value="{{draftMargins[marginSide]}}"
-                    activeColor="#49A373" backgroundColor="#E3EBE6" block-size="20"
-                    bindchanging="onChangeMargin" bindchange="onChangeMargin"/>
-                <view class="margin-step" data-delta="1" bindtap="onChangeMargin">＋</view>
-            </view>
-            <view class="margin-actions">
-                <view class="margin-cancel" bindtap="onCloseMargins">取消</view>
-                <view wx:if="{{pages.length > 1}}" class="margin-all" data-scope="all" bindtap="onApplyMargins">应用到全部</view>
-                <view class="margin-apply" data-scope="current" bindtap="onApplyMargins">应用到本页</view>
-            </view>
+        <view wx:if="{{eyedropperMode}}" class="eyedropper-hint" style="top: {{statusBarHeight + navBarHeight + 14}}px;">
+            <image class="eyedropper-hint-icon" src="/assets/icons/editor-pipette.svg" mode="aspectFit"></image>
+            <text class="eyedropper-hint-text">{{eyedropperSampling ? '正在取色...' : '点击预览页任意位置吸取颜色'}}</text>
+            <view class="eyedropper-cancel" catchtap="onCancelEyedropper">取消</view>
         </view>
         <view wx:if="{{collageSheetVisible}}" class="collage-dock">
             <scroll-view wx:if="{{templatesVisible}}" class="collage-dock-scroll" scroll-x enhanced show-scrollbar="{{false}}">
@@ -238,31 +209,85 @@
                 </view>
             </scroll-view>
         </view>
-        <view wx:if="{{!marginOpen}}" class="preview-dock-bar">
-            <scroll-view class="preview-dock-scroll" scroll-x enhanced show-scrollbar="{{false}}">
-                <view class="preview-dock-row">
-                    <view class="dock-tool-item" bindtap="onAddPages" hover-class="icon-hover">
-                        <image class="dock-tool-icon" src="/assets/icons/editor-add-page.svg" mode="aspectFit"></image>
-                        <text class="dock-tool-label">添加图片</text>
+        <view wx:if="{{!marginOpen && !externalPdf && textEditMode}}" class="preview-dock-bar text-edit-dock">
+            <view class="text-edit-scroll-wrap">
+                <scroll-view class="preview-dock-scroll text-edit-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+                    <view class="preview-dock-row text-edit-row">
+                    <view class="dock-tool-item" bindtap="onAddText" hover-class="icon-hover">
+                        <image class="dock-tool-icon" src="/assets/icons/editor-text.svg" mode="aspectFit"></image>
+                        <text class="dock-tool-label">添加文本</text>
+                    </view>
+                    <view class="dock-tool-item" bindtap="onTextFontTap" hover-class="icon-hover">
+                        <image class="dock-tool-icon" src="/assets/icons/editor-font.svg" mode="aspectFit"></image>
+                        <text class="dock-tool-label">字体</text>
+                    </view>
+                    <view class="dock-tool-item" bindtap="onTextColorTap" hover-class="icon-hover">
+                        <image class="dock-tool-icon" src="/assets/icons/editor-color.svg" mode="aspectFit"></image>
+                        <text class="dock-tool-label">颜色</text>
+                    </view>
+                    <view class="dock-tool-item" bindtap="onTextBackgroundTap" hover-class="icon-hover">
+                        <image class="dock-tool-icon" src="/assets/icons/editor-color.svg" mode="aspectFit"></image>
+                        <text class="dock-tool-label">背景色</text>
+                    </view>
+                    <view class="dock-tool-item" bindtap="onTextSizeTap" hover-class="icon-hover">
+                        <image class="dock-tool-icon" src="/assets/icons/editor-font-size.svg" mode="aspectFit"></image>
+                        <text class="dock-tool-label">字号</text>
+                    </view>
+                    <view class="dock-tool-item" bindtap="onDeleteSelectedText" hover-class="icon-hover">
+                        <image class="dock-tool-icon" src="/assets/icons/delete.svg" mode="aspectFit"></image>
+                        <text class="dock-tool-label">删除</text>
+                    </view>
+                    </view>
+                </scroll-view>
+                <view class="text-edit-scroll-shadow"></view>
+            </view>
+            <view class="dark-save-btn text-save-btn" bindtap="onFinishTextEdit" hover-class="dark-save-hover" aria-label="完成">
+                <view class="save-check-glyph"></view>
+            </view>
+        </view>
+        <view wx:elif="{{!marginOpen && !externalPdf}}" class="preview-dock-bar">
+            <view class="preview-dock-row main-dock-row">
+                <view class="dock-tool-item" bindtap="onAddPages" hover-class="icon-hover">
+                        <image class="dock-tool-icon dock-icon-add" src="/assets/icons/editor-add-page.svg" mode="aspectFit"></image>
+                        <text class="dock-tool-label">添加</text>
                     </view>
                     <view class="dock-tool-item {{isCollageActive || collageSheetVisible ? 'dock-tool-active' : ''}}" bindtap="onOpenCollageSheet" hover-class="icon-hover">
-                        <image class="dock-tool-icon" src="/assets/icons/editor-collage.svg" mode="aspectFit"></image>
+                        <image class="dock-tool-icon dock-icon-collage" src="/assets/icons/editor-collage.svg" mode="aspectFit"></image>
                         <text class="dock-tool-label">{{isCollageActive && !collageSheetVisible ? collageActiveLabel : '拼页'}}</text>
                     </view>
-                    <view class="dock-tool-item" bindtap="onEnterEditMode" hover-class="icon-hover">
-                        <image class="dock-tool-icon" src="/assets/icons/editor-edit.svg" mode="aspectFit"></image>
+                    <view class="dock-tool-item {{convertSheetVisible || pendingConvertActive ? 'dock-tool-active' : ''}}" bindtap="onOpenConvertSheet" hover-class="icon-hover">
+                        <image class="dock-tool-icon dock-icon-convert" src="/assets/icons/edit-word.svg" mode="aspectFit"></image>
+                        <text class="dock-tool-label">PDF转换</text>
+                    </view>
+                    <view class="dock-tool-item {{layoutSheetVisible ? 'dock-tool-active' : ''}}" bindtap="onOpenLayoutSheet" hover-class="icon-hover">
+                        <image class="dock-tool-icon dock-icon-size" src="/assets/icons/resize.svg" mode="aspectFit"></image>
+                        <text class="dock-tool-label">页面尺寸</text>
+                    </view>
+                    <view class="dock-tool-item" bindtap="onOpenTextEditMode" hover-class="icon-hover">
+                        <image class="dock-tool-icon dock-icon-edit" src="/assets/icons/editor-edit.svg" mode="aspectFit"></image>
                         <text class="dock-tool-label">编辑</text>
                     </view>
-                    <view class="dock-tool-item" bindtap="onOpenStampSheet" hover-class="icon-hover">
-                        <image class="dock-tool-icon" src="/assets/icons/edit-stamp.svg" mode="aspectFit"></image>
-                        <text class="dock-tool-label">签章</text>
-                    </view>
-                    <view class="dock-tool-item" bindtap="onDownloadTap" hover-class="icon-hover">
-                        <image class="dock-tool-icon" src="/assets/icons/editor-share.svg" mode="aspectFit"></image>
-                        <text class="dock-tool-label">分享</text>
-                    </view>
+                    <view class="dock-tool-item {{moreSheetVisible ? 'dock-tool-active' : ''}}" bindtap="onOpenMoreSheet" hover-class="icon-hover">
+                        <image class="dock-tool-icon dock-icon-more" src="/assets/icons/editor-more.svg" mode="aspectFit"></image>
+                        <text class="dock-tool-label">更多</text>
                 </view>
-            </scroll-view>
+            </view>
+        </view>
+        <view wx:elif="{{!marginOpen && externalPdf}}" class="preview-dock-bar">
+            <view class="preview-dock-row external-pdf-dock">
+                <view class="dock-tool-item" bindtap="onPreviewFullPdf" hover-class="icon-hover">
+                    <image class="dock-tool-icon" src="/assets/icons/editor-preview.svg" mode="aspectFit"></image>
+                    <text class="dock-tool-label">微信预览</text>
+                </view>
+                <view class="dock-tool-item" bindtap="onOpenExternalConvert" hover-class="icon-hover">
+                    <image class="dock-tool-icon" src="/assets/icons/edit-word.svg" mode="aspectFit"></image>
+                    <text class="dock-tool-label">PDF转换</text>
+                </view>
+                <view class="dock-tool-item" bindtap="onShareExternalPdf" hover-class="icon-hover">
+                    <image class="dock-tool-icon" src="/assets/icons/editor-share.svg" mode="aspectFit"></image>
+                    <text class="dock-tool-label">分享</text>
+                </view>
+            </view>
         </view>
     </block>
 
@@ -392,7 +417,7 @@
         <view class="editor-sheet editor-sheet-menu" catchtap="onNoop">
             <view class="editor-sheet-header editor-sheet-header-muted">
                 <text class="editor-sheet-title">切换预览方式</text>
-                <view class="editor-sheet-close" bindtap="onCloseSheets">×</view>
+                <view class="editor-sheet-close" bindtap="onCloseSheets"><image class="editor-sheet-close-glyph" src="/assets/icons/sheet-close.svg" mode="aspectFit"></image></view>
             </view>
             <view class="editor-menu-list">
                 <view
@@ -405,7 +430,7 @@
                         <text class="editor-option-title {{previewMode === 'single' ? 'editor-option-title-active' : ''}}">普通预览</text>
                         <text class="editor-option-desc">逐页连续预览，真实展示纸张尺寸与边距效果</text>
                     </view>
-                    <text wx:if="{{previewMode === 'single'}}" class="editor-sheet-check">✓</text>
+                    <image wx:if="{{previewMode === 'single'}}" class="editor-sheet-check" src="/assets/icons/sheet-check.svg" mode="aspectFit"></image>
                 </view>
                 <view
                     class="editor-option-row"
@@ -422,12 +447,175 @@
         </view>
     </view>
 
+    <!-- 文本样式弹窗 -->
+    <view wx:if="{{textOptionType}}" class="editor-sheet-backdrop" bindtap="onCloseTextOption">
+        <view class="editor-sheet editor-sheet-menu" catchtap="onNoop">
+            <view class="editor-sheet-header editor-sheet-header-muted">
+                <text class="editor-sheet-title">{{textOptionType === 'font' ? '字体' : textOptionType === 'color' ? '文字颜色' : textOptionType === 'background' ? '文本框背景色' : '字号'}}</text>
+                <view class="editor-sheet-close" bindtap="onCloseTextOption"><image class="editor-sheet-close-glyph" src="/assets/icons/sheet-close.svg" mode="aspectFit"></image></view>
+            </view>
+            <view class="editor-menu-list">
+                <block wx:if="{{textOptionType === 'font'}}">
+                    <view
+                        wx:for="{{textFonts}}"
+                        wx:key="key"
+                        class="editor-menu-row"
+                        hover-class="editor-menu-row-hover"
+                        data-index="{{index}}"
+                        bindtap="onSelectTextFont"
+                    >
+                        <image class="editor-menu-icon" src="/assets/icons/editor-font.svg" mode="aspectFit"></image>
+                        <text class="editor-menu-label" style="font-family: {{item.css}};">{{item.label}}</text>
+                        <image wx:if="{{textFontIndex === index}}" class="editor-sheet-check" src="/assets/icons/sheet-check.svg" mode="aspectFit"></image>
+                    </view>
+                </block>
+                <block wx:elif="{{textOptionType === 'color'}}">
+                    <view
+                        wx:for="{{textColors}}"
+                        wx:key="key"
+                        class="editor-menu-row"
+                        hover-class="editor-menu-row-hover"
+                        data-index="{{index}}"
+                        bindtap="onSelectTextColor"
+                    >
+                        <view class="editor-menu-icon sheet-color-dot" style="background: {{item.value}};"></view>
+                        <text class="editor-menu-label">{{item.label}}</text>
+                        <image wx:if="{{textColorIndex === index}}" class="editor-sheet-check" src="/assets/icons/sheet-check.svg" mode="aspectFit"></image>
+                    </view>
+                    <view class="editor-menu-row" hover-class="editor-menu-row-hover" data-kind="color" bindtap="onOpenCustomTextColor">
+                        <view class="editor-menu-icon sheet-color-dot" style="background: {{textCustomColor}};"></view>
+                        <text class="editor-menu-label">自定义颜色</text>
+                        <text class="editor-menu-value">{{textCustomColor}}</text>
+                        <image wx:if="{{textColorIndex === -1}}" class="editor-sheet-check" src="/assets/icons/sheet-check.svg" mode="aspectFit"></image>
+                    </view>
+                    <view class="editor-menu-row" hover-class="editor-menu-row-hover" data-kind="color" bindtap="onStartEyedropper">
+                        <image class="editor-menu-icon editor-menu-icon-pipette" src="/assets/icons/editor-color-grid.svg" mode="aspectFit"></image>
+                        <text class="editor-menu-label">吸色</text>
+                    </view>
+                </block>
+                <block wx:elif="{{textOptionType === 'background'}}">
+                    <view
+                        wx:for="{{textBackgrounds}}"
+                        wx:key="key"
+                        class="editor-menu-row"
+                        hover-class="editor-menu-row-hover"
+                        data-index="{{index}}"
+                        bindtap="onSelectTextBackground"
+                    >
+                        <view class="editor-menu-icon sheet-color-dot {{item.key === 'transparent' ? 'sheet-color-dot-transparent' : ''}}" style="background: {{item.key === 'transparent' ? '#F2F4F3' : item.value}};"></view>
+                        <text class="editor-menu-label">{{item.label}}</text>
+                        <image wx:if="{{textBackgroundIndex === index}}" class="editor-sheet-check" src="/assets/icons/sheet-check.svg" mode="aspectFit"></image>
+                    </view>
+                    <view class="editor-menu-row" hover-class="editor-menu-row-hover" data-kind="background" bindtap="onOpenCustomTextColor">
+                        <view class="editor-menu-icon sheet-color-dot" style="background: {{textCustomBackground}};"></view>
+                        <text class="editor-menu-label">自定义颜色</text>
+                        <text class="editor-menu-value">{{textCustomBackground}}</text>
+                        <image wx:if="{{textBackgroundIndex === -1}}" class="editor-sheet-check" src="/assets/icons/sheet-check.svg" mode="aspectFit"></image>
+                    </view>
+                    <view class="editor-menu-row" hover-class="editor-menu-row-hover" data-kind="background" bindtap="onStartEyedropper">
+                        <image class="editor-menu-icon editor-menu-icon-pipette" src="/assets/icons/editor-color-grid.svg" mode="aspectFit"></image>
+                        <text class="editor-menu-label">吸色</text>
+                    </view>
+                </block>
+                <block wx:elif="{{textOptionType === 'size'}}">
+                    <view
+                        wx:for="{{textSizes}}"
+                        wx:key="key"
+                        class="editor-menu-row"
+                        hover-class="editor-menu-row-hover"
+                        data-index="{{index}}"
+                        bindtap="onSelectTextSize"
+                    >
+                        <image class="editor-menu-icon" src="/assets/icons/editor-font-size.svg" mode="aspectFit"></image>
+                        <text class="editor-menu-label">{{item.label}}</text>
+                        <image wx:if="{{textSizeIndex === index}}" class="editor-sheet-check" src="/assets/icons/sheet-check.svg" mode="aspectFit"></image>
+                    </view>
+                </block>
+            </view>
+        </view>
+    </view>
+
+    <!-- 页面尺寸弹窗 -->
+    <view wx:if="{{layoutSheetVisible}}" class="editor-sheet-backdrop" bindtap="onCloseSheets">
+        <view class="editor-sheet editor-sheet-menu" catchtap="onNoop">
+            <view class="editor-sheet-header editor-sheet-header-muted">
+                <text class="editor-sheet-title">页面尺寸</text>
+                <view class="editor-sheet-close" bindtap="onCloseSheets"><image class="editor-sheet-close-glyph" src="/assets/icons/sheet-close.svg" mode="aspectFit"></image></view>
+            </view>
+            <view class="editor-menu-list page-size-list">
+                <view
+                    wx:for="{{layoutModes}}"
+                    wx:key="key"
+                    class="editor-menu-row page-size-row {{layoutMode === item.key ? 'page-size-row-active' : ''}}"
+                    hover-class="editor-menu-row-hover"
+                    data-mode="{{item.key}}"
+                    bindtap="onSelectLayoutMode"
+                >
+                    <image class="editor-menu-icon" src="/assets/icons/resize.svg" mode="aspectFit"></image>
+                    <text class="editor-menu-label">{{item.label}}</text>
+                    <image wx:if="{{layoutMode === item.key}}" class="editor-sheet-check" src="/assets/icons/sheet-check.svg" mode="aspectFit"></image>
+                </view>
+            </view>
+        </view>
+    </view>
+
+    <!-- PDF 转换弹窗 -->
+    <view wx:if="{{convertSheetVisible}}" class="editor-sheet-backdrop" bindtap="onCloseSheets">
+        <view class="editor-sheet editor-sheet-menu" catchtap="onNoop">
+            <view class="editor-sheet-header editor-sheet-header-muted">
+                <text class="editor-sheet-title">PDF 转换</text>
+                <view class="editor-sheet-close" bindtap="onCloseSheets"><image class="editor-sheet-close-glyph" src="/assets/icons/sheet-close.svg" mode="aspectFit"></image></view>
+            </view>
+            <view class="editor-menu-list">
+                <view
+                    class="editor-menu-row"
+                    hover-class="editor-menu-row-hover"
+                    wx:for="{{convertActions}}"
+                    wx:key="key"
+                    data-action="{{item.key}}"
+                    bindtap="onConvertSheetAction"
+                >
+                    <image class="editor-menu-icon" src="{{item.icon}}" mode="aspectFit"></image>
+                    <text class="editor-menu-label">{{item.label}}</text>
+                </view>
+            </view>
+        </view>
+    </view>
+
+    <!-- 更多功能弹窗 -->
+    <view wx:if="{{moreSheetVisible}}" class="editor-sheet-backdrop" bindtap="onCloseSheets">
+        <view class="editor-sheet editor-sheet-menu" catchtap="onNoop">
+            <view class="editor-sheet-header editor-sheet-header-muted">
+                <text class="editor-sheet-title">更多</text>
+                <view class="editor-sheet-close" bindtap="onCloseSheets"><image class="editor-sheet-close-glyph" src="/assets/icons/sheet-close.svg" mode="aspectFit"></image></view>
+            </view>
+            <view class="editor-menu-list">
+                <view class="editor-menu-row" hover-class="editor-menu-row-hover" bindtap="onOpenStampSheet">
+                    <image class="editor-menu-icon" src="/assets/icons/edit-stamp.svg" mode="aspectFit"></image>
+                    <text class="editor-menu-label">电子签章 / 骑缝章</text>
+                </view>
+                <view class="editor-menu-row" hover-class="editor-menu-row-hover" bindtap="onEnterMoreImageEdit">
+                    <image class="editor-menu-icon" src="/assets/icons/edit-crop.svg" mode="aspectFit"></image>
+                    <text class="editor-menu-label">切边与滤镜</text>
+                </view>
+                <view class="editor-menu-row" hover-class="editor-menu-row-hover" bindtap="onOpenPreviewSheet">
+                    <image class="editor-menu-icon" src="/assets/icons/editor-preview.svg" mode="aspectFit"></image>
+                    <text class="editor-menu-label">预览方式</text>
+                </view>
+                <view class="editor-menu-row" hover-class="editor-menu-row-hover" bindtap="onDownloadTap">
+                    <image class="editor-menu-icon" src="/assets/icons/editor-share.svg" mode="aspectFit"></image>
+                    <text class="editor-menu-label">分享与导出</text>
+                </view>
+            </view>
+        </view>
+    </view>
+
     <!-- 编辑菜单弹窗 -->
     <view wx:if="{{editSheetVisible}}" class="editor-sheet-backdrop" bindtap="onCloseSheets">
         <view class="editor-sheet editor-sheet-menu" catchtap="onNoop">
             <view class="editor-sheet-header editor-sheet-header-muted">
                 <text class="editor-sheet-title">编辑</text>
-                <view class="editor-sheet-close" bindtap="onCloseSheets">×</view>
+                <view class="editor-sheet-close" bindtap="onCloseSheets"><image class="editor-sheet-close-glyph" src="/assets/icons/sheet-close.svg" mode="aspectFit"></image></view>
             </view>
             <view class="editor-menu-list">
                 <view
@@ -479,7 +667,7 @@
         <view class="editor-sheet stamp-sheet" catchtap="onNoop">
             <view class="editor-sheet-header editor-sheet-header-muted">
                 <text class="editor-sheet-title">电子签名 / 骑缝章</text>
-                <view class="editor-sheet-close" bindtap="onCloseSheets">×</view>
+                <view class="editor-sheet-close" bindtap="onCloseSheets"><image class="editor-sheet-close-glyph" src="/assets/icons/sheet-close.svg" mode="aspectFit"></image></view>
             </view>
 
             <view class="stamp-create-bar">
@@ -499,7 +687,7 @@
                 <scroll-view wx:if="{{customStamps.length}}" class="stamp-grid-scroll" scroll-y>
                     <view class="stamp-grid">
                         <view class="stamp-card" wx:for="{{customStamps}}" wx:key="id" data-id="{{item.id}}" bindtap="onPlaceStampCurrent" hover-class="icon-hover">
-                            <view class="stamp-card-del" data-id="{{item.id}}" catchtap="onRemoveCustomStamp">×</view>
+                            <view class="stamp-card-del" data-id="{{item.id}}" catchtap="onRemoveCustomStamp"><image class="stamp-card-del-icon" src="/assets/icons/sheet-close.svg" mode="aspectFit"></image></view>
                             <image class="stamp-card-img" src="{{item.path}}" mode="aspectFit"></image>
                             <text class="stamp-card-name">{{item.name}}</text>
                         </view>
@@ -513,15 +701,4 @@
         </view>
     </view>
 
-    <view wx:if="{{processing}}" class="processing-mask">
-        <view class="processing-orb">
-            <view class="processing-pulse"></view>
-            <view class="processing-ring"></view>
-            <view class="processing-core">
-                <text class="processing-percent">{{processingPercent}}</text>
-                <text class="processing-unit">%</text>
-            </view>
-        </view>
-        <view class="processing-cancel" catchtap="onCancelProcessing" hover-class="processing-cancel-hover">取消</view>
-    </view>
 </view>

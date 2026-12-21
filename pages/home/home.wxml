@@ -90,7 +90,17 @@
                 <text class="panel-title">最近文件</text>
             </view>
 
-            <view wx:if="{{recentFiles.length}}" class="recent-list">
+            <view wx:if="{{recentLoading}}" class="recent-skeleton" aria-hidden="true">
+                <view class="recent-skeleton-row" wx:for="{{recentSkeletonRows}}" wx:key="*this">
+                    <view class="recent-skeleton-block recent-skeleton-icon"></view>
+                    <view class="recent-skeleton-copy">
+                        <view class="recent-skeleton-block recent-skeleton-name"></view>
+                        <view class="recent-skeleton-block recent-skeleton-meta"></view>
+                    </view>
+                </view>
+            </view>
+
+            <view wx:elif="{{recentFiles.length}}" class="recent-list">
                 <view
                     class="recent-row"
                     wx:for="{{recentFiles}}"
@@ -115,7 +125,7 @@
             </view>
         </view>
 
-        <view wx:if="{{recentFiles.length}}" class="more-docs-wrap">
+        <view wx:if="{{!recentLoading && hasMoreRecentFiles}}" class="more-docs-wrap">
             <view
                 class="more-docs-btn"
                 hover-class="more-docs-btn-hover"

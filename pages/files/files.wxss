@@ -412,6 +412,12 @@
     line-height: 1;
 }
 
+.file-menu-close-icon {
+    display: block;
+    width: 26rpx;
+    height: 26rpx;
+}
+
 .file-menu-list {
     padding: 6rpx 0 12rpx;
     background: #FFFFFF;

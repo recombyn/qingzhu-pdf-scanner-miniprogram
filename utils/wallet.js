@@ -234,7 +234,7 @@ function promptInsufficientCoins(info) {
     return new Promise(function (resolve) {
         wx.showModal({
             title: '星币余额不足',
-            content: '本次操作需要 ' + required + ' 星币，当前余额 ' + balance + ' 星币。充值后青竹旗下小程序通用。',
+            content: '本次操作需要 ' + required + ' 星币，当前余额 ' + balance + ' 星币。',
             confirmText: '去充值',
             cancelText: '取消',
             success(res) {

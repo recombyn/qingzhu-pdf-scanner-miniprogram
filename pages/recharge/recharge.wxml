@@ -16,13 +16,13 @@
             <view class="balance-left">
                 <view class="balance-top">
                     <text class="balance-caption">当前星币余额</text>
-                    <text class="balance-pill">青竹通用</text>
+                    <text class="balance-pill">当前余额</text>
                 </view>
                 <view class="balance-row">
                     <text class="balance-value">{{displayBalance}}</text>
                     <text class="balance-unit">星币</text>
                 </view>
-                <text class="balance-note">{{giftBalance > 0 ? ('通用充值 ' + paidBalance + ' · 本应用赠送 ' + giftBalance) : '1 元 = 10 星币 · 充值星币青竹通用'}}</text>
+                <text class="balance-note">{{giftBalance > 0 ? ('充值余额 ' + paidBalance + ' · 赠送余额 ' + giftBalance) : '1 元 = 10 星币'}}</text>
                 <button
                     wx:if="{{canClaimWelcomeBonus}}"
                     class="welcome-claim-btn {{claimingBonus ? 'welcome-claim-disabled' : ''}}"
@@ -68,7 +68,6 @@
                 bindtap="onRecharge"
             >{{recharging ? '正在支付…' : ('立即充值 ' + selectedPackPrice)}}</button>
 
-            <text wx:if="{{!loading && !rechargeAvailable}}" class="recharge-tip">青竹系列小程序星币通用</text>
         </view>
 
         <view class="section-card">
@@ -95,19 +94,16 @@
                     <text class="ledger-delta {{item.delta > 0 ? 'ledger-delta-plus' : 'ledger-delta-minus'}}">{{item.deltaText}}</text>
                 </view>
             </view>
-            <view wx:else class="ledger-empty">暂无星币变动记录</view>
+            <view wx:else class="ledger-empty">
+                <image class="ledger-empty-illustration" src="/assets/images/empty-ledger.png" mode="aspectFit"></image>
+                <text class="ledger-empty-text">暂无星币变动记录</text>
+            </view>
         </view>
 
         <view class="rules-box">
             <text class="rules-title">星币使用说明</text>
             <text class="rules-item">1. 1 元 = 10 星币，常规格式转换 2 星币/次，OCR 与 CAD 转换 5 星币/次，基础文档扫描与合并免费。</text>
-            <view class="rules-item">
-                <text>2. 使用同一微信账号登录时，充值星币仅在</text>
-                <text class="rules-link" data-app="id-photo" bindtap="onOpenMiniApp">青竹证件照生成器</text>
-                <text>和</text>
-                <text class="rules-link" data-app="pdf" bindtap="onOpenMiniApp">青竹PDF转换助手</text>
-                <text>之间通用。赠送星币仅限在领取时所在的小程序内使用，消费时优先扣除。</text>
-            </view>
+            <text class="rules-item">2. 赠送星币领取后自动到账，消费时优先扣除。</text>
             <text class="rules-item">3. 云端转换失败时，本次扣除的星币会自动全额退回原账户。</text>
             <text class="rules-item">4. 充值成功后不支持退款或提现，请按需充值。</text>
         </view>

@@ -1,5 +1,6 @@
 const auth = require('../../utils/auth');
 const wallet = require('../../utils/wallet');
+const loginFlow = require('../../utils/login-flow');
 
 const { openMiniApp } = require('../../utils/mini-apps');
 
@@ -166,7 +167,7 @@ Page({
                 if (giftDelta !== 0 && paidDelta !== 0) {
                     const gSign = giftDelta > 0 ? '+' : '';
                     const pSign = paidDelta > 0 ? '+' : '';
-                    splitText = '赠 ' + gSign + giftDelta + ' / 通用 ' + pSign + paidDelta;
+                    splitText = '赠 ' + gSign + giftDelta + ' / 充值 ' + pSign + paidDelta;
                 }
                 return {
                     id: item.id,
@@ -196,6 +197,12 @@ Page({
             });
             this.animateBalance(nextBalance, startVal);
         } catch (error) {
+            if (error && error.statusCode === 401) {
+                this.setData({ loading: false });
+                await auth.signOut();
+                loginFlow.redirectToLogin({ type: 'page', url: '/pages/recharge/recharge' });
+                return;
+            }
             const cached = auth.getCachedUser();
             const fallbackBalance = Number(cached && cached.starCoins || 0);
             this.setData({
@@ -267,6 +274,11 @@ Page({
             });
             await this.loadWallet();
         } catch (error) {
+            if (error && error.statusCode === 401) {
+                await auth.signOut();
+                loginFlow.redirectToLogin({ type: 'page', url: '/pages/recharge/recharge' });
+                return;
+            }
             if (!error || !error.cancelled) {
                 wx.showToast({ title: error && error.message || '充值失败，请重试', icon: 'none' });
             }
@@ -283,7 +295,7 @@ Page({
             }
         }
         return {
-            title: '送你 10 青竹星币！新用户免费领，青竹系列小程序通用',
+            title: '送你 10 青竹星币！新用户免费领',
             path: '/pages/home/home?promo=welcome',
             imageUrl: '/assets/images/share-star-coin-promo.jpg',
         };

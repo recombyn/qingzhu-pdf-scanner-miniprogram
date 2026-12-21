@@ -41,7 +41,7 @@ function formatRow(item) {
     if (giftDelta !== 0 && paidDelta !== 0) {
         const gSign = giftDelta > 0 ? '+' : '';
         const pSign = paidDelta > 0 ? '+' : '';
-        splitText = '赠 ' + gSign + giftDelta + ' / 通用 ' + pSign + paidDelta;
+        splitText = '赠 ' + gSign + giftDelta + ' / 充值 ' + pSign + paidDelta;
     }
     return {
         id: item.id,
@@ -225,7 +225,7 @@ Page({
 
             const stats = [
                 { label: '当前总余额', val: meta.balance + ' 星币' },
-                { label: '通用充值 / 本应用赠币', val: meta.paidBalance + ' / ' + meta.giftBalance },
+                { label: '充值余额 / 赠送余额', val: meta.paidBalance + ' / ' + meta.giftBalance },
                 { label: '累计充值', val: '+' + meta.totalRecharged + ' 星币' },
                 { label: '累计消费', val: '-' + meta.totalSpent + ' 星币' },
             ];
@@ -294,7 +294,7 @@ Page({
 
             ctx.fillStyle = row.isGift ? '#D17A0E' : '#5F7167';
             ctx.textAlign = 'center';
-            ctx.fillText(row.isGift ? '赠' : '通用', cols[3].x + cols[3].w / 2, cy);
+            ctx.fillText(row.isGift ? '赠' : '充值', cols[3].x + cols[3].w / 2, cy);
 
             ctx.fillStyle = row.delta > 0 ? '#2F9E66' : '#2C3D34';
             ctx.font = 'bold 22px sans-serif';

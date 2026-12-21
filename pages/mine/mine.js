@@ -2,10 +2,10 @@ const auth = require('../../utils/auth');
 const loginFlow = require('../../utils/login-flow');
 const wallet = require('../../utils/wallet');
 const DEFAULT_AVATAR = '/assets/images/default-avatar.png';
-const DEFAULT_NAME = '青竹用户1000';
 
-function defaultUserName() {
-    return DEFAULT_NAME;
+function defaultUserName(user) {
+    const id = String(user && user.id || '').trim();
+    return '青竹用户' + (/^\d+$/.test(id) ? id.padStart(4, '0').slice(-4) : '');
 }
 
 const initialUser = auth.getCachedUser();
@@ -18,14 +18,14 @@ Page({
         loggingIn: false,
         loggingOut: false,
         userId: initialUser && initialUser.id || '',
-        displayName: initialUser && initialUser.name || defaultUserName(),
+        displayName: initialUser && initialUser.name || defaultUserName(initialUser),
         avatarUrl: initialUser && initialUser.avatarData || DEFAULT_AVATAR,
         starCoins: initialUser ? Number(initialUser.starCoins || 0) : 0,
         canClaimWelcomeBonus: initialUser ? Boolean(initialUser.canClaimWelcomeBonus) : false,
         welcomeBonusCoins: initialUser ? Number(initialUser.welcomeBonusCoins || 10) : 10,
         claimingBonus: false,
         promoModalVisible: false,
-        draftName: defaultUserName(),
+        draftName: defaultUserName(initialUser),
         draftAvatarUrl: DEFAULT_AVATAR,
         profileSetupVisible: false,
         initialProfileSetup: false,
@@ -41,7 +41,7 @@ Page({
         this.setData({
             authState: cachedUser ? 'signed-in' : 'signed-out',
             userId: cachedUser && cachedUser.id || '',
-            displayName: cachedUser && cachedUser.name || defaultUserName(),
+            displayName: cachedUser && cachedUser.name || defaultUserName(cachedUser),
             avatarUrl: cachedUser && cachedUser.avatarData || DEFAULT_AVATAR,
             starCoins: cachedUser ? Number(cachedUser.starCoins || 0) : 0,
             canClaimWelcomeBonus: cachedUser ? Boolean(cachedUser.canClaimWelcomeBonus) : false,
@@ -65,7 +65,7 @@ Page({
         this.setData({
             authState: signedIn ? 'signed-in' : 'signed-out',
             userId: profile.id || '',
-            displayName: profile.name || defaultUserName(),
+            displayName: profile.name || defaultUserName(profile),
             avatarUrl: profile.avatarData || DEFAULT_AVATAR,
             starCoins: signedIn ? Number(profile.starCoins || 0) : 0,
             canClaimWelcomeBonus: signedIn ? Boolean(profile.canClaimWelcomeBonus) : false,
@@ -106,7 +106,7 @@ Page({
             return;
         }
         const profile = response.data.user || {};
-        const draftName = profile.name || defaultUserName();
+        const draftName = profile.name || defaultUserName(profile);
         this.draftNameValue = draftName;
         this.setData({
             authState: 'profile-pending',
@@ -179,7 +179,7 @@ Page({
         const draftName = this.draftNameValue !== undefined
             ? this.draftNameValue
             : this.data.draftName;
-        const name = String(draftName || '').trim() || defaultUserName();
+        const name = String(draftName || '').trim() || defaultUserName(this.data);
         const avatarUrl = this.data.draftAvatarUrl || DEFAULT_AVATAR;
         wx.showLoading({ title: '保存中', mask: true });
         const response = await auth.updateProfile({ name, avatarUrl });
@@ -339,7 +339,7 @@ Page({
                 app.globalData.pendingShareClaim = { startedAt: Date.now() };
             }
             return {
-                title: '送你 10 青竹星币！新用户免费领，青竹系列小程序通用',
+                title: '送你 10 青竹星币！新用户免费领',
                 path: '/pages/home/home?promo=welcome',
                 imageUrl: '/assets/images/share-star-coin-promo.jpg',
             };

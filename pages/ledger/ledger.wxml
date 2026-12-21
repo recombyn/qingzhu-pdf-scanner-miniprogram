@@ -40,7 +40,10 @@
                 </view>
             </view>
         </view>
-        <view wx:else class="list-status">暂无符合条件的星币明细</view>
+        <view wx:else class="list-status">
+            <image class="list-status-illustration" src="{{activeType === 'all' ? '/assets/images/empty-ledger.png' : '/assets/images/empty-search.png'}}" mode="aspectFit"></image>
+            <text class="list-status-title">{{activeType === 'all' ? '暂无星币明细' : '暂无符合条件的星币明细'}}</text>
+        </view>
         <template wx:if="{{loadingMore && !loading}}" is="ledgerSkeleton" data="{{widths: [76, 58], showBalance: true}}"/>
     </view>
 

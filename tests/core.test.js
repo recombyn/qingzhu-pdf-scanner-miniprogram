@@ -52,6 +52,8 @@ test('home follows the full-bleed white brand hero + dual primary cards + 4x2 ho
     assert.match(markup, /class="hot-grid"/);
     assert.doesNotMatch(markup, /class="hot-icon-wrap"/);
     assert.match(markup, /最近文件/);
+    assert.match(markup, /wx:if="\{\{recentLoading\}\}" class="recent-skeleton"/);
+    assert.match(markup, /wx:if="\{\{!recentLoading && hasMoreRecentFiles\}\}"/);
     assert.match(markup, /class="recent-sheet-mask"/);
     assert.match(markup, /class="recent-sheet-icon" src="\/assets\/icons\/action-open\.svg"/);
     assert.match(markup, /bindtap="onRecentActionEdit">[\s\S]*?>编辑<\/text>/);
@@ -66,6 +68,11 @@ test('home follows the full-bleed white brand hero + dual primary cards + 4x2 ho
     assert.match(styles, /\.hot-pager\s*\{[^}]*background:\s*#F4FAF7;/);
     assert.doesNotMatch(styles, /\.hot-pager\s*\{[^}]*background:\s*#F1F5FC;/);
     assert.match(script, /RECENT_LIMIT = 10/);
+    assert.match(script, /if \(!auth\.isSignedIn\(\)\) \{\s*this\.setData\(\{ recentFiles: \[\]/s);
+    assert.match(script, /this\.setData\(\{ recentLoading: true/);
+    assert.match(styles, /@keyframes recent-skeleton-shimmer/);
+    assert.match(script, /localRecords\.length > localRows\.length/);
+    assert.match(script, /totalCloudFiles > cloudRows\.length/);
     assert.match(script, /\/pages\/tools\/tools/);
     assert.doesNotMatch(script, /\/pages\/capture\/capture/);
     assert.match(script, /\.\.\.toolSourceSheet/);
@@ -503,10 +510,24 @@ test('editor provides document preview, dark 8-handle crop editor, 5 filters and
     assert.match(markup, /class="edit-swiper"/);
     assert.match(markup, /wx:for="{{editImages}}"/);
     assert.equal(require('../utils/pdf-tool-registry').getTool('print'), null);
-    for (const handler of ['onOpenCollageSheet', 'onAddBlankPage', 'onOpenStampSheet', 'onEnterEditMode',
-        'onObjectStart', 'onObjectMove', 'onObjectEnd', 'onObjectCancel']) {
+    for (const handler of ['onOpenCollageSheet', 'onOpenStampSheet', 'onEnterMoreImageEdit',
+        'onOpenTextEditMode', 'onAddText', 'onTextFontTap', 'onTextColorTap', 'onTextSizeTap',
+        'onDeleteSelectedText', 'onFinishTextEdit', 'onOpenLayoutSheet', 'onOpenConvertSheet', 'onOpenMoreSheet',
+        'onObjectStart', 'onObjectMove', 'onObjectEnd', 'onObjectCancel', 'onDeselectSelection']) {
         assert.ok(markup.includes('="' + handler + '"'), handler);
     }
+    assert.match(markup, /catchtap="onDeselectSelection"/);
+    assert.match(markup, /\) \? 'onSelectCanvasItem' : 'onTapBlankSheet'/);
+    assert.match(markup, /textEditMode \? 'onSelectText' : 'onTapBlankSheet'/);
+    assert.match(markup, /页面尺寸/);
+    assert.match(markup, /PDF转换/);
+    assert.match(markup, /class="preview-dock-row main-dock-row"/);
+    assert.doesNotMatch(markup, /<scroll-view class="preview-dock-scroll" scroll-x/);
+    assert.match(styles, /\.main-dock-row \.dock-tool-item\s*\{[^}]*flex:\s*1;/s);
+    assert.match(markup, /sheet-text/);
+    assert.match(markup, /external-pdf-card/);
+    assert.match(script, /computePlacedTextsBySheet/);
+    assert.match(script, /addTextOverlay/);
     assert.doesNotMatch(markup, /collage-dock-bar|collage-dock-done/);
     assert.match(styles, /\.collage-dock\s*\{[^}]*position:\s*absolute;[^}]*background:\s*rgba\(0, 0, 0, 0\.8\);/);
     assert.deepEqual(require('../utils/scan-pages').LAYOUT_MODES.map(m => m.key), ['source', 'a4', 'a3', 'a5']);
@@ -528,20 +549,19 @@ test('editor provides document preview, dark 8-handle crop editor, 5 filters and
     assert.match(markup, /左转90°/);
     assert.match(markup, /右转90°/);
     assert.match(markup, /onSaveEditPage/);
-    assert.match(markup, /processing-mask/);
-    assert.match(markup, /onCancelProcessing/);
+    assert.doesNotMatch(markup, /processing-mask|onCancelProcessing/);
+    assert.match(script, /wx\.showLoading/);
     assert.match(styles, /\.crop-handle/);
     assert.match(styles, /\.crop-pill/);
-    assert.doesNotMatch(markup, /class="grid-page-thumb" style=/);
-    assert.match(markup, /class="grid-page-sheet" style="\{\{item\.gridStyle\}\}"/);
-    assert.match(styles, /\.grid-page-thumb\s*\{[^}]*height:\s*420rpx/);
+    assert.doesNotMatch(markup, /grid-stage|grid-page-thumb|grid-page-sheet|paper-add-bar/);
+    assert.doesNotMatch(markup, /图片边距|添加空白页|页面管理|margin-panel/);
     assert.match(script, /wallet\.ensureSufficientCoins/);
     assert.match(script, /scanPages\.processPages/);
     assert.match(script, /pdfClient\.convertMany/);
     assert.match(script, /filesStore\.addFile/);
 });
 
-test('editor processing uses a single full-screen mask without a dialog or crop handles', () => {
+test('editor processing uses the native WeChat loading box instead of a custom mask', () => {
     const markup = read('pages/editor/editor.wxml');
     const styles = read('pages/editor/editor.wxss');
     const mask = styles.match(/\.processing-mask\s*\{([^}]+)\}/)[1];
@@ -553,7 +573,10 @@ test('editor processing uses a single full-screen mask without a dialog or crop 
     assert.match(mask, /align-items:\s*center/);
     assert.doesNotMatch(markup + styles, /processing-box/);
     assert.match(markup, /wx:if="{{!processing}}" class="crop-overlay"/);
-    assert.match(markup, /class="processing-cancel" catchtap="onCancelProcessing"/);
+    const script = read('pages/editor/editor.js');
+    assert.match(script, /wx\.showLoading/);
+    assert.match(script, /wx\.hideLoading/);
+    assert.doesNotMatch(markup, /processing-cancel/);
 });
 
 test('continuous preview tracks the visible sheet and supports scan additions and margin drafts', async (t) => {
@@ -832,20 +855,23 @@ test('files page matches Qingzhu ID photo 5-day cloud retention orders pattern',
 
 test('file cards open documents and share files from the more sheet using WeChat', async t => {
     const orderApi = require('../utils/order-api');
-    const original = { wx: global.wx, Page: global.Page, download: orderApi.downloadFile };
+    const original = { wx: global.wx, Page: global.Page, download: orderApi.downloadFile, getApp: global.getApp };
     let page;
     const calls = [];
     t.after(() => {
         global.wx = original.wx;
         global.Page = original.Page;
+        global.getApp = original.getApp;
         orderApi.downloadFile = original.download;
     });
     global.Page = definition => { page = definition; };
     require('../pages/files/files');
     page.setData = data => Object.assign(page.data, data);
     orderApi.downloadFile = async url => url;
+    global.getApp = () => ({ globalData: {} });
     global.wx = {
         showLoading() {}, hideLoading() {},
+        navigateTo(options) { calls.push(['editor', options.url]); },
         getFileSystemManager: () => ({ unlink() {} }),
         openDocument(opts) { calls.push(['open', opts.filePath]); opts.complete(); },
         shareFileMessage(opts) { calls.push(['file', opts.fileName]); opts.complete(); },
@@ -862,7 +888,8 @@ test('file cards open documents and share files from the more sheet using WeChat
         files.push({ id: 'file-' + (i + 1), filename: i + '.jpg', url: i + '.jpg', extension: 'jpg' });
     }
     await page.handleFile(files[6], true);
-    assert.deepEqual(calls, [['open', 'one.pdf'], ['file', '扫描.pdf'], ['image', '6.jpg']]);
+    assert.match(calls[0][1], /^\/pages\/editor\/editor\?mode=pdf/);
+    assert.deepEqual(calls.slice(1), [['file', '扫描.pdf'], ['image', '6.jpg']]);
     assert.equal(page.data.busy, false);
 });
 
@@ -1030,6 +1057,7 @@ test('Mine and Settings pages match Qingzhu ID photo login, profile setup sheet 
     const appConfig = require('../utils/config');
 
     assert.match(mineMarkup, /点击登录/);
+    assert.doesNotMatch(mineMarkup, /getPhoneNumber|onGetPhoneNumber|短信验证码|onSendSmsCode|onSmsLogin/);
     assert.match(mineMarkup, /profile-setup-sheet/);
     assert.match(mineMarkup, /open-type="chooseAvatar"/);
     assert.match(mineMarkup, /type="nickname"/);
@@ -1040,6 +1068,11 @@ test('Mine and Settings pages match Qingzhu ID photo login, profile setup sheet 
     assert.match(mineStyles, /\.menu-card\s*\{[^}]*border-radius:\s*0;/);
     assert.match(mineStyles, /\.logout-bar\s*\{/);
     assert.match(mineScript, /auth\.loginWithWechat/);
+    assert.doesNotMatch(mineScript, /青竹用户1000/);
+    assert.match(mineScript, /function defaultUserName\(user\)/);
+    assert.match(mineScript, /slice\(-4\)/);
+    assert.match(read('utils/profile.js'), /function openSession\(code\)/);
+    assert.doesNotMatch(mineScript, /loginWithPhone|loginWithSmsCode|sendSmsCode|onGetPhoneNumber/);
     assert.match(mineScript, /auth\.updateProfile/);
     assert.match(mineScript, /onLogout/);
     assert.doesNotMatch(settingsMarkup, /退出登录/);
@@ -1073,7 +1106,107 @@ test('PDF tools page routes all conversion and PDF operations exclusively throug
     assert.match(script, /convertQueue\.enqueue/);
     assert.match(script, /notifySubscribed/);
     assert.match(script, /async:\s*true/);
-    assert.doesNotMatch(script, /wx\.showLoading/);
+    assert.match(script, /wx\.showLoading/);
+    assert.match(script, /PENDING_SUBMIT_DELAY_MS = 5000/);
+    assert.match(script, /wx\.showLoading\(\{ title: '加载中', mask: false \}\)/);
+    assert.match(script, /submitPendingCloudConversion/);
+    assert.match(script, /onHide\(\)\s*\{[^}]*submitPendingCloudConversion/s);
+    assert.match(script, /onUnload\(\)\s*\{[^}]*submitPendingCloudConversion/s);
+    assert.doesNotMatch(script, /requestNotifyPermission|已提交云端转换/);
+});
+
+test('PDF tool stays on the current page and submits silently on exit or after five seconds', async t => {
+    const auth = require('../utils/auth');
+    const wallet = require('../utils/wallet');
+    const toolOptions = require('../utils/pdf-tool-options');
+    const queue = require('../utils/convert-queue');
+    const pagePath = require.resolve('../pages/pdf/pdf');
+    const originalModule = require.cache[pagePath];
+    const original = {
+        wx: global.wx,
+        Page: global.Page,
+        requireLogin: auth.requireLogin,
+        classifyPdfMode: wallet.classifyPdfMode,
+        buildConvertParams: toolOptions.buildConvertParams,
+        enqueue: queue.enqueue,
+    };
+    let page;
+    const enqueued = [];
+    const toasts = [];
+    let loadingShown = 0;
+    let loadingHidden = 0;
+    let loadingOptions;
+    t.after(() => {
+        global.wx = original.wx;
+        global.Page = original.Page;
+        auth.requireLogin = original.requireLogin;
+        wallet.classifyPdfMode = original.classifyPdfMode;
+        toolOptions.buildConvertParams = original.buildConvertParams;
+        queue.enqueue = original.enqueue;
+        if (originalModule) require.cache[pagePath] = originalModule;
+        else delete require.cache[pagePath];
+    });
+    global.wx = {
+        showLoading(options) { loadingShown += 1; loadingOptions = options; },
+        hideLoading() { loadingHidden += 1; },
+        showToast(options) { toasts.push(options.title); },
+    };
+    global.Page = definition => {
+        page = { ...definition, data: JSON.parse(JSON.stringify(definition.data)) };
+        page.setData = patch => Object.assign(page.data, patch);
+    };
+    auth.requireLogin = async () => {};
+    wallet.classifyPdfMode = () => ({ coins: 0, operation: 'compress' });
+    toolOptions.buildConvertParams = () => ({ outputFormat: 'pdf', duhuiOptions: {} });
+    queue.enqueue = spec => {
+        enqueued.push(spec);
+        return { task: { id: 'task-1' }, promise: Promise.resolve() };
+    };
+    delete require.cache[pagePath];
+    require(pagePath);
+    page.setData({
+        mode: 'compress',
+        multiFile: false,
+        sourceFormat: 'PDF',
+        selectedFile: { id: 'file-1', name: '合同.pdf', path: 'contract.pdf' },
+        files: [],
+        title: 'PDF压缩',
+        optionValues: {},
+    });
+
+    await page.onRun();
+    assert.equal(enqueued.length, 0);
+    assert.equal(loadingShown, 1);
+    assert.equal(loadingOptions.mask, false);
+    assert.equal(toasts.length, 0);
+    assert.equal(page.data.busy, true);
+    assert.ok(page.pendingCloudTask);
+    assert.ok(page.pendingSubmitTimer);
+
+    page.onHide();
+    assert.equal(enqueued.length, 1);
+    assert.equal(enqueued[0].mode, 'compress');
+    assert.equal(loadingHidden, 1);
+    assert.equal(toasts.length, 0);
+    assert.equal(page.data.busy, false);
+    assert.equal(page.pendingSubmitTimer, null);
+
+    enqueued.length = 0;
+    page.setData({
+        busy: false,
+        selectedFile: { id: 'file-1', name: '合同.pdf', path: 'contract.pdf' },
+        files: [],
+    });
+    await page.onRun();
+    assert.equal(enqueued.length, 0);
+    assert.ok(page.pendingSubmitTimer);
+    page.submitPendingCloudConversion();
+    assert.equal(enqueued.length, 1);
+    assert.equal(loadingHidden, 2);
+    assert.equal(toasts.length, 0);
+
+    page.onUnload();
+    assert.equal(enqueued.length, 1);
 });
 
 test('background conversion queue allows leaving the page, updates tab badge, and notifies on completion', async (t) => {
@@ -1346,4 +1479,27 @@ test('pdf tool option schemas build verified Duhui options and validate inputs a
     // 服务端 normalizeDuhuiOptions 对 CAD 补齐 1- 且过滤未知参数
     const normalizedCad = normalizeDuhuiOptions({ bogusField: 123 }, 'dxf', 'pdf');
     assert.deepEqual(normalizedCad, { pageRanges: '1-' });
+});
+
+test('editor text colors support custom hex input and page eyedropper sampling', () => {
+    const editorJs = read('pages/editor/editor.js');
+    const editorWxml = read('pages/editor/editor.wxml');
+    const editorWxss = read('pages/editor/editor.wxss');
+    const scanPages = read('utils/scan-pages.js');
+
+    assert.match(editorJs, /function normalizeHexColor\(value\)/);
+    assert.match(editorJs, /editable:\s*true/);
+    assert.match(editorJs, /placeholderText:\s*'输入 #RRGGBB 或 #RGB'/);
+    assert.match(editorJs, /sampleSheetColor\(/);
+    assert.match(editorJs, /eyedropperTarget/);
+    assert.match(editorWxml, /bindtap="onOpenCustomTextColor"/);
+    assert.match(editorWxml, /bindtap="onStartEyedropper"/);
+    assert.match(editorWxml, /catchtap="onEyedropperTap"/);
+    assert.match(editorWxml, /点击预览页任意位置吸取颜色/);
+    assert.match(editorWxss, /\.eyedropper-layer\s*\{/);
+    assert.match(editorWxss, /\.eyedropper-hint\s*\{/);
+    assert.match(scanPages, /drawStampOverlay\(canvas, stamp, width, height\)/);
+    assert.match(scanPages, /drawTextOverlay\(canvas, textItem, width, height\)/);
+    assert.ok(fs.existsSync(path.join(root, 'assets/icons/editor-pipette.svg')));
+    assert.ok(fs.existsSync(path.join(root, 'assets/icons/editor-color-grid.svg')));
 });

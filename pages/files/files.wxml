@@ -95,7 +95,7 @@
         <view class="file-menu-sheet" catchtap="onNoop">
             <view class="file-menu-header">
                 <text class="file-menu-title">更多操作</text>
-                <view class="file-menu-close" bindtap="onCloseFileMenu" aria-role="button" aria-label="关闭">×</view>
+                <view class="file-menu-close" bindtap="onCloseFileMenu" aria-role="button" aria-label="关闭"><image class="file-menu-close-icon" src="/assets/icons/sheet-close.svg" mode="aspectFit"></image></view>
             </view>
             <view class="file-menu-list">
                 <view wx:if="{{fileMenuScanned}}" class="file-menu-row" hover-class="file-menu-row-hover" data-action="edit" bindtap="onFileMenuAction">

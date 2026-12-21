@@ -114,6 +114,25 @@ test('taps rotate in quarter turns, cancelled drags restore the original style',
     assert.equal(editor.data.dragSheet, -1);
 });
 
+test('blank taps and object background taps clear text, stamp and collage selections', t => {
+    const editor = editorPage(t);
+    editor.setData({ selectedCanvasItem: 0, selectedStampUid: 'stamp-1', selectedTextUid: 'text-1' });
+    editor.onDeselectSelection(event({ sheet: 0 }));
+    assert.equal(editor.data.selectedCanvasItem, -1);
+    assert.equal(editor.data.selectedStampUid, '');
+    assert.equal(editor.data.selectedTextUid, '');
+
+    editor.onSelectCanvasItem(event({ index: 0, sheet: 0 }));
+    assert.equal(editor.data.selectedCanvasItem, 0);
+    editor.onDeselectSelection(event({ sheet: 0 }));
+    assert.equal(editor.data.selectedCanvasItem, -1);
+
+    editor.onSelectCanvasItem(event({ index: 0, sheet: 0 }));
+    editor.suppressObjectTapUntil = Date.now() + 500;
+    editor.onDeselectSelection(event({ sheet: 0 }));
+    assert.equal(editor.data.selectedCanvasItem, 0);
+});
+
 test('both watermark and signature move between sheets, preserving rotation and size', t => {
     const editor = editorPage(t);
     for (const kind of ['watermark', 'signature']) {

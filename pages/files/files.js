@@ -377,6 +377,15 @@ Page({
         if (!file || this.data.busy) return;
         const ext = String(file.extension || '').toLowerCase();
         const image = fileFilter.IMAGE_EXTENSIONS.includes(ext);
+        if (!share && ext === 'pdf') {
+            this.setData({ busy: true });
+            try {
+                await fileEditor.openPdfFile(file);
+            } finally {
+                this.setData({ busy: false });
+            }
+            return;
+        }
         if (!share && image) {
             wx.previewImage({ current: file.url, urls: [file.url] });
             return;

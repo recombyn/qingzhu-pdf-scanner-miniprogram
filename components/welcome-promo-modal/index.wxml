@@ -52,7 +52,7 @@
                 </block>
 
                 <block wx:else>
-                    <text class="promo-note">{{justClaimed ? '赠送星币已到账（仅限本应用，消费优先扣除）' : '每个青竹小程序限领一次 · 充值星币全平台通用'}}</text>
+                    <text class="promo-note">{{justClaimed ? '赠送星币已到账，消费时优先扣除' : '新用户可领取一次赠送星币'}}</text>
                     <button class="promo-primary-btn" open-type="share" data-share="promo">邀请好友</button>
                     <view class="promo-link-row" bindtap="onOpenRecharge">
                         <text class="promo-link-text">前往星币充值页</text>

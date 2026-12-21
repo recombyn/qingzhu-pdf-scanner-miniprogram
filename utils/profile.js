@@ -36,6 +36,7 @@ function request(method, path, data, authToken) {
         const error = new Error(payload.message || '用户资料服务暂时不可用');
         error.statusCode = Number(result && result.statusCode) || 500;
         error.code = payload.code || '';
+        error.retryAfterSeconds = Number(payload.retryAfterSeconds || 0);
         throw error;
     }).catch(function (error) {
         if (error && error.statusCode) throw error;

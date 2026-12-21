@@ -46,4 +46,40 @@ async function openScannedFile(file) {
     return false;
 }
 
-module.exports = { openScannedFile };
+async function openPdfFile(file) {
+    if (!file) return false;
+    const filename = String(file.filename || file.name || '');
+    const project = scanProjects.findProject(filename);
+    if (project && Array.isArray(project.pages) && project.pages.length) {
+        const title = project.docTitle || filename.replace(/\.[a-z0-9]+$/i, '');
+        return openProject(project.pages.map(function (page) { return page.path; }), title);
+    }
+    let path = file.localPath || '';
+    if (!path && file.url) {
+        wx.showLoading({ title: '正在打开 PDF', mask: true });
+        try {
+            path = await orderApi.downloadFile(file.url, filename || 'document.pdf');
+        } catch (error) {
+            wx.hideLoading();
+            wx.showToast({ title: error.message || '文件下载失败', icon: 'none' });
+            return false;
+        }
+        wx.hideLoading();
+    }
+    if (!path) return false;
+    const app = appInstance();
+    if (!app || !app.globalData) return false;
+    app.globalData.pendingPdf = {
+        name: filename || '文档.pdf',
+        path,
+        size: Number(file.size || 0),
+    };
+    const title = (filename || 'PDF 文档').replace(/\.pdf$/i, '');
+    wx.navigateTo({
+        url: '/pages/editor/editor?mode=pdf&title=' + encodeURIComponent(title),
+        fail() { wx.showToast({ title: '无法打开编辑器', icon: 'none' }); },
+    });
+    return true;
+}
+
+module.exports = { openScannedFile, openPdfFile };

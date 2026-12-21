@@ -295,6 +295,61 @@
     margin-top: 14rpx;
 }
 
+.recent-skeleton {
+    margin-top: 14rpx;
+}
+
+.recent-skeleton-row {
+    display: flex;
+    align-items: center;
+    padding: 22rpx 0;
+    border-bottom: 1rpx solid #F0F4F2;
+}
+
+.recent-skeleton-row:last-child {
+    border-bottom: 0;
+}
+
+.recent-skeleton-block {
+    overflow: hidden;
+    background: linear-gradient(90deg, #E9F0EC 25%, #F6FAF8 37%, #E9F0EC 63%);
+    background-size: 400% 100%;
+    animation: recent-skeleton-shimmer 1.3s ease infinite;
+}
+
+.recent-skeleton-icon {
+    width: 48rpx;
+    height: 48rpx;
+    flex: none;
+    border-radius: 10rpx;
+}
+
+.recent-skeleton-copy {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    gap: 10rpx;
+    margin-left: 20rpx;
+}
+
+.recent-skeleton-name {
+    width: 58%;
+    height: 26rpx;
+    border-radius: 6rpx;
+}
+
+.recent-skeleton-meta {
+    width: 36%;
+    height: 20rpx;
+    border-radius: 6rpx;
+}
+
+@keyframes recent-skeleton-shimmer {
+    0% { background-position: 100% 0; }
+    100% { background-position: 0 0; }
+}
+
 .recent-row {
     display: flex;
     align-items: center;

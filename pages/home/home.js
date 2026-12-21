@@ -84,6 +84,9 @@ Page({
         hotToolPages: buildHotToolPages(),
         hotPageIndex: 0,
         recentFiles: [],
+        hasMoreRecentFiles: false,
+        recentLoading: auth.isSignedIn(),
+        recentSkeletonRows: [1, 2, 3, 4],
         recentSheetVisible: false,
         activeRecentFile: null,
         openingRecent: false,
@@ -162,7 +165,13 @@ Page({
 
     async loadRecentFiles() {
         const version = this.recentVersion = (this.recentVersion || 0) + 1;
-        const localRows = filesStore.readFiles().slice(0, RECENT_LIMIT).map(function (item) {
+        if (!auth.isSignedIn()) {
+            this.setData({ recentFiles: [], hasMoreRecentFiles: false, recentLoading: false });
+            return;
+        }
+        this.setData({ recentLoading: true, hasMoreRecentFiles: false });
+        const localRecords = filesStore.readFiles();
+        const localRows = localRecords.slice(0, RECENT_LIMIT).map(function (item) {
             const ext = fileFilter.getExtension(item.name, item.type || 'pdf');
             const sizeText = formatSize(item.size);
             const dateText = formatDate(item.createdAt);
@@ -180,17 +189,18 @@ Page({
                 toolKey: tool && item.category !== '文档扫描' ? tool.key : '',
             };
         });
-        if (!auth.isSignedIn()) {
-            this.setData({ recentFiles: localRows });
-            return;
-        }
+        const localHasMore = localRecords.length > localRows.length;
         try {
             const result = await orderApi.listOrders();
             if (this.recentVersion !== version) return;
             const cloudRows = [];
+            let totalCloudFiles = 0;
             (result.orders || []).forEach(function (order) {
-                const first = Array.isArray(order.files) ? order.files[0] : null;
-                if (!first || cloudRows.length >= RECENT_LIMIT) return;
+                const orderFiles = Array.isArray(order.files) ? order.files : [];
+                if (!orderFiles.length) return;
+                totalCloudFiles += orderFiles.length;
+                const first = orderFiles[0];
+                if (cloudRows.length >= RECENT_LIMIT) return;
                 const ext = fileFilter.getExtension(first.filename, 'pdf');
                 const sizeText = formatSize(first.size);
                 const dateText = formatDate(order.createdAt);
@@ -208,10 +218,14 @@ Page({
                     toolKey: tool && order.category !== '文档扫描' ? tool.key : '',
                 });
             });
-            this.setData({ recentFiles: cloudRows });
+            this.setData({
+                recentFiles: cloudRows,
+                hasMoreRecentFiles: totalCloudFiles > cloudRows.length,
+                recentLoading: false,
+            });
         } catch (error) {
             if (this.recentVersion !== version) return;
-            this.setData({ recentFiles: localRows });
+            this.setData({ recentFiles: localRows, hasMoreRecentFiles: localHasMore, recentLoading: false });
         }
     },
 
@@ -321,6 +335,11 @@ Page({
         if (!item || this.data.openingRecent) return;
         const ext = String(item.extension || '').toLowerCase();
         const isImage = fileFilter.IMAGE_EXTENSIONS.includes(ext);
+        if (ext === 'pdf') {
+            this.setData({ openingRecent: false });
+            await fileEditor.openPdfFile(item);
+            return;
+        }
         try {
             const resolved = await this.resolveRecentFilePath(item, '正在准备分享');
             const cleanup = () => {
@@ -379,7 +398,7 @@ Page({
                 app.globalData.pendingShareClaim = { startedAt: Date.now() };
             }
             return {
-                title: '送你 10 青竹星币！新用户免费领，青竹系列小程序通用',
+                title: '送你 10 青竹星币！新用户免费领',
                 path: '/pages/home/home?promo=welcome',
                 imageUrl: '/assets/images/share-star-coin-promo.jpg',
             };

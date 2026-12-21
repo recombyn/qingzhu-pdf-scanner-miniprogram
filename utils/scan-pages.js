@@ -647,7 +647,116 @@ async function drawStampOverlay(canvas, stamp, sheetW, sheetH) {
     context.restore();
 }
 
-async function processPages(pages, sheets, onProgress, shouldCancel, stampsBySheet) {
+function textFontFamily(fontKey) {
+    if (fontKey === 'song') return '"Songti SC", "SimSun", serif';
+    if (fontKey === 'kai') return '"Kaiti SC", "KaiTi", serif';
+    if (fontKey === 'hei') return '"PingFang SC", "Microsoft YaHei", sans-serif';
+    return 'sans-serif';
+}
+
+function wrapTextLines(context, text, maxWidth) {
+    const lines = [];
+    String(text || '').split(/\r?\n/).forEach(function (paragraph) {
+        if (!paragraph) {
+            lines.push('');
+            return;
+        }
+        let line = '';
+        Array.from(paragraph).forEach(function (char) {
+            const candidate = line + char;
+            if (line && context.measureText(candidate).width > maxWidth) {
+                lines.push(line);
+                line = char;
+            } else {
+                line = candidate;
+            }
+        });
+        if (line) lines.push(line);
+    });
+    return lines.length ? lines : [''];
+}
+
+function drawTextOverlay(canvas, item, sheetW, sheetH) {
+    if (!item || !item.text) return;
+    const context = canvas.getContext('2d');
+    const fontSize = Math.max(12, Math.round(sheetH * (Number(item.fontSize) || 5.5) / 100));
+    const boxW = Math.max(1, (Number(item.wPct || 50) / 100) * sheetW);
+    const boxH = Math.max(1, (Number(item.hPct || 8) / 100) * sheetH);
+    const x = (Number(item.xPct || 25) / 100) * sheetW;
+    const y = (Number(item.yPct || 70) / 100) * sheetH;
+    context.save();
+    context.translate(x + boxW / 2, y + boxH / 2);
+    context.rotate(Number(item.angle || 0) * Math.PI / 180);
+    if (item.background && item.background !== 'transparent') {
+        context.fillStyle = item.background;
+        context.fillRect(-boxW / 2, -boxH / 2, boxW, boxH);
+    }
+    context.font = '500 ' + fontSize + 'px ' + textFontFamily(item.fontKey);
+    context.fillStyle = item.color || '#111815';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    const lines = wrapTextLines(context, item.text, boxW * 0.96);
+    const lineHeight = fontSize * 1.25;
+    const startY = -((lines.length - 1) * lineHeight) / 2;
+    lines.forEach(function (line, index) {
+        context.fillText(line, 0, startY + index * lineHeight);
+    });
+    context.restore();
+}
+
+function colorChannelHex(value) {
+    return ('0' + Math.max(0, Math.min(255, Math.round(value))).toString(16)).slice(-2).toUpperCase();
+}
+
+async function sampleSheetColor(pages, sheet, stampsBySheet, textsBySheet, xRatio, yRatio) {
+    if (!sheet || !Array.isArray(sheet.items) || !(sheet.width > 0) || !(sheet.height > 0)) {
+        throw new Error('当前页面无法取色');
+    }
+    const ratioX = Math.max(0, Math.min(1, Number(xRatio)));
+    const ratioY = Math.max(0, Math.min(1, Number(yRatio)));
+    if (!Number.isFinite(ratioX) || !Number.isFinite(ratioY)) throw new Error('取色位置无效');
+    // 与导出一致地合成页面、签章和文字，同时限制取样画布尺寸以控制内存占用。
+    const scale = Math.min(1, 1024 / Math.max(sheet.width, sheet.height));
+    const width = Math.max(1, Math.round(sheet.width * scale));
+    const height = Math.max(1, Math.round(sheet.height * scale));
+    const canvas = whiteCanvas(width, height);
+    for (const item of sheet.items) {
+        await drawImage(canvas, pages[item.index], {
+            x: item.x * scale,
+            y: item.y * scale,
+            width: item.width * scale,
+            height: item.height * scale,
+            angle: item.angle || 0,
+        });
+    }
+    const stamps = Array.isArray(stampsBySheet) ? stampsBySheet : [];
+    for (const stamp of stamps) await drawStampOverlay(canvas, stamp, width, height);
+    const texts = Array.isArray(textsBySheet) ? textsBySheet : [];
+    for (const textItem of texts) drawTextOverlay(canvas, textItem, width, height);
+
+    const context = canvas.getContext('2d');
+    const centerX = Math.max(0, Math.min(width - 1, Math.floor(ratioX * width)));
+    const centerY = Math.max(0, Math.min(height - 1, Math.floor(ratioY * height)));
+    const left = Math.max(0, centerX - 1);
+    const top = Math.max(0, centerY - 1);
+    const sampleWidth = Math.min(width - left, 3);
+    const sampleHeight = Math.min(height - top, 3);
+    const pixels = context.getImageData(left, top, sampleWidth, sampleHeight).data;
+    let red = 0;
+    let green = 0;
+    let blue = 0;
+    let count = 0;
+    for (let offset = 0; offset < pixels.length; offset += 4) {
+        const alpha = pixels[offset + 3] / 255;
+        red += pixels[offset] * alpha + 255 * (1 - alpha);
+        green += pixels[offset + 1] * alpha + 255 * (1 - alpha);
+        blue += pixels[offset + 2] * alpha + 255 * (1 - alpha);
+        count += 1;
+    }
+    return '#' + colorChannelHex(red / count) + colorChannelHex(green / count) + colorChannelHex(blue / count);
+}
+
+async function processPages(pages, sheets, onProgress, shouldCancel, stampsBySheet, textsBySheet) {
     const output = [];
     let current = 0;
     for (let sIdx = 0; sIdx < sheets.length; sIdx += 1) {
@@ -675,6 +784,10 @@ async function processPages(pages, sheets, onProgress, shouldCancel, stampsByShe
         for (const stamp of sheetStamps) {
             await drawStampOverlay(canvas, stamp, width, height);
         }
+        const sheetTexts = Array.isArray(textsBySheet && textsBySheet[sIdx]) ? textsBySheet[sIdx] : [];
+        for (const textItem of sheetTexts) {
+            drawTextOverlay(canvas, textItem, width, height);
+        }
         output.push(await saveCanvas(canvas, width, height));
     }
     return output;
@@ -692,6 +805,7 @@ module.exports = {
     layoutPages,
     processPage,
     processPages,
+    sampleSheetColor,
     createWatermark,
     enhancePixels,
 };

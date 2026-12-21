@@ -290,10 +290,26 @@
 }
 
 .list-status {
-    padding: 72rpx 0;
+    display: flex;
+    min-height: 58vh;
+    align-items: center;
+    flex-direction: column;
+    justify-content: center;
+    padding: 24rpx 24rpx 70rpx;
+    color: #8E9B93;
+    text-align: center;
+}
+
+.list-status-illustration {
+    width: 400rpx;
+    height: 300rpx;
+}
+
+.list-status-title {
+    margin-top: 8rpx;
     color: #8E9B93;
     font-size: 25rpx;
-    text-align: center;
+    line-height: 1.5;
 }
 
 .load-footer {

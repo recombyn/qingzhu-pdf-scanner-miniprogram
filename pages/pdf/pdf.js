@@ -6,6 +6,8 @@ const pdfTools = require('../../utils/pdf-tool-registry');
 const toolOptions = require('../../utils/pdf-tool-options');
 const wallet = require('../../utils/wallet');
 
+const PENDING_SUBMIT_DELAY_MS = 5000;
+
 Page({
     ...pdfInput.picker,
     data: {
@@ -98,6 +100,27 @@ Page({
             sourceSheetVisible: options.reconvert === '1',
         });
         wx.setNavigationBarTitle({ title: tool.label });
+        if (options.prefilled === '1') {
+            const app = typeof getApp === 'function' ? getApp() : null;
+            const pending = app && app.globalData && app.globalData.pendingPdfFile;
+            if (pending && pending.path) {
+                app.globalData.pendingPdfFile = null;
+                const size = Number(pending.size || 0);
+                const file = {
+                    id: 'pdf-' + Date.now(),
+                    name: pending.name || '文档.pdf',
+                    path: pending.path,
+                    icon: '/assets/icons/doc-pdf.svg',
+                    size,
+                    sizeText: size >= 1024 ? Math.max(1, Math.round(size / 1024)) + ' KB' : Math.max(1, size) + ' B',
+                };
+                if (this.data.multiFile) {
+                    this.setData({ files: [file], awaitingFiles: false });
+                } else {
+                    this.setData({ selectedFile: file, awaitingFiles: false });
+                }
+            }
+        }
         if (awaitingFiles) {
             this.getOpenerEventChannel().once('pickedFiles', files => this.acceptFiles(files));
         }
@@ -212,6 +235,55 @@ Page({
         this.setData({ selectedFile: null });
     },
 
+    startConversionLoading() {
+        this.setData({ busy: true });
+        if (!this.nativeLoadingVisible && typeof wx.showLoading === 'function') {
+            this.nativeLoadingVisible = true;
+            wx.showLoading({ title: '加载中', mask: false });
+        }
+        this.clearConversionSubmitTimer();
+        this.pendingSubmitTimer = setTimeout(() => {
+            this.pendingSubmitTimer = null;
+            this.submitPendingCloudConversion();
+        }, PENDING_SUBMIT_DELAY_MS);
+    },
+
+    clearConversionSubmitTimer() {
+        if (!this.pendingSubmitTimer) return;
+        clearTimeout(this.pendingSubmitTimer);
+        this.pendingSubmitTimer = null;
+    },
+
+    hideConversionLoading() {
+        if (this.nativeLoadingVisible && typeof wx.hideLoading === 'function') {
+            this.nativeLoadingVisible = false;
+            wx.hideLoading();
+        }
+    },
+
+    submitPendingCloudConversion() {
+        this.clearConversionSubmitTimer();
+        const task = this.pendingCloudTask;
+        if (!task || this.cloudConversionSubmitted) return false;
+        this.cloudConversionSubmitted = true;
+        this.pendingCloudTask = null;
+        this.hideConversionLoading();
+        if (!this.unloaded) {
+            this.setData({ busy: false, files: [], selectedFile: null });
+        }
+        convertQueue.enqueue(task);
+        return true;
+    },
+
+    onHide() {
+        this.submitPendingCloudConversion();
+    },
+
+    onUnload() {
+        this.unloaded = true;
+        this.submitPendingCloudConversion();
+    },
+
     async onRun() {
         if (this.data.busy) return;
         const mode = this.data.mode;
@@ -254,8 +326,6 @@ Page({
             if (!coinCheck.ok) return;
         }
 
-        const notifySubscribed = await convertQueue.requestNotifyPermission();
-
         const title = this.data.title;
         const outputFormat = builtParams.outputFormat;
         const duhuiOptions = builtParams.duhuiOptions;
@@ -272,10 +342,10 @@ Page({
                     name: firstName,
                     title: title + ' · ' + firstName,
                     category: title,
-                            outputFormat: 'pdf',
+                    outputFormat: 'pdf',
                     duhuiOptions,
                     async: true,
-                    notifySubscribed,
+                    notifySubscribed: false,
                 });
             };
         } else if (mode === 'image-pdf') {
@@ -286,10 +356,10 @@ Page({
                     name: firstName,
                     title: title + ' · ' + filesSnapshot.length + '张图片',
                     category: title,
-                            outputFormat: 'pdf',
+                    outputFormat: 'pdf',
                     duhuiOptions,
                     async: true,
-                    notifySubscribed,
+                    notifySubscribed: false,
                 });
             };
         } else if (mode === 'image-dewarp') {
@@ -300,7 +370,7 @@ Page({
                     outputFormat,
                     duhuiOptions,
                     async: true,
-                    notifySubscribed,
+                    notifySubscribed: false,
                 });
             };
         } else {
@@ -311,29 +381,20 @@ Page({
                     outputFormat,
                     duhuiOptions,
                     async: true,
-                    notifySubscribed,
+                    notifySubscribed: false,
                 });
             };
         }
 
-        convertQueue.enqueue({
+        this.pendingCloudTask = {
             mode,
             title: title + ' · ' + sourceName,
             category: title,
             sourceName,
             outputFormat,
             runner,
-        });
-
-        this.setData({
-            busy: false,
-            files: [],
-            selectedFile: null,
-        });
-        wx.showToast({
-            title: notifySubscribed ? '已提交云端转换，完成后微信通知您' : '已提交云端转换，稍后在“文件”查看',
-            icon: 'none',
-            duration: 2400,
-        });
+        };
+        this.cloudConversionSubmitted = false;
+        this.startConversionLoading();
     },
 });
