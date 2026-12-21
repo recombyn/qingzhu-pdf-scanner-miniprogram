@@ -1,46 +1,63 @@
 const fileFilter = require('./file-filter');
+const pdfTools = require('./pdf-tool-registry');
+const pdfInput = require('./pdf-input');
+const recentTools = require('./recent-tools');
 
 module.exports = {
-    onChooseImages(action) {
-        if (this.openingImageSheet || this.data.imageSheetVisible) return;
-        this.imageAction = action;
-        this.openingImageSheet = true;
+    ...pdfInput.picker,
+
+    onToolTap(event) {
+        const action = event.currentTarget.dataset.action;
+        if (action === 'files') return wx.switchTab({ url: '/pages/files/files' });
+        const tool = pdfTools.getTool(action);
+        if (!tool || this.openingSourceSheet || this.data.sourceSheetVisible) return;
+        this.openingSourceSheet = true;
         wx.hideTabBar({
             animation: false,
             success: () => {
-                if (!this.openingImageSheet) {
+                if (!this.openingSourceSheet) {
                     wx.showTabBar({ animation: false });
                     return;
                 }
-                this.openingImageSheet = false;
-                this.setData({ imageSheetVisible: true });
+                this.openingSourceSheet = false;
+                const keys = recentTools.record(action);
+                if (this.updateRecentTools) this.updateRecentTools(keys);
+                this.setData({ ...pdfInput.inputSettings(tool), sourceSheetVisible: true });
             },
             fail: () => {
-                if (!this.openingImageSheet) return;
-                this.openingImageSheet = false;
-                wx.showToast({ title: '无法打开图片选择面板，请重试', icon: 'none' });
+                if (!this.openingSourceSheet) return;
+                this.openingSourceSheet = false;
+                wx.showToast({ title: '无法打开选择面板，请重试', icon: 'none' });
             },
         });
     },
 
-    onCloseImageSheet() {
-        this.openingImageSheet = false;
-        if (!this.data.imageSheetVisible) return;
-        this.setData({ imageSheetVisible: false });
+    onCloseSourceSheet() {
+        this.openingSourceSheet = false;
+        if (!this.data.sourceSheetVisible) return;
+        this.setData({ sourceSheetVisible: false });
         wx.showTabBar({ animation: false });
     },
 
     onHide() {
-        this.onCloseImageSheet();
+        this.onCloseSourceSheet();
     },
 
-    onImageSourceSelect(event) {
-        if (!this.data.imageSheetVisible) return;
+    acceptFiles(files) {
+        wx.navigateTo({
+            url: '/pages/pdf/pdf?mode=' + this.data.mode + '&picked=1',
+            success: ({ eventChannel }) => eventChannel.emit('pickedFiles', files),
+            fail: () => wx.showToast({ title: '无法打开工具，请重试', icon: 'none' }),
+        });
+    },
+
+    onSourceSelect(event) {
+        if (!this.data.sourceSheetVisible) return;
+        if (this.data.mode !== 'scan') return pdfInput.picker.onSourceSelect.call(this, event);
         const source = event.detail && event.detail.source;
-        const single = this.imageAction === 'scan';
+        this.onCloseSourceSheet();
         const count = 20;
-        this.onCloseImageSheet();
-        if (single && source === 'camera') {
+        if (source === 'camera') {
             wx.navigateTo({ url: '/pages/capture/capture' });
             return;
         }
@@ -50,7 +67,7 @@ module.exports = {
             const data = getApp().globalData;
             data.pendingPages = pages;
             data.scanSource = source === 'wechat-image' ? 'wechat' : source;
-            wx.navigateTo({ url: single ? '/pages/editor/editor?mode=scan' : '/pages/editor/editor' });
+            wx.navigateTo({ url: '/pages/editor/editor?mode=scan' });
         }
         if (source === 'wechat-image') {
             wx.chooseMessageFile({

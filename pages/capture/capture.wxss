@@ -45,7 +45,6 @@
     right: 9%;
     bottom: 14%;
     left: 9%;
-    border-radius: 8rpx;
     background: rgba(0, 0, 0, 0.03);
 }
 
@@ -61,28 +60,24 @@
     top: 0;
     left: 0;
     border-width: 7rpx 0 0 7rpx;
-    border-radius: 10rpx 0 0 0;
 }
 
 .corner-tr {
     top: 0;
     right: 0;
     border-width: 7rpx 7rpx 0 0;
-    border-radius: 0 10rpx 0 0;
 }
 
 .corner-bl {
     bottom: 0;
     left: 0;
     border-width: 0 0 7rpx 7rpx;
-    border-radius: 0 0 0 10rpx;
 }
 
 .corner-br {
     right: 0;
     bottom: 0;
     border-width: 0 7rpx 7rpx 0;
-    border-radius: 0 0 10rpx 0;
 }
 
 .guide-caption {

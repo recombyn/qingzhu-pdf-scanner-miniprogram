@@ -119,7 +119,7 @@
     </view>
 </template>
 
-<view class="page-shell pdf-page">
+<view wx:if="{{!awaitingFiles}}" class="page-shell pdf-page">
     <block wx:if="{{multiFile}}">
         <view wx:if="{{!files.length}}" class="upload-zone" hover-class="upload-zone-hover" bindtap="onOpenSourceSheet">
             <view class="upload-symbol">＋</view>

@@ -4,7 +4,7 @@
   "private": true,
   "description": "青竹PDF转换助手",
   "scripts": {
-    "test": "node --test tests/core.test.js tests/server.test.js",
+    "test": "node --test tests/core.test.js tests/server.test.js tests/collage.test.js",
     "api": "node server/server.js"
   }
 }

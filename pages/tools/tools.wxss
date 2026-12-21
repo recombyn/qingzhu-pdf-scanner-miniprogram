@@ -1,11 +1,7 @@
 .tools-page {
     min-height: 100vh;
-    padding: 10rpx 22rpx calc(38rpx + env(safe-area-inset-bottom));
-    background: linear-gradient(180deg, #DFF3E8 0%, #ECF7F1 330rpx, #E7F3EC 100%);
-}
-
-.tool-section {
-    margin-top: 22rpx;
+    padding: 34rpx 24rpx calc(38rpx + env(safe-area-inset-bottom));
+    background: #FFFFFF;
 }
 
 .tool-section + .tool-section {
@@ -13,54 +9,39 @@
 }
 
 .section-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 18rpx;
-    padding: 0 4rpx;
+    margin: 0 0 18rpx 18rpx;
 }
 
 .section-title {
-    display: block;
-    color: #7A877F;
-    font-size: 24rpx;
-    font-weight: 500;
-    line-height: 1.5;
+    color: #19211E;
+    font-size: 32rpx;
+    font-weight: 600;
+    line-height: 1.4;
 }
 
 .tool-grid {
     display: flex;
     flex-wrap: wrap;
-    gap: 16rpx;
+    row-gap: 20rpx;
+}
+
+.recent-grid {
+    padding: 14rpx 0;
+    border-radius: 20rpx;
+    background: #F4FAF7;
 }
 
 .tool-card {
     display: flex;
-    box-sizing: border-box;
-    width: calc((100% - 16rpx) / 2);
-    min-height: 146rpx;
+    width: 25%;
+    min-width: 0;
+    flex-direction: column;
     align-items: center;
-    flex-direction: row;
-    justify-content: flex-start;
-    padding: 20rpx;
-    border: 1rpx solid #E2EAE5;
-    border-radius: 20rpx;
-    background: #FFFFFF;
-    transition: opacity 0.16s ease;
+    padding: 12rpx 3rpx 18rpx;
 }
 
 .tool-card-hover {
-    opacity: 0.76;
-}
-
-.tool-icon-ring {
-    display: flex;
-    width: 72rpx;
-    height: 72rpx;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    background: transparent;
+    opacity: 0.65;
 }
 
 .tool-icon {
@@ -68,34 +49,18 @@
     height: 68rpx;
 }
 
-.tool-card-copy {
-    display: flex;
-    flex: 1;
-    min-width: 0;
-    flex-direction: column;
-    margin-left: 14rpx;
-}
-
 .tool-label {
-    display: block;
+    width: 100%;
+    margin-top: 10rpx;
     overflow: hidden;
-    color: #3B4A42;
-    font-size: 25rpx;
-    font-weight: 500;
-    line-height: 1.35;
-    text-align: left;
-    text-overflow: ellipsis;
+    color: #343C39;
+    font-size: 24rpx;
+    line-height: 34rpx;
     white-space: nowrap;
+    text-align: center;
+    text-overflow: ellipsis;
 }
 
-.tool-description {
-    display: block;
-    overflow: hidden;
-    margin-top: 6rpx;
-    color: #8B9790;
+.tool-label-long {
     font-size: 20rpx;
-    line-height: 1.5;
-    text-align: left;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }

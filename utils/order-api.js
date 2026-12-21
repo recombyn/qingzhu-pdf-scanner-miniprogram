@@ -41,6 +41,7 @@ async function requestApi(method, path, data, token) {
                 timeout: 30000,
             });
         } catch (cloudError) {
+            if (method !== 'GET') throw new Error('连接中断，请刷新文件列表确认结果');
             result = await httpRequest(method, path, data, token);
         }
     } else {
@@ -117,6 +118,12 @@ function downloadFile(url, filename) {
 
 module.exports = {
     listOrders,
+    renameFile(fileId, name) {
+        return withSession(token => requestApi('POST', '/api/v1/pdf/files/rename', { fileId, name }, token));
+    },
+    deleteFiles(fileIds) {
+        return withSession(token => requestApi('POST', '/api/v1/pdf/files/delete', { fileIds }, token));
+    },
     downloadFile,
     absoluteUrl,
 };

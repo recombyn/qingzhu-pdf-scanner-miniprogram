@@ -1,11 +1,12 @@
 const pdfTools = require('../../utils/pdf-tool-registry');
-const imageSourceSheet = require('../../utils/image-source-sheet');
+const toolSourceSheet = require('../../utils/tool-source-sheet');
 const auth = require('../../utils/auth');
 const loginFlow = require('../../utils/login-flow');
 const orderApi = require('../../utils/order-api');
 const filesStore = require('../../utils/files');
 const fileFilter = require('../../utils/file-filter');
 const convertQueue = require('../../utils/convert-queue');
+const fileEditor = require('../../utils/file-editor');
 
 const RECENT_LIMIT = 10;
 
@@ -71,13 +72,14 @@ function navigationMetrics() {
 }
 
 Page({
-    ...imageSourceSheet,
+    ...toolSourceSheet,
     data: {
         statusBarHeight: 20,
         navigationHeight: 64,
         promoCtaText: '立即领取',
         promoModalVisible: false,
-        imageSheetVisible: false,
+        sourceSheetVisible: false,
+        files: [],
         hotTools: buildHotTools(),
         hotToolPages: buildHotToolPages(),
         hotPageIndex: 0,
@@ -107,7 +109,7 @@ Page({
     },
 
     onHide() {
-        this.onCloseImageSheet();
+        this.onCloseSourceSheet();
         this.onCloseRecentSheet();
         const app = typeof getApp === 'function' ? getApp() : null;
         if (!(app && app.globalData && app.globalData.pendingShareClaim)) {
@@ -159,10 +161,12 @@ Page({
     },
 
     async loadRecentFiles() {
+        const version = this.recentVersion = (this.recentVersion || 0) + 1;
         const localRows = filesStore.readFiles().slice(0, RECENT_LIMIT).map(function (item) {
             const ext = fileFilter.getExtension(item.name, item.type || 'pdf');
             const sizeText = formatSize(item.size);
             const dateText = formatDate(item.createdAt);
+            const tool = pdfTools.getToolByCategory(item.category || '');
             return {
                 id: item.id,
                 name: item.name,
@@ -171,6 +175,9 @@ Page({
                 metaText: [sizeText, dateText].filter(Boolean).join('  '),
                 localPath: item.filePath,
                 url: '',
+                category: item.category || '',
+                isScanned: item.category === '文档扫描',
+                toolKey: tool && item.category !== '文档扫描' ? tool.key : '',
             };
         });
         if (!auth.isSignedIn()) {
@@ -179,6 +186,7 @@ Page({
         }
         try {
             const result = await orderApi.listOrders();
+            if (this.recentVersion !== version) return;
             const cloudRows = [];
             (result.orders || []).forEach(function (order) {
                 const first = Array.isArray(order.files) ? order.files[0] : null;
@@ -186,6 +194,7 @@ Page({
                 const ext = fileFilter.getExtension(first.filename, 'pdf');
                 const sizeText = formatSize(first.size);
                 const dateText = formatDate(order.createdAt);
+                const tool = pdfTools.getToolByCategory(order.category || '');
                 cloudRows.push({
                     id: order.id + '-' + first.id,
                     name: first.filename || order.title,
@@ -194,10 +203,14 @@ Page({
                     metaText: [sizeText, dateText].filter(Boolean).join('  '),
                     localPath: '',
                     url: first.url,
+                    category: order.category || '',
+                    isScanned: order.category === '文档扫描',
+                    toolKey: tool && order.category !== '文档扫描' ? tool.key : '',
                 });
             });
-            this.setData({ recentFiles: cloudRows.length ? cloudRows : localRows });
+            this.setData({ recentFiles: cloudRows });
         } catch (error) {
+            if (this.recentVersion !== version) return;
             this.setData({ recentFiles: localRows });
         }
     },
@@ -212,19 +225,6 @@ Page({
 
     onOpenFiles() {
         wx.switchTab({ url: '/pages/files/files' });
-    },
-
-    onBannerTap(event) {
-        const action = event.currentTarget.dataset.action;
-        if (action === 'scan') return this.onChooseImages('scan');
-        wx.navigateTo({ url: '/pages/pdf/pdf?mode=' + action });
-    },
-
-    onToolTap(event) {
-        const action = event.currentTarget.dataset.action;
-        if (action === 'scan') return this.onChooseImages('scan');
-        if (action === 'files') return wx.switchTab({ url: '/pages/files/files' });
-        wx.navigateTo({ url: '/pages/pdf/pdf?mode=' + action });
     },
 
     onRecentSheetNoop() {},
@@ -352,6 +352,24 @@ Page({
         } catch (error) {
             wx.showToast({ title: error && error.message || '文件分享失败', icon: 'none' });
         }
+    },
+
+    async onRecentActionEdit() {
+        const item = this.data.activeRecentFile;
+        this.onCloseRecentSheet();
+        if (!item || !item.isScanned) return;
+        await fileEditor.openScannedFile(item);
+    },
+
+    onRecentActionReconvert() {
+        const item = this.data.activeRecentFile;
+        const toolKey = item && item.toolKey;
+        this.onCloseRecentSheet();
+        if (!toolKey || !pdfTools.getTool(toolKey)) return;
+        wx.navigateTo({
+            url: '/pages/pdf/pdf?mode=' + toolKey + '&reconvert=1',
+            fail() { wx.showToast({ title: '无法打开转换页面', icon: 'none' }); },
+        });
     },
 
     onShareAppMessage(res) {

@@ -1,4 +1,5 @@
 const fileFilter = require('../../utils/file-filter');
+const { MAX_SCAN_PAGES } = require('../../utils/config');
 
 Page({
     data: {
@@ -15,12 +16,16 @@ Page({
 
     onSwitchMode(event) {
         const mode = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.mode;
-        if (!mode || mode === this.data.captureMode) return;
+        if (this.data.capturing || !mode || mode === this.data.captureMode) return;
         this.setData({ captureMode: mode });
     },
 
     onTakePhoto() {
         if (this.data.capturing || this.data.cameraError || !this.cameraContext) return;
+        if (this.data.captureMode === 'batch' && this.data.capturedPhotos.length >= MAX_SCAN_PAGES) {
+            wx.showToast({ title: '最多添加 ' + MAX_SCAN_PAGES + ' 张图片', icon: 'none' });
+            return;
+        }
         this.setData({ capturing: true });
         this.cameraContext.takePhoto({
             quality: 'high',
@@ -42,8 +47,13 @@ Page({
 
     onChooseImages() {
         if (this.data.capturing) return;
+        const captured = this.data.captureMode === 'batch' ? this.data.capturedPhotos : [];
+        const count = Math.min(20, MAX_SCAN_PAGES - captured.length);
+        if (count <= 0) {
+            wx.showToast({ title: '最多添加 ' + MAX_SCAN_PAGES + ' 张图片', icon: 'none' });
+            return;
+        }
         this.setData({ capturing: true });
-        const count = this.data.captureMode === 'batch' ? 20 : 1;
         wx.chooseMedia({
             count,
             mediaType: ['image'],
@@ -57,12 +67,7 @@ Page({
                     return;
                 }
                 const paths = checked.valid.map(function (item) { return item.tempFilePath; });
-                if (this.data.captureMode === 'batch' && this.data.capturedPhotos.length) {
-                    const merged = this.data.capturedPhotos.concat(paths);
-                    this.openEditor(merged, 'album');
-                    return;
-                }
-                this.openEditor(paths, 'album');
+                this.openEditor(captured.concat(paths), 'album');
             },
             fail: (error) => {
                 this.setData({ capturing: false });
@@ -73,7 +78,7 @@ Page({
     },
 
     onFinishBatch() {
-        if (!this.data.capturedPhotos.length) return;
+        if (this.data.capturing || !this.data.capturedPhotos.length) return;
         this.openEditor(this.data.capturedPhotos.slice(), 'camera');
     },
 

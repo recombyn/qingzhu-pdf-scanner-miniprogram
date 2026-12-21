@@ -5,12 +5,21 @@ const FILTER_TABS = [
     { key: 'all', label: '全部' },
     { key: 'spend', label: '消费' },
     { key: 'recharge', label: '充值' },
-    { key: 'refund', label: '退款' },
     { key: 'bonus', label: '赠送' },
 ];
 
 const PAGE_SIZE = 30;
 const EXPORT_ROWS_PER_PAGE = 22;
+
+function skeletonRows(size) {
+    const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+    const { windowWidth, windowHeight } = size || info;
+    const bottom = info.safeArea ? Math.max(0, info.screenHeight - info.safeArea.bottom) : 0;
+    // 页面上下留白 56、卡片内边距 30、筛选栏 68，明细行约 105rpx。
+    const available = (windowHeight - bottom) * 750 / windowWidth - 154;
+    const count = Math.max(1, Math.round(available / 105));
+    return Array.from({ length: count }, (_, index) => index);
+}
 
 function pad(n) {
     return String(n).padStart(2, '0');
@@ -85,6 +94,7 @@ Page({
     data: {
         filterTabs: FILTER_TABS,
         activeType: 'all',
+        skeletonRows: [],
         loading: true,
         loadingMore: false,
         exporting: false,
@@ -101,7 +111,12 @@ Page({
     },
 
     onLoad() {
+        this.setData({ skeletonRows: skeletonRows() });
         this.fetchPage(1, true);
+    },
+
+    onResize(event) {
+        this.setData({ skeletonRows: skeletonRows(event.size) });
     },
 
     onPullDownRefresh() {
@@ -118,22 +133,24 @@ Page({
     onSelectType(event) {
         const type = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.type;
         if (!type || type === this.data.activeType) return;
-        this.setData({ activeType: type, items: [], page: 1, hasMore: false });
+        this.setData({ activeType: type, items: [], page: 1, hasMore: false, loading: true, loadingMore: false });
         this.fetchPage(1, true);
     },
 
     async fetchPage(pageNum, reset) {
+        const requestId = this.requestId = (this.requestId || 0) + 1;
         if (!auth.isSignedIn()) {
             this.setData({ loading: false, loadingMore: false, items: [] });
             return;
         }
-        this.setData(reset ? { loading: true } : { loadingMore: true });
+        this.setData(reset ? { loading: true, loadingMore: false } : { loadingMore: true });
         try {
             const res = await wallet.getLedgerPage({
                 page: pageNum,
                 pageSize: PAGE_SIZE,
                 type: this.data.activeType,
             });
+            if (requestId !== this.requestId) return;
             const mapped = (res.items || []).map(formatRow);
             const items = reset ? mapped : this.data.items.concat(mapped);
             this.setData({
@@ -151,6 +168,7 @@ Page({
                 items,
             });
         } catch (error) {
+            if (requestId !== this.requestId) return;
             this.setData({ loading: false, loadingMore: false });
             wx.showToast({
                 title: error && error.message || '明细加载失败',
@@ -329,7 +347,7 @@ Page({
     },
 
     async onExportPdf() {
-        if (this.data.exporting) return;
+        if (this.data.exporting || this.data.loading) return;
         this.setData({ exporting: true });
         wx.showLoading({ title: '正在生成账单 PDF', mask: true });
         try {

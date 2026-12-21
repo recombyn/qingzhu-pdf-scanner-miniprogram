@@ -12,7 +12,7 @@
                 <text class="hero-brand-name">新用户免费领星币</text>
                 <text class="hero-tagline">限时免费领取  新人专享好礼</text>
             </view>
-            <image class="hero-illustration" src="/assets/icons/hero-star-coin-promo.svg" mode="aspectFit" aria-hidden="{{true}}"></image>
+            <image class="hero-illustration" src="/assets/images/hero-star-coin-promo.png" mode="aspectFit" aria-hidden="{{true}}"></image>
         </view>
     </view>
 
@@ -130,10 +130,12 @@
     </view>
 
     <source-sheet
-        visible="{{imageSheetVisible}}"
-        mode="image"
-        bind:select="onImageSourceSelect"
-        bind:close="onCloseImageSheet"
+        visible="{{sourceSheetVisible}}"
+        mode="{{sourceSheetMode}}"
+        extensions="{{fileExtensions}}"
+        bind:select="onSourceSelect"
+        bind:selectlocal="onSelectLocalFile"
+        bind:close="onCloseSourceSheet"
     ></source-sheet>
 
     <view wx:if="{{recentSheetVisible && activeRecentFile}}" class="recent-sheet-mask" bindtap="onCloseRecentSheet">
@@ -145,6 +147,18 @@
                         <image class="recent-sheet-icon" src="/assets/icons/action-open.svg" mode="aspectFit"></image>
                     </view>
                     <text class="recent-sheet-label">预览</text>
+                </view>
+                <view wx:if="{{activeRecentFile.isScanned}}" class="recent-sheet-item" hover-class="recent-sheet-item-hover" bindtap="onRecentActionEdit">
+                    <view class="recent-sheet-circle">
+                        <image class="recent-sheet-icon recent-sheet-icon-edit" src="/assets/icons/action-edit.svg" mode="aspectFit"></image>
+                    </view>
+                    <text class="recent-sheet-label">编辑</text>
+                </view>
+                <view wx:elif="{{activeRecentFile.toolKey}}" class="recent-sheet-item" hover-class="recent-sheet-item-hover" bindtap="onRecentActionReconvert">
+                    <view class="recent-sheet-circle">
+                        <image class="recent-sheet-icon" src="/assets/icons/action-convert.svg" mode="aspectFit"></image>
+                    </view>
+                    <text class="recent-sheet-label">重新转换</text>
                 </view>
                 <view class="recent-sheet-item" hover-class="recent-sheet-item-hover" bindtap="onRecentActionShare">
                     <view class="recent-sheet-circle">

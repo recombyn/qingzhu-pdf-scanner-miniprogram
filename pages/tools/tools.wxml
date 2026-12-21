@@ -9,7 +9,7 @@
             <text class="section-title">{{group.label}}</text>
         </view>
 
-        <view class="tool-grid">
+        <view class="tool-grid {{group.key === 'recent' ? 'recent-grid' : ''}}">
             <view
                 class="tool-card"
                 wx:for="{{group.items}}"
@@ -19,13 +19,8 @@
                 hover-class="tool-card-hover"
                 aria-label="{{item.label}}"
             >
-                <view class="tool-icon-ring">
-                    <image class="tool-icon" src="{{item.icon}}" mode="aspectFit"></image>
-                </view>
-                <view class="tool-card-copy">
-                    <text class="tool-label">{{item.label}}</text>
-                    <text class="tool-description">{{item.description}}</text>
-                </view>
+                <image class="tool-icon" src="{{item.icon}}" mode="aspectFit"></image>
+                <text class="tool-label {{item.label.length > 8 ? 'tool-label-long' : ''}}">{{item.label}}</text>
             </view>
         </view>
     </view>
@@ -33,9 +28,11 @@
     <native-ad spacing="{{22}}"></native-ad>
 
     <source-sheet
-        visible="{{imageSheetVisible}}"
-        mode="image"
-        bind:select="onImageSourceSelect"
-        bind:close="onCloseImageSheet"
+        visible="{{sourceSheetVisible}}"
+        mode="{{sourceSheetMode}}"
+        extensions="{{fileExtensions}}"
+        bind:select="onSourceSelect"
+        bind:selectlocal="onSelectLocalFile"
+        bind:close="onCloseSourceSheet"
     ></source-sheet>
 </view>

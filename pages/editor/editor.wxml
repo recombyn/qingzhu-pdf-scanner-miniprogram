@@ -1,28 +1,30 @@
+<template name="objectControls">
+    <view class="object-move-area" data-index="{{idx}}" data-uid="{{uid}}" data-sheet="{{sheet}}" data-action="move" catchtap="onNoop"
+        catchtouchstart="onObjectStart" catchtouchmove="onObjectMove"
+        catchtouchend="onObjectEnd" catchtouchcancel="onObjectCancel"></view>
+    <view class="canvas-ctrl canvas-ctrl-del" data-index="{{idx}}" data-uid="{{uid}}"
+        catchtouchstart="onNoop" catchtap="{{uid ? 'onDeleteStamp' : 'onDeleteCanvasItem'}}">
+        <image class="ctrl-glyph" src="/assets/icons/canvas-close.svg" mode="aspectFit"/>
+    </view>
+    <view wx:if="{{!cross}}" wx:for="{{['rotate', 'scale']}}" wx:key="*this" wx:for-item="action"
+        class="canvas-ctrl canvas-ctrl-{{action}}" data-action="{{action}}" data-index="{{idx}}"
+        data-uid="{{uid}}" data-sheet="{{sheet}}" catchtap="onNoop"
+        catchtouchstart="onObjectStart" catchtouchmove="onObjectMove"
+        catchtouchend="onObjectEnd" catchtouchcancel="onObjectCancel">
+        <image class="ctrl-glyph" src="/assets/icons/canvas-{{action}}.svg" mode="aspectFit"/>
+    </view>
+</template>
+
 <template name="paperImages">
     <view wx:for="{{sheet.items}}" wx:key="index" wx:for-item="pic"
         class="paper-content {{selected === pic.index && interactive ? 'paper-item-active' : ''}}"
         style="{{pic.style}}"
         data-index="{{pic.index}}"
         data-sheet="{{sheetIdx}}"
-        catchtap="{{tapHandler}}"
-        bindtouchstart="{{interactive ? 'onCanvasItemTouchStart' : ''}}"
-        bindtouchmove="{{interactive ? 'onCanvasItemTouchMove' : ''}}"
-        bindtouchend="{{interactive ? 'onCanvasItemTouchEnd' : ''}}"
-        bindtouchcancel="{{interactive ? 'onCanvasItemTouchEnd' : ''}}">
-        <image wx:if="{{!pages[pic.index].isBlank}}" class="doc-sheet-image" src="{{pages[pic.index].displayPath}}" mode="aspectFit"
+        catchtap="{{tapHandler}}">
+        <image class="doc-sheet-image" src="{{pages[pic.index].displayPath}}" mode="aspectFit"
             style="filter: {{pages[pic.index].liveFilterStyle}};"></image>
-        <view wx:else class="blank-page-hint">空白页</view>
-        <block wx:if="{{interactive && selected === pic.index}}">
-            <view class="canvas-ctrl canvas-ctrl-del" data-index="{{pic.index}}" catchtap="onDeleteCanvasItem">×</view>
-            <view class="canvas-ctrl canvas-ctrl-rot" data-index="{{pic.index}}" catchtap="onRotateCanvasItem">↻</view>
-            <view class="canvas-ctrl canvas-ctrl-scale"
-                data-index="{{pic.index}}"
-                data-sheet="{{sheetIdx}}"
-                catchtouchstart="onTransformStart"
-                catchtouchmove="onTransformMove"
-                catchtouchend="onTransformEnd"
-                catchtouchcancel="onTransformEnd">⤢</view>
-        </block>
+        <template wx:if="{{interactive && selected === pic.index}}" is="objectControls" data="{{idx: pic.index, sheet: sheetIdx}}"/>
     </view>
 </template>
 
@@ -49,20 +51,20 @@
                 </view>
             </view>
         </scroll-view>
-        <scroll-view wx:elif="{{previewMode === 'single'}}" class="preview-stage" scroll-y="{{!canvasDragging}}"
-            scroll-into-view="{{scrollTarget}}" bindscroll="onPaperScroll">
+        <scroll-view wx:elif="{{previewMode === 'single'}}" class="preview-stage" scroll-y
+            scroll-into-view="{{scrollTarget}}" scroll-top="{{dragScrollTop}}" bindscroll="onPaperScroll">
             <view class="paper-list">
                 <view
                     wx:for="{{sheets}}"
                     wx:key="first"
                     id="sheet-{{index}}"
-                    class="doc-sheet-card"
+                    class="doc-sheet-card {{dragSheet === index ? 'sheet-dragging' : ''}}"
                     style="{{item.style}}"
                     data-sheet="{{index}}"
                     bindtap="onTapBlankSheet"
                 >
-                    <view wx:if="{{sheets.length > 1}}" class="page-badge">{{index + 1}}/{{sheets.length}}</view>
-                    <template is="paperImages" data="{{sheet: item, sheetIdx: index, pages: pages, selected: selectedCanvasItem, interactive: isCollageActive, tapHandler: isCollageActive ? 'onSelectCanvasItem' : 'onNoop'}}"/>
+                    <view wx:if="{{sheets.length > 1}}" class="page-badge {{collageSheetVisible && sheetIndex === index ? 'page-badge-active' : ''}}">{{index + 1}}/{{sheets.length}}</view>
+                    <template is="paperImages" data="{{sheet: item, sheetIdx: index, pages: pages, selected: selectedCanvasItem, interactive: isCollageActive || collageSheetVisible, tapHandler: (isCollageActive || collageSheetVisible) ? 'onSelectCanvasItem' : 'onNoop'}}"/>
 
                     <!-- 元素间智能对齐辅助线 -->
                     <view wx:if="{{snapGuideSheet === index && snapGuideV}}" class="snap-guide-v" style="{{snapGuideV}}"></view>
@@ -72,37 +74,22 @@
                     <view
                         wx:for="{{placedStampsBySheet[index]}}"
                         wx:key="uid"
-                        wx:for-item="st"
+                        wx:for-item="st" wx:for-index="stampIdx"
                         class="sheet-stamp {{selectedStampUid === st.uid ? 'sheet-stamp-active' : ''}} {{st.isCrossPage ? 'sheet-stamp-cross' : ''}}"
                         style="{{st.style}}"
                         data-uid="{{st.uid}}"
                         data-sheet="{{index}}"
                         catchtap="onSelectStamp"
-                        bindtouchstart="onStampTouchStart"
-                        bindtouchmove="onStampTouchMove"
-                        bindtouchend="onStampTouchEnd"
-                        bindtouchcancel="onStampTouchEnd"
                     >
                         <view wx:if="{{st.isCrossPage}}" class="cross-stamp-clip">
                             <image class="cross-stamp-img" src="{{st.path}}" mode="scaleToFill" style="{{st.sliceImgStyle}}"></image>
                         </view>
                         <image wx:else class="sheet-stamp-img" src="{{st.path}}" mode="aspectFit"></image>
-                        <block wx:if="{{selectedStampUid === st.uid}}">
-                            <view class="canvas-ctrl canvas-ctrl-del" data-uid="{{st.uid}}" catchtap="onDeleteStamp">×</view>
-                            <view
-                                wx:if="{{!st.isCrossPage}}"
-                                class="canvas-ctrl canvas-ctrl-scale"
-                                data-uid="{{st.uid}}"
-                                data-sheet="{{index}}"
-                                catchtouchstart="onStampScaleStart"
-                                catchtouchmove="onStampScaleMove"
-                                catchtouchend="onStampScaleEnd"
-                                catchtouchcancel="onStampScaleEnd"
-                            >⤢</view>
-                        </block>
+                        <template wx:if="{{selectedStampUid === st.uid}}" is="objectControls"
+                            data="{{uid: st.uid, sheet: index, cross: st.isCrossPage}}"/>
                     </view>
                 </view>
-                <view class="paper-add-bar">
+                <view wx:if="{{!collageSheetVisible}}" class="paper-add-bar">
                     <view class="paper-add-btn" bindtap="onAddBlankPage" hover-class="icon-hover">
                         <text class="paper-add-plus">＋</text>
                         <text>增加空白页</text>
@@ -126,6 +113,9 @@
                             <template is="paperImages" data="{{sheet: item, pages: pages, selected: currentIndex, tapHandler: 'onSelectGridPage'}}"/>
                         </view>
                         <text class="grid-page-num">{{index + 1}}</text>
+                    </view>
+                    <view class="grid-page-ops" wx:if="{{!item.items.length}}">
+                        <text class="grid-op grid-op-danger" data-index="{{item.first}}" catchtap="onRemoveGridPage">删除空白页</text>
                     </view>
                     <view class="grid-page-ops" wx:for="{{item.items}}" wx:for-item="pic" wx:for-index="position" wx:key="index" data-index="{{pic.index}}" catchtap="onSelectGridPage">
                         <text wx:if="{{item.items.length > 1}}" class="grid-image-index">图{{position + 1}}</text>
@@ -159,8 +149,8 @@
                 <view class="margin-apply" data-scope="current" bindtap="onApplyMargins">应用到本页</view>
             </view>
         </view>
-        <view wx:elif="{{collageSheetVisible}}" class="collage-dock">
-            <scroll-view class="collage-dock-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+        <view wx:if="{{collageSheetVisible}}" class="collage-dock">
+            <scroll-view wx:if="{{templatesVisible}}" class="collage-dock-scroll" scroll-x enhanced show-scrollbar="{{false}}">
                 <view class="collage-dock-row">
                     <view
                         class="collage-dock-item {{!isCollageActive ? 'collage-dock-active' : ''}}"
@@ -247,21 +237,17 @@
                     </view>
                 </view>
             </scroll-view>
-            <view class="collage-dock-bar">
-                <text class="collage-dock-tip">{{isCollageActive ? ('当前：' + layoutModeLabel + ' · 点图可拖动缩放') : '左右滑动选择拼页模板，上方实时预览'}}</text>
-                <view class="collage-dock-done" bindtap="onCloseSheets">完成</view>
-            </view>
         </view>
-        <view wx:else class="preview-dock-bar">
+        <view wx:if="{{!marginOpen}}" class="preview-dock-bar">
             <scroll-view class="preview-dock-scroll" scroll-x enhanced show-scrollbar="{{false}}">
                 <view class="preview-dock-row">
                     <view class="dock-tool-item" bindtap="onAddPages" hover-class="icon-hover">
                         <image class="dock-tool-icon" src="/assets/icons/editor-add-page.svg" mode="aspectFit"></image>
                         <text class="dock-tool-label">添加图片</text>
                     </view>
-                    <view class="dock-tool-item {{isCollageActive ? 'dock-tool-active' : ''}}" bindtap="onOpenCollageSheet" hover-class="icon-hover">
+                    <view class="dock-tool-item {{isCollageActive || collageSheetVisible ? 'dock-tool-active' : ''}}" bindtap="onOpenCollageSheet" hover-class="icon-hover">
                         <image class="dock-tool-icon" src="/assets/icons/editor-collage.svg" mode="aspectFit"></image>
-                        <text class="dock-tool-label">{{isCollageActive ? collageActiveLabel : '拼页'}}</text>
+                        <text class="dock-tool-label">{{isCollageActive && !collageSheetVisible ? collageActiveLabel : '拼页'}}</text>
                     </view>
                     <view class="dock-tool-item" bindtap="onEnterEditMode" hover-class="icon-hover">
                         <image class="dock-tool-icon" src="/assets/icons/editor-edit.svg" mode="aspectFit"></image>
@@ -288,21 +274,21 @@
                     <view class="dark-back-chevron"></view>
                     <text>返回</text>
                 </view>
-                <text class="dark-nav-title">{{pages.length > 1 ? ('编辑图片 (' + (currentIndex + 1) + '/' + pages.length + ')') : '编辑图片'}}</text>
+                <text class="dark-nav-title">{{editImages.length > 1 ? ('编辑图片 (' + (editIndex + 1) + '/' + editImages.length + ')') : '编辑图片'}}</text>
                 <view class="dark-nav-spacer"></view>
             </view>
         </view>
 
         <view id="editStageOuter" class="dark-canvas-stage">
             <swiper
-                wx:if="{{pages.length > 1}}"
+                wx:if="{{editImages.length > 1}}"
                 class="edit-swiper"
-                current="{{currentIndex}}"
+                current="{{editIndex}}"
                 duration="240"
                 bindchange="onEditSwiperChange"
             >
-                <swiper-item class="edit-swiper-item" wx:for="{{pages}}" wx:key="id">
-                    <view wx:if="{{index === currentIndex}}" id="cropStageBox" class="crop-stage-box">
+                <swiper-item class="edit-swiper-item" wx:for="{{editImages}}" wx:key="id">
+                    <view wx:if="{{index === editIndex}}" id="cropStageBox" class="crop-stage-box">
                         <view wx:if="{{currentPage && imageStyle}}" class="scan-photo {{photoReady ? 'photo-ready' : ''}}" style="{{imageStyle}}">
                             <image class="crop-source-image" src="{{currentPage.sourcePath}}" mode="scaleToFill"
                                 data-id="{{currentPage.id}}" bindload="onPhotoLoad" binderror="onPhotoError" style="filter: {{draftFilterStyle}};"></image>
@@ -334,16 +320,16 @@
                 </view>
             </view>
         </view>
-        <view wx:if="{{pages.length > 1}}" class="edit-meta-row">
+        <view wx:if="{{editImages.length > 1}}" class="edit-meta-row">
             <view class="edit-pager-bar">
                 <view
-                    class="edit-pager-btn {{currentIndex <= 0 ? 'edit-pager-btn-disabled' : ''}}"
+                    class="edit-pager-btn {{editIndex <= 0 ? 'edit-pager-btn-disabled' : ''}}"
                     data-delta="-1"
                     bindtap="onStepEditPage"
                 >‹</view>
-                <text class="edit-pager-count">{{currentIndex + 1}} / {{pages.length}}</text>
+                <text class="edit-pager-count">{{editIndex + 1}} / {{editImages.length}}</text>
                 <view
-                    class="edit-pager-btn {{currentIndex >= pages.length - 1 ? 'edit-pager-btn-disabled' : ''}}"
+                    class="edit-pager-btn {{editIndex >= editImages.length - 1 ? 'edit-pager-btn-disabled' : ''}}"
                     data-delta="1"
                     bindtap="onStepEditPage"
                 >›</view>
@@ -512,14 +498,10 @@
                 </view>
                 <scroll-view wx:if="{{customStamps.length}}" class="stamp-grid-scroll" scroll-y>
                     <view class="stamp-grid">
-                        <view class="stamp-card" wx:for="{{customStamps}}" wx:key="id">
+                        <view class="stamp-card" wx:for="{{customStamps}}" wx:key="id" data-id="{{item.id}}" bindtap="onPlaceStampCurrent" hover-class="icon-hover">
                             <view class="stamp-card-del" data-id="{{item.id}}" catchtap="onRemoveCustomStamp">×</view>
                             <image class="stamp-card-img" src="{{item.path}}" mode="aspectFit"></image>
                             <text class="stamp-card-name">{{item.name}}</text>
-                            <view class="stamp-card-ops">
-                                <text class="stamp-op-btn" data-id="{{item.id}}" bindtap="onPlaceStampCurrent">盖本页</text>
-                                <text class="stamp-op-btn stamp-op-cross" data-id="{{item.id}}" bindtap="onPlaceCrossPageStamp">骑缝章</text>
-                            </view>
                         </view>
                     </view>
                 </scroll-view>

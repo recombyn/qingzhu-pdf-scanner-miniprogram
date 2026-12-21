@@ -273,6 +273,7 @@ function enqueue(spec) {
                     filePath: item.filePath,
                     type: item.extension || task.outputFormat,
                     pages: 0,
+                    category: task.category,
                 });
             }
             task.status = 'done';

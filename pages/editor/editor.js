@@ -3,11 +3,13 @@ const config = require('../../utils/config');
 const convertQueue = require('../../utils/convert-queue');
 const filesStore = require('../../utils/files');
 const fileFilter = require('../../utils/file-filter');
+const gestures = require('../../utils/sheet-gestures');
 const scanPages = require('../../utils/scan-pages');
 const documentScan = require('../../utils/document-scan');
 const pdfClient = require('../../utils/pdf-client');
 const wallet = require('../../utils/wallet');
 const stampStore = require('../../utils/stamp-store');
+const scanProjects = require('../../utils/scan-projects');
 
 const EDIT_ACTIONS = [
     { key: 'to-word', label: '转 Word', icon: '/assets/icons/edit-word.svg' },
@@ -63,7 +65,13 @@ Page({
         placedStampsBySheet: [],
         selectedStampUid: '',
         selectedCanvasItem: -1,
-        canvasDragging: false,
+        dragSheet: -1,
+        dragScrollTop: 0,
+        templatesVisible: true,
+        paperSize: '',
+        paperSizeLabel: '原图',
+        editImages: [],
+        editIndex: 0,
         snapGuideSheet: -1,
         snapGuideV: '',
         snapGuideH: '',
@@ -102,8 +110,18 @@ Page({
     async onLoad(options = {}) {
         this.updateNavMetrics();
         const singleScan = options.mode === 'scan';
+        const projectMode = options.mode === 'project';
+        let docTitle = '';
+        if (options.title) {
+            try { docTitle = decodeURIComponent(options.title); } catch (error) { docTitle = options.title; }
+        }
         const paths = (getApp().globalData.pendingPages || []).slice(0, config.MAX_SCAN_PAGES);
-        this.setData({ singleScan, customStamps: stampStore.listStamps() });
+        this.setData({
+            singleScan,
+            customStamps: stampStore.listStamps(),
+            editMode: projectMode ? false : this.data.editMode,
+            ...(docTitle ? { docTitle } : {}),
+        });
         if (!await this.appendImages(paths) && !this.unloaded) this.onNavigateBack();
     },
 
@@ -161,15 +179,6 @@ Page({
         }
     },
 
-    syncStatusBarColor(isDark) {
-        if (typeof wx.setNavigationBarColor !== 'function') return;
-        wx.setNavigationBarColor({
-            frontColor: isDark ? '#ffffff' : '#000000',
-            backgroundColor: isDark ? '#0D1114' : '#FFFFFF',
-            fail() {},
-        });
-    },
-
     updateNavMetrics() {
         try {
             const windowInfo = typeof wx.getWindowInfo === 'function'
@@ -188,7 +197,7 @@ Page({
         }
     },
 
-    syncPages(pages, currentIndex) {
+    syncPages(pages, currentIndex, patch = {}) {
         const decorated = pages.map(function (page, index) {
             const filterItem = FILTERS.find(function (item) { return item.key === page.filter; }) || FILTERS[0];
             const hasProcessed = !!page.processedPath;
@@ -202,20 +211,34 @@ Page({
         });
         const safeIndex = Math.max(0, Math.min(currentIndex, decorated.length - 1));
         const activeLayout = this.data.layoutMode || (this.data.combine ? 'a4-combine' : 'source');
-        const sheets = scanPages.layoutPages(decorated, activeLayout);
-        const sheetIndex = Math.max(0, sheets.findIndex(sheet => sheet.items.some(item => item.index === safeIndex)));
-        const placedStampsBySheet = this.computePlacedStampsBySheet(sheets, this.data.placedStamps, this.data.crossPageStamp);
+        const sheets = scanPages.layoutPages(decorated, activeLayout, this.data.paperSize);
+        const editImages = decorated.filter(page => !page.isBlank);
+        const sheetIndex = Math.max(0, sheets.findIndex(sheet => sheet.first === safeIndex || sheet.items.some(item => item.index === safeIndex)));
+        const placedStamps = this.data.placedStamps.map(stamp => {
+            const previous = this.data.sheets[stamp.sheetIndex];
+            if (!previous || this.data.sheets.length === sheets.length) return stamp;
+            const anchor = this.data.pages[previous.first];
+            const index = anchor && decorated.findIndex(page => page.id === anchor.id);
+            const next = sheets.findIndex(sheet => sheet.first === index || sheet.items.some(item => item.index === index));
+            return { ...stamp, sheetIndex: next < 0 ? Math.min(stamp.sheetIndex, sheets.length - 1) : next };
+        });
+        const placedStampsBySheet = this.computePlacedStampsBySheet(sheets, placedStamps, this.data.crossPageStamp);
         this.setData({
             sheets,
             sheetIndex,
             pages: decorated,
+            editImages,
+            editIndex: Math.max(0, editImages.indexOf(decorated[safeIndex])),
             currentIndex: safeIndex,
             currentPage: decorated[safeIndex] || null,
+            placedStamps,
             placedStampsBySheet,
+            ...patch,
         });
     },
 
     onNavigateBack() {
+        if (this.data.collageSheetVisible) return this.onCloseSheets();
         if (this.data.marginOpen) return this.onCloseMargins();
         wx.navigateBack({
             fail() { wx.switchTab({ url: '/pages/home/home' }); },
@@ -261,6 +284,11 @@ Page({
     },
 
     onPaperScroll(event) {
+        this.scrollTop = event.detail.scrollTop;
+        if (this.objectDrag) {
+            if (this.objectDrag.rects && this.objectDrag.moved) this.renderObjectDrag();
+            return;
+        }
         if (!this.sheetBounds || this.data.marginOpen || this.data.editMode) return;
         const top = event.detail.scrollTop;
         const bottom = top + this.viewportHeight;
@@ -294,14 +322,14 @@ Page({
         const { sheets, sheetIndex, pages } = this.data;
         const sheet = sheets[sheetIndex];
         return pages.map((page, index) => {
-            if (!all && (index < sheet.first || index >= sheet.first + sheet.items.length)) return page;
+            if (!all && (index < sheet.first || index >= sheet.first + Math.max(1, sheet.items.length))) return page;
             return { ...page, margins: { ...margins } };
         });
     },
 
     previewMargins(margins) {
         const activeLayout = this.data.layoutMode || (this.data.combine ? 'a4-combine' : 'source');
-        const sheets = scanPages.layoutPages(this.pagesWithMargins(margins, false), activeLayout);
+        const sheets = scanPages.layoutPages(this.pagesWithMargins(margins, false), activeLayout, this.data.paperSize);
         this.setData({ draftMargins: margins, draftSheet: sheets[this.data.sheetIndex] });
     },
 
@@ -336,14 +364,17 @@ Page({
     onNoop() {},
 
     onCloseSheets() {
+        if (this.data.stampSheetVisible) return this.setData({ stampSheetVisible: false });
+        const wasCollage = this.data.collageSheetVisible;
         this.setData({
+            selectedCanvasItem: -1, selectedStampUid: '',
             layoutSheetVisible: false,
             collageSheetVisible: false,
             previewSheetVisible: false,
             editSheetVisible: false,
             exportSheetVisible: false,
             stampSheetVisible: false,
-        });
+        }, () => { if (wasCollage) this.focusSheet(); });
     },
 
     onOpenLayoutSheet() {
@@ -360,24 +391,29 @@ Page({
 
     onOpenCollageSheet() {
         if (this.data.processing) return;
+        if (this.data.collageSheetVisible) return this.onCloseSheets();
         this.setData({
             collageSheetVisible: true,
+            templatesVisible: true,
+            previewMode: 'single',
             layoutSheetVisible: false,
             previewSheetVisible: false,
             editSheetVisible: false,
             exportSheetVisible: false,
             stampSheetVisible: false,
-        });
+        }, () => this.focusSheet());
     },
 
     onSelectLayoutMode(event) {
         const key = event.currentTarget.dataset.mode;
         const preset = scanPages.resolveLayoutMode(key);
-        const clearedPages = this.data.pages.map(p => Object.assign({}, p, { canvasBox: null }));
+        const clearedPages = this.data.pages.map(p => Object.assign({}, p, { canvasBox: null, sheetGroup: '', sheetRatio: null }));
         this.setData({
             layoutMode: preset.key,
             layoutModeLabel: preset.label,
             layoutSizeLabel: preset.label,
+            paperSize: '',
+            paperSizeLabel: preset.fixedPaper ? preset.key.toUpperCase() : '原图',
             isCollageActive: false,
             collageActiveLabel: '',
             combine: !!preset.combine,
@@ -391,11 +427,12 @@ Page({
     onSelectCollagePreset(event) {
         const key = event.currentTarget.dataset.mode;
         const preset = scanPages.resolveLayoutMode(key);
-        const clearedPages = this.data.pages.map(p => Object.assign({}, p, { canvasBox: null }));
+        const clearedPages = this.data.pages.map(p => Object.assign({}, p, { canvasBox: null, sheetGroup: '', sheetRatio: null }));
         this.setData({
             layoutMode: preset.key,
             layoutModeLabel: preset.label,
-            layoutSizeLabel: 'A4',
+            layoutSizeLabel: this.data.paperSize || 'A4',
+            paperSizeLabel: (this.data.paperSize || 'a4').toUpperCase(),
             isCollageActive: true,
             collageActiveLabel: preset.shortLabel || preset.label,
             combine: !!preset.combine,
@@ -405,31 +442,62 @@ Page({
         this.focusSheet();
     },
 
+    onToggleTemplates() {
+        this.setData({ templatesVisible: !this.data.templatesVisible }, () => this.focusSheet());
+    },
+
+    onChoosePaperSize() {
+        const sizes = ['a4', 'a3', 'a5'];
+        wx.showActionSheet({
+            itemList: ['A4 · 210 × 297 mm', 'A3 · 297 × 420 mm', 'A5 · 148 × 210 mm'],
+            success: ({ tapIndex }) => {
+                const paperSize = sizes[tapIndex];
+                if (!paperSize) return;
+                this.setData({ paperSize, paperSizeLabel: paperSize.toUpperCase(), layoutSizeLabel: paperSize.toUpperCase() });
+                this.syncPages(this.data.pages, this.data.currentIndex);
+                this.focusSheet();
+            },
+        });
+    },
+
     onAddBlankPage() {
         if (this.data.processing) return;
-        const blankPage = {
-            id: 'blank-' + Date.now(),
-            isBlank: true,
-            width: 1240,
-            height: 1754,
-            sourcePath: '',
-            processedPath: '',
-            displayPath: '',
-            filter: 'original',
-            rotation: 0,
-        };
-        const pages = this.data.pages.concat([blankPage]);
+        if (this.data.sheets.length >= config.MAX_SCAN_PAGES) {
+            wx.showToast({ title: '最多添加 ' + config.MAX_SCAN_PAGES + ' 页', icon: 'none' });
+            return;
+        }
+        const pages = this.data.pages.concat(gestures.blankPage('blank-' + Date.now()));
+        this.setData({ selectedCanvasItem: -1, selectedStampUid: '' });
         this.syncPages(pages, pages.length - 1);
         this.focusSheet();
     },
 
+    onDeleteSheet() {
+        const { sheets, sheetIndex, pages, placedStamps } = this.data;
+        if (sheets.length <= 1) return wx.showToast({ title: '至少保留 1 页', icon: 'none' });
+        const sheet = sheets[sheetIndex];
+        const remove = () => {
+            const remaining = pages.slice();
+            remaining.splice(sheet.first, Math.max(1, sheet.items.length));
+            const stamps = placedStamps.filter(st => st.sheetIndex !== sheetIndex);
+            this.setData({ selectedStampUid: '', selectedCanvasItem: -1, placedStamps: stamps });
+            this.syncPages(remaining, Math.min(sheet.first, remaining.length - 1));
+            this.focusSheet();
+        };
+        if (!sheet.items.length && !placedStamps.some(st => st.sheetIndex === sheetIndex)) return remove();
+        wx.showModal({ title: '删除第 ' + (sheetIndex + 1) + ' 页？', content: '该页的图片、水印和签章将一起删除。',
+            confirmText: '删除', success: res => { if (res.confirm) remove(); } });
+    },
+
     onResetCollagePreset() {
         const preset = scanPages.resolveLayoutMode('source');
-        const clearedPages = this.data.pages.map(p => Object.assign({}, p, { canvasBox: null }));
+        const clearedPages = this.data.pages.map(p => Object.assign({}, p, { canvasBox: null, sheetGroup: '', sheetRatio: null }));
         this.setData({
             layoutMode: preset.key,
             layoutModeLabel: preset.label,
             layoutSizeLabel: preset.label,
+            paperSize: '',
+            paperSizeLabel: preset.fixedPaper ? preset.key.toUpperCase() : '原图',
             isCollageActive: false,
             collageActiveLabel: '',
             combine: false,
@@ -664,13 +732,14 @@ Page({
     },
 
     onRemoveGridPage(event) {
-        if (this.data.pages.length === 1) {
-            wx.showToast({ title: '至少保留一张图片', icon: 'none' });
-            return;
-        }
         const index = Number(event.currentTarget.dataset.index);
-        const pages = this.data.pages.filter(function (item, idx) { return idx !== index; });
-        this.syncPages(pages, Math.max(0, index - 1));
+        if (this.data.pages.length <= 1) return wx.showToast({ title: '至少保留 1 页', icon: 'none' });
+        const sheetIndex = this.data.sheets.findIndex(sheet => sheet.first === index);
+        if (sheetIndex >= 0 && this.data.sheets[sheetIndex].items.length <= 1) {
+            this.setData({ placedStamps: this.data.placedStamps.filter(st => st.sheetIndex !== sheetIndex) });
+        }
+        const pages = this.data.pages.filter((_, idx) => idx !== index);
+        this.syncPages(pages, Math.max(0, index - 1), { selectedCanvasItem: -1, selectedStampUid: '' });
     },
 
     onPreviewImage(event) {
@@ -685,12 +754,12 @@ Page({
         if (!this.data.currentPage) return;
         wx.previewImage({
             current: this.data.currentPage.displayPath,
-            urls: this.data.pages.map(function (page) { return page.displayPath; }),
+            urls: this.data.editImages.map(function (page) { return page.displayPath; }),
         });
     },
 
     onAddPages() {
-        if (this.data.pages.length >= config.MAX_SCAN_PAGES) {
+        if (this.data.editImages.length >= config.MAX_SCAN_PAGES || this.data.sheets.length >= config.MAX_SCAN_PAGES) {
             wx.showToast({ title: '最多添加 ' + config.MAX_SCAN_PAGES + ' 张图片', icon: 'none' });
             return;
         }
@@ -704,7 +773,7 @@ Page({
     onAddSourceSelect(event) {
         const source = event.detail && event.detail.source;
         this.onCloseAddSheet();
-        const remaining = config.MAX_SCAN_PAGES - this.data.pages.length;
+        const remaining = Math.min(config.MAX_SCAN_PAGES - this.data.editImages.length, config.MAX_SCAN_PAGES - this.data.sheets.length);
         if (remaining <= 0) return;
         const count = Math.min(20, remaining);
         const appendPaths = paths => this.appendImages(paths.slice(0, count));
@@ -743,11 +812,14 @@ Page({
     onEnterEditMode() {
         const page = this.data.currentPage;
         if (!page) return;
+        if (page.isBlank) return wx.showToast({ title: '空白页没有可编辑的图片', icon: 'none' });
         const filterObj = FILTERS.find(function (item) { return item.key === page.filter; }) || FILTERS[1];
         this.cropStageRect = null;
         this.dragState = null;
         this.setData({
             editMode: true,
+            collageSheetVisible: false,
+            editIndex: this.data.editImages.findIndex(img => img.id === page.id),
             draftFilter: filterObj.key,
             draftFilterStyle: filterObj.style,
             draftRotation: Number(page.rotation) || 0,
@@ -756,7 +828,6 @@ Page({
             photoReady: false,
             cropLines: [],
         }, () => this.measureCropStage());
-        this.syncStatusBarColor(true);
     },
 
     onExitEditMode() {
@@ -766,7 +837,6 @@ Page({
             this.syncPages(this.data.pages.slice(0, -1), this.data.pages.length - 2);
         }
         this.setData({ editMode: false }, () => this.focusSheet());
-        this.syncStatusBarColor(false);
     },
 
     onPhotoLoad(event) {
@@ -930,16 +1000,14 @@ Page({
     },
 
     onEditSwiperChange(event) {
-        const nextIndex = Number(event && event.detail && event.detail.current);
-        if (!Number.isFinite(nextIndex) || nextIndex === this.data.currentIndex) return;
-        this.switchEditPageTo(nextIndex);
+        const image = this.data.editImages[Number(event.detail.current)];
+        if (image) this.switchEditPageTo(image.number - 1);
     },
 
     onStepEditPage(event) {
         const delta = Number(event.currentTarget.dataset.delta || 0);
-        const nextIndex = this.data.currentIndex + delta;
-        if (nextIndex < 0 || nextIndex >= this.data.pages.length) return;
-        this.switchEditPageTo(nextIndex);
+        const image = this.data.editImages[this.data.editIndex + delta];
+        if (image) this.switchEditPageTo(image.number - 1);
     },
 
     switchEditPageTo(nextIndex) {
@@ -963,9 +1031,9 @@ Page({
 
     onApplyFilterToAll() {
         const filterKey = this.data.draftFilter;
-        const pages = this.data.pages.map(page => Object.assign({}, page, { filter: filterKey, processedPath: '' }));
+        const pages = this.data.pages.map(page => page.isBlank ? page : Object.assign({}, page, { filter: filterKey, processedPath: '' }));
         this.syncPages(pages, this.data.currentIndex);
-        wx.showToast({ title: '已应用滤镜到全部 ' + pages.length + ' 页', icon: 'none' });
+        wx.showToast({ title: '已应用滤镜到全部 ' + this.data.editImages.length + ' 页', icon: 'none' });
     },
 
     async onSaveEditPage() {
@@ -978,7 +1046,7 @@ Page({
         });
         const pendingIndices = [];
         pages.forEach((p, idx) => {
-            if (idx === this.data.currentIndex || !p.processedPath) pendingIndices.push(idx);
+            if (!p.isBlank && (idx === this.data.currentIndex || !p.processedPath)) pendingIndices.push(idx);
         });
         this.cancelRequested = false;
         this.startProcessing('图片正在处理...', 15);
@@ -1047,7 +1115,13 @@ Page({
         wx.showToast({ title: '已取消处理', icon: 'none' });
     },
 
+    onHide() {
+        if (this.objectDrag) this.onObjectCancel();
+    },
+
     onUnload() {
+        clearInterval(this.edgeTimer);
+        this.objectDrag = null;
         this.unloaded = true;
         this.cancelRequested = true;
         this.stopProgressTimer();
@@ -1073,7 +1147,8 @@ Page({
                     processingText: '图片正在处理 (' + current + '/' + total + ')...',
                 });
             },
-            () => this.cancelRequested
+            () => this.cancelRequested,
+            this.data.placedStampsBySheet
         );
         if (this.cancelRequested) {
             const error = new Error('已取消处理');
@@ -1087,14 +1162,13 @@ Page({
                 path: page.path,
             };
         });
-        const activePreset = scanPages.resolveLayoutMode(this.data.layoutMode || (this.data.combine ? 'a4-combine' : 'source'));
         const converted = await pdfClient.convertMany(uploadFiles, {
             name: safeDocBaseName(this.data.docTitle),
             title: safeDocBaseName(this.data.docTitle),
             category: '文档扫描',
             sourceFormat: 'jpg',
             outputFormat: 'pdf',
-            duhuiOptions: { scanSheets: true, paperWidthMm: activePreset.paper.width },
+            duhuiOptions: { scanSheets: true, paperWidthMm: this.data.sheets[0].paperWidthMm },
         });
         const first = converted.files[0];
         if (!first) throw new Error('云端未返回 PDF 文件');
@@ -1103,16 +1177,25 @@ Page({
             filePath: first.filePath,
             type: 'pdf',
             pages: processed.length,
+            category: '文档扫描',
         });
         this.setData({ processingPercent: 100 });
         this.stopProcessing();
-        return { filePath: first.filePath, name: first.name, pages: processed.length };
+        return {
+            filePath: first.filePath,
+            name: first.name,
+            pages: processed.length,
+            projectPages: processed.map(function (page) {
+                return { path: page.path, width: page.width, height: page.height };
+            }),
+        };
     },
 
     onDownloadTap() {
         if (this.data.processing || !this.data.pages.length) return;
         this.setData({
             exportSheetVisible: true,
+            collageSheetVisible: false,
             layoutSheetVisible: false,
             previewSheetVisible: false,
             editSheetVisible: false,
@@ -1120,7 +1203,26 @@ Page({
     },
 
     onAddWatermark() {
-        this.onEditSheetAction({ currentTarget: { dataset: { action: 'watermark' } } });
+        const sheetIndex = this.data.sheetIndex;
+        wx.showModal({
+            title: '添加水印', editable: true, placeholderText: '请输入水印文字（最多 15 字）',
+            success: async res => {
+                if (!res.confirm) return;
+                const text = Array.from(String(res.content || '').trim()).slice(0, 15).join('');
+                if (!text) return wx.showToast({ title: '请输入水印文字', icon: 'none' });
+                try {
+                    const mark = await scanPages.createWatermark(text);
+                    if (this.unloaded) return;
+                    const sheet = this.data.sheets[sheetIndex];
+                    const wPct = Math.min(75, Math.max(24, mark.ratio * 6));
+                    const hPct = wPct * sheet.width / sheet.height / mark.ratio;
+                    this.placeOverlay({ path: mark.path, sheetIndex, kind: 'watermark', angle: -25,
+                        xPct: 50 - wPct / 2, yPct: 50 - hPct / 2, wPct, hPct });
+                } catch (error) {
+                    wx.showToast({ title: '水印生成失败，请重试', icon: 'none' });
+                }
+            },
+        });
     },
 
     onPreviewFullPdf() {
@@ -1145,6 +1247,10 @@ Page({
         try {
             await this.requestExportAccess();
             const output = await this.buildCurrentPdf();
+            await scanProjects.saveProject(output.name, {
+                docTitle: this.data.docTitle,
+                pages: output.projectPages || [],
+            });
             wx.showModal({
                 title: 'PDF 已保存',
                 content: '共 ' + output.pages + ' 页，已保存到“文件”。',
@@ -1234,264 +1340,160 @@ Page({
     },
 
     /* ====== Interactive Canvas Item Drag / Scale / Rotate / Snap Guides ====== */
-    onTapBlankSheet() {
-        if (this.data.selectedCanvasItem !== -1 || this.data.selectedStampUid) {
-            this.setData({ selectedCanvasItem: -1, selectedStampUid: '' });
-        }
+    onTapBlankSheet(event) {
+        const sheetIndex = Number(event.currentTarget.dataset.sheet);
+        const sheet = this.data.sheets[sheetIndex];
+        if (!sheet || this.objectDrag) return;
+        this.setData({ selectedCanvasItem: -1, selectedStampUid: '', sheetIndex,
+            currentIndex: sheet.first, currentPage: this.data.pages[sheet.first] });
     },
 
     onSelectCanvasItem(event) {
-        if (!this.data.isCollageActive) return;
+        if (!this.data.isCollageActive && !this.data.collageSheetVisible) return;
         const index = Number(event.currentTarget.dataset.index);
-        if (!Number.isFinite(index)) return;
-        this.setData({ selectedCanvasItem: index, selectedStampUid: '', currentIndex: index, currentPage: this.data.pages[index] });
+        if (!this.data.pages[index]) return;
+        this.setData({ selectedCanvasItem: index, selectedStampUid: '', sheetIndex: Number(event.currentTarget.dataset.sheet),
+            currentIndex: index, currentPage: this.data.pages[index] });
     },
 
-    ensureCanvasBoxForItem(itemIndex, sheetIdx) {
-        const page = this.data.pages[itemIndex];
-        if (page && page.canvasBox) return Object.assign({}, page.canvasBox);
+    onObjectStart(event) {
+        const touch = event.touches[0];
+        if (!touch || this.objectDrag || this.data.processing) return;
+        const { uid, action = 'move' } = event.currentTarget.dataset;
+        const sheetIdx = Number(event.currentTarget.dataset.sheet);
+        const index = Number(event.currentTarget.dataset.index);
         const sheet = this.data.sheets[sheetIdx];
-        const pic = sheet && sheet.items && sheet.items.find(it => it.index === itemIndex);
-        if (!sheet || !pic) return { xPct: 10, yPct: 10, wPct: 60, hPct: 40, angle: 0 };
-        return {
-            xPct: (pic.x / sheet.width) * 100,
-            yPct: (pic.y / sheet.height) * 100,
-            wPct: (pic.width / sheet.width) * 100,
-            hPct: (pic.height / sheet.height) * 100,
-            angle: Number(pic.angle || 0),
+        if (!sheet || (uid ? this.data.selectedStampUid !== uid : this.data.selectedCanvasItem !== index)) return;
+        const list = uid ? this.data.placedStampsBySheet[sheetIdx] : sheet.items;
+        const slot = list.findIndex(item => uid ? item.uid === uid : item.index === index);
+        if (slot < 0) return;
+        const item = list[slot];
+        const drag = {
+            action, uid, index, sheetIdx, target: sheetIdx, cross: !!item.isCrossPage,
+            start: { clientX: touch.clientX, clientY: touch.clientY },
+            box: uid ? item : gestures.imageBox(item, sheet),
+            path: uid ? 'placedStampsBySheet[' + sheetIdx + '][' + slot + '].style'
+                : 'sheets[' + sheetIdx + '].items[' + slot + '].style',
+            initialStyle: item.style,
         };
-    },
-
-    measureSheetRect(sheetIdx, cb) {
-        wx.createSelectorQuery().select('#sheet-' + sheetIdx).boundingClientRect(rect => {
-            if (rect && rect.width > 0 && rect.height > 0) cb(rect);
-        }).exec();
-    },
-
-    onCanvasItemTouchStart(event) {
-        const index = Number(event.currentTarget.dataset.index);
-        const sheetIdx = Number(event.currentTarget.dataset.sheet);
-        const touch = event.touches && event.touches[0];
-        if (!touch || !Number.isFinite(index)) return;
-        if (this.data.selectedCanvasItem !== index) return;
-        const startBox = this.ensureCanvasBoxForItem(index, sheetIdx);
-        this.itemDrag = {
-            index, sheetIdx,
-            startX: touch.clientX,
-            startY: touch.clientY,
-            startBox,
-            rect: null,
-        };
-        this.setData({ canvasDragging: true });
-        this.measureSheetRect(sheetIdx, rect => {
-            if (this.itemDrag) this.itemDrag.rect = rect;
+        this.objectDrag = drag;
+        this.setData({ scrollTarget: '', dragSheet: sheetIdx });
+        const query = wx.createSelectorQuery();
+        query.select('.preview-stage').boundingClientRect();
+        query.selectAll('.doc-sheet-card').boundingClientRect();
+        query.select('.preview-stage').scrollOffset();
+        query.exec(([stage, rects, offset]) => {
+            if (this.objectDrag !== drag) return;
+            if (!stage || !offset || !rects || !rects[sheetIdx]) return this.onObjectCancel();
+            drag.rects = rects;
+            drag.stage = stage;
+            drag.scrollStart = this.scrollTop = offset.scrollTop;
+            this.setData({ dragScrollTop: offset.scrollTop });
+            const last = rects[rects.length - 1];
+            drag.maxScroll = Math.max(0, last.top + last.height - stage.top + offset.scrollTop - stage.height);
+            if (drag.moved) this.renderObjectDrag();
+            if (drag.ended) this.onObjectEnd();
         });
     },
 
-    onCanvasItemTouchMove(event) {
-        const drag = this.itemDrag;
-        const touch = event.touches && event.touches[0];
-        if (!drag || !touch || !drag.rect) return;
-        const dxPct = ((touch.clientX - drag.startX) / drag.rect.width) * 100;
-        const dyPct = ((touch.clientY - drag.startY) / drag.rect.height) * 100;
-        let xPct = Math.max(-10, Math.min(95, drag.startBox.xPct + dxPct));
-        let yPct = Math.max(-10, Math.min(95, drag.startBox.yPct + dyPct));
-        const wPct = drag.startBox.wPct;
-        const hPct = drag.startBox.hPct;
-        const cx = xPct + wPct / 2;
-        const cy = yPct + hPct / 2;
-        const rx = xPct + wPct;
-        const by = yPct + hPct;
-        let snapGuideV = '';
-        let snapGuideH = '';
-        const threshold = 2.0;
+    onObjectMove(event) {
+        const drag = this.objectDrag;
+        const touch = event.touches[0];
+        if (!drag || !touch || drag.ended) return;
+        if (!drag.moved && Math.hypot(touch.clientX - drag.start.clientX, touch.clientY - drag.start.clientY) < 3) return;
+        drag.moved = true;
+        drag.point = { clientX: touch.clientX, clientY: touch.clientY };
+        if (drag.rects) this.renderObjectDrag();
+    },
 
-        const sheet = this.data.sheets[drag.sheetIdx];
-        if (sheet && sheet.items.length > 1) {
-            for (const other of sheet.items) {
-                if (other.index === drag.index) continue;
-                const ox = (other.x / sheet.width) * 100;
-                const oy = (other.y / sheet.height) * 100;
-                const ow = (other.width / sheet.width) * 100;
-                const oh = (other.height / sheet.height) * 100;
-                const orx = ox + ow;
-                const oby = oy + oh;
-                const ocx = ox + ow / 2;
-                const ocy = oy + oh / 2;
-
-                if (!snapGuideV) {
-                    let vx = null;
-                    if (Math.abs(cx - ocx) < threshold) { xPct = ocx - wPct / 2; vx = ocx; }
-                    else if (Math.abs(xPct - ox) < threshold) { xPct = ox; vx = ox; }
-                    else if (Math.abs(rx - orx) < threshold) { xPct = orx - wPct; vx = orx; }
-                    else if (Math.abs(xPct - orx) < threshold) { xPct = orx; vx = orx; }
-                    else if (Math.abs(rx - ox) < threshold) { xPct = ox - wPct; vx = ox; }
-                    if (vx !== null) {
-                        const topY = Math.min(yPct, oy);
-                        const botY = Math.max(yPct + hPct, oby);
-                        snapGuideV = 'left:' + vx.toFixed(2) + '%;top:' + topY.toFixed(2) + '%;height:' + Math.max(1, botY - topY).toFixed(2) + '%;';
-                    }
-                }
-
-                if (!snapGuideH) {
-                    let hy = null;
-                    if (Math.abs(cy - ocy) < threshold) { yPct = ocy - hPct / 2; hy = ocy; }
-                    else if (Math.abs(yPct - oy) < threshold) { yPct = oy; hy = oy; }
-                    else if (Math.abs(by - oby) < threshold) { yPct = oby - hPct; hy = oby; }
-                    else if (Math.abs(yPct - oby) < threshold) { yPct = oby; hy = oby; }
-                    else if (Math.abs(by - oy) < threshold) { yPct = oy - hPct; hy = oy; }
-                    if (hy !== null) {
-                        const leftX = Math.min(xPct, ox);
-                        const rightX = Math.max(xPct + wPct, orx);
-                        snapGuideH = 'top:' + hy.toFixed(2) + '%;left:' + leftX.toFixed(2) + '%;width:' + Math.max(1, rightX - leftX).toFixed(2) + '%;';
-                    }
-                }
-            }
+    renderObjectDrag() {
+        const drag = this.objectDrag;
+        const rect = drag.rects[drag.sheetIdx];
+        const delta = this.scrollTop - drag.scrollStart;
+        let patch = {};
+        let preview;
+        if (drag.cross) {
+            const y = drag.box.yPct + (drag.point.clientY - drag.start.clientY) * 100 / rect.height;
+            drag.result = { ...drag.box, yPct: Math.max(0, Math.min(100 - drag.box.hPct, y)) };
+            preview = drag.result;
+        } else if (drag.action === 'move') {
+            const moved = gestures.moveBox(drag, drag.point, delta, this.data.sheets);
+            drag.target = moved.target;
+            drag.result = moved.result;
+            preview = moved.preview;
+            patch = moved.guides;
+            this.updateDragScroll(drag);
+        } else {
+            drag.result = gestures.transformBox(drag.box, rect, drag.start, drag.point, drag.action);
+            preview = drag.result;
         }
-
-        const pages = this.data.pages.slice();
-        pages[drag.index] = Object.assign({}, pages[drag.index], {
-            canvasBox: { xPct, yPct, wPct, hPct, angle: drag.startBox.angle },
-        });
-        this.syncPages(pages, drag.index);
-        this.setData({ snapGuideSheet: drag.sheetIdx, snapGuideV, snapGuideH });
+        patch[drag.path] = gestures.boxStyle(preview);
+        this.setData(patch);
     },
 
-    onCanvasItemTouchEnd() {
-        if (!this.itemDrag) return;
-        this.itemDrag = null;
-        this.setData({ canvasDragging: false, snapGuideSheet: -1, snapGuideV: '', snapGuideH: '' });
-    },
-
-    onTransformStart(event) {
-        const index = Number(event.currentTarget.dataset.index);
-        const sheetIdx = Number(event.currentTarget.dataset.sheet);
-        const touch = event.touches && event.touches[0];
-        if (!touch || !Number.isFinite(index)) return;
-        const startBox = this.ensureCanvasBoxForItem(index, sheetIdx);
-        this.itemTransform = {
-            index, sheetIdx, startBox,
-            startClientX: touch.clientX,
-            startClientY: touch.clientY,
-            rect: null,
-        };
-        this.setData({ canvasDragging: true });
-        this.measureSheetRect(sheetIdx, rect => {
-            if (!this.itemTransform) return;
-            this.itemTransform.rect = rect;
-            const cx = rect.left + ((startBox.xPct + startBox.wPct / 2) / 100) * rect.width;
-            const cy = rect.top + ((startBox.yPct + startBox.hPct / 2) / 100) * rect.height;
-            this.itemTransform.cx = cx;
-            this.itemTransform.cy = cy;
-            this.itemTransform.baseDist = Math.max(12, Math.hypot(touch.clientX - cx, touch.clientY - cy));
-            this.itemTransform.baseAngle = Math.atan2(touch.clientY - cy, touch.clientX - cx) * (180 / Math.PI);
-        });
-    },
-
-    onTransformMove(event) {
-        const tr = this.itemTransform;
-        const touch = event.touches && event.touches[0];
-        if (!tr || !touch || !tr.rect) return;
-        const dist = Math.max(12, Math.hypot(touch.clientX - tr.cx, touch.clientY - tr.cy));
-        const scale = Math.max(0.25, Math.min(2.6, dist / tr.baseDist));
-        const curAngle = Math.atan2(touch.clientY - tr.cy, touch.clientX - tr.cx) * (180 / Math.PI);
-        let angle = tr.startBox.angle + (curAngle - tr.baseAngle);
-        const snapDeg = [0, 90, 180, -90, -180, 270, 360].find(d => Math.abs(((angle - d + 540) % 360) - 180) < 4);
-        const angleSnapped = snapDeg !== undefined;
-        if (angleSnapped) angle = snapDeg;
-
-        let newW = Math.max(12, Math.min(100, tr.startBox.wPct * scale));
-        let newH = Math.max(8, Math.min(100, tr.startBox.hPct * scale));
-        const centerX = tr.startBox.xPct + tr.startBox.wPct / 2;
-        const centerY = tr.startBox.yPct + tr.startBox.hPct / 2;
-        let xPct = centerX - newW / 2;
-        let yPct = centerY - newH / 2;
-
-        let snapGuideV = '';
-        let snapGuideH = '';
-        const threshold = 2.0;
-        const sheet = this.data.sheets[tr.sheetIdx];
-        if (sheet && sheet.items.length > 1) {
-            const aspect = tr.startBox.hPct / Math.max(0.01, tr.startBox.wPct);
-            for (const other of sheet.items) {
-                if (other.index === tr.index) continue;
-                const ox = (other.x / sheet.width) * 100;
-                const oy = (other.y / sheet.height) * 100;
-                const ow = (other.width / sheet.width) * 100;
-                const oh = (other.height / sheet.height) * 100;
-                const orx = ox + ow;
-                const oby = oy + oh;
-
-                if (!snapGuideV) {
-                    if (Math.abs(newW - ow) < threshold) {
-                        newW = ow;
-                        newH = Math.max(8, Math.min(100, newW * aspect));
-                        xPct = centerX - newW / 2;
-                        yPct = centerY - newH / 2;
-                    }
-                    const rx = xPct + newW;
-                    let vx = null;
-                    if (Math.abs(xPct - ox) < threshold) { vx = ox; }
-                    else if (Math.abs(rx - orx) < threshold) { vx = orx; }
-                    else if (Math.abs(xPct - orx) < threshold) { vx = orx; }
-                    else if (Math.abs(rx - ox) < threshold) { vx = ox; }
-                    if (vx !== null) {
-                        const topY = Math.min(yPct, oy);
-                        const botY = Math.max(yPct + newH, oby);
-                        snapGuideV = 'left:' + vx.toFixed(2) + '%;top:' + topY.toFixed(2) + '%;height:' + Math.max(1, botY - topY).toFixed(2) + '%;';
-                    }
-                }
-
-                if (!snapGuideH) {
-                    const by = yPct + newH;
-                    let hy = null;
-                    if (Math.abs(yPct - oy) < threshold) { hy = oy; }
-                    else if (Math.abs(by - oby) < threshold) { hy = oby; }
-                    else if (Math.abs(yPct - oby) < threshold) { hy = oby; }
-                    else if (Math.abs(by - oy) < threshold) { hy = oy; }
-                    if (hy !== null) {
-                        const leftX = Math.min(xPct, ox);
-                        const rightX = Math.max(xPct + newW, orx);
-                        snapGuideH = 'top:' + hy.toFixed(2) + '%;left:' + leftX.toFixed(2) + '%;width:' + Math.max(1, rightX - leftX).toFixed(2) + '%;';
-                    }
-                }
-            }
+    updateDragScroll(drag) {
+        const y = drag.point.clientY - drag.stage.top;
+        drag.direction = y < 44 ? -1 : y > drag.stage.height - 44 ? 1 : 0;
+        if (!drag.direction) {
+            clearInterval(this.edgeTimer);
+            this.edgeTimer = null;
+            return;
         }
-        // 旋转摆正到 0/90/180/270° 时，若无边对齐线则显示穿过当前元素中心的水平/竖直短参考线
-        if (angleSnapped && !snapGuideV && !snapGuideH) {
-            snapGuideV = 'left:' + centerX.toFixed(2) + '%;top:' + Math.max(0, yPct - 4).toFixed(2) + '%;height:' + Math.min(100, newH + 8).toFixed(2) + '%;';
-            snapGuideH = 'top:' + centerY.toFixed(2) + '%;left:' + Math.max(0, xPct - 4).toFixed(2) + '%;width:' + Math.min(100, newW + 8).toFixed(2) + '%;';
+        if (this.edgeTimer) return;
+        this.edgeTimer = setInterval(() => {
+            if (this.objectDrag !== drag) return;
+            const top = Math.min(drag.maxScroll, Math.max(0, this.scrollTop + 10 * drag.direction));
+            if (top !== this.scrollTop) this.setData({ dragScrollTop: top });
+        }, 24);
+    },
+
+    onObjectCancel() {
+        this.onObjectEnd(null, true);
+    },
+
+    onObjectEnd(event, cancelled = false) {
+        const drag = this.objectDrag;
+        if (!drag) return;
+        if (!cancelled && event && event.changedTouches && event.changedTouches.length) {
+            this.onObjectMove({ touches: event.changedTouches });
         }
-
-        const pages = this.data.pages.slice();
-        pages[tr.index] = Object.assign({}, pages[tr.index], {
-            canvasBox: {
-                xPct,
-                yPct,
-                wPct: newW,
-                hPct: newH,
-                angle,
-            },
-        });
-        this.syncPages(pages, tr.index);
-        this.setData({ snapGuideSheet: tr.sheetIdx, snapGuideV, snapGuideH });
-    },
-
-    onTransformEnd() {
-        if (!this.itemTransform) return;
-        this.itemTransform = null;
-        this.setData({ canvasDragging: false, snapGuideSheet: -1, snapGuideV: '', snapGuideH: '' });
-    },
-
-    onRotateCanvasItem(event) {
-        const index = Number(event.currentTarget.dataset.index);
-        if (!Number.isFinite(index)) return;
-        const sheetIdx = this.data.sheets.findIndex(s => s.items.some(it => it.index === index));
-        const box = this.ensureCanvasBoxForItem(index, Math.max(0, sheetIdx));
-        box.angle = (Number(box.angle || 0) + 90) % 360;
-        const pages = this.data.pages.slice();
-        pages[index] = Object.assign({}, pages[index], { canvasBox: box });
-        this.syncPages(pages, index);
+        if (!cancelled && drag.moved && !drag.rects) {
+            drag.ended = true;
+            return;
+        }
+        clearInterval(this.edgeTimer);
+        this.edgeTimer = null;
+        this.objectDrag = null;
+        const patch = { dragSheet: -1, snapGuideSheet: -1, snapGuideV: '', snapGuideH: '' };
+        if (!drag.moved && drag.action === 'rotate') {
+            drag.result = { ...drag.box, angle: ((drag.box.angle || 0) + 90) % 360 };
+        }
+        if (cancelled || !drag.result) {
+            this.setData({ ...patch, [drag.path]: drag.initialStyle });
+            return;
+        }
+        const { xPct, yPct, wPct, hPct, angle } = drag.result;
+        const box = { xPct, yPct, wPct, hPct, angle: angle || 0 };
+        if (drag.uid) {
+            const placedStamps = this.data.placedStamps.map(st => st.uid === drag.uid ?
+                { ...st, ...box, sheetIndex: drag.target } : st);
+            const crossPageStamp = drag.cross ? { ...this.data.crossPageStamp, yPct } : this.data.crossPageStamp;
+            const placedStampsBySheet = this.computePlacedStampsBySheet(this.data.sheets, placedStamps, crossPageStamp);
+            const first = this.data.sheets[drag.target].first;
+            this.setData({ ...patch, placedStamps, crossPageStamp, placedStampsBySheet, sheetIndex: drag.target,
+                currentIndex: first, currentPage: this.data.pages[first] });
+            return;
+        }
+        let pages = this.data.pages.slice();
+        let index = drag.index;
+        if (drag.target !== drag.sheetIdx) {
+            const id = pages[index].id;
+            pages = gestures.moveImage(pages, this.data.sheets, index, drag.target, box);
+            index = pages.findIndex(page => page.id === id);
+        } else {
+            pages[index] = { ...pages[index], canvasBox: box };
+        }
+        this.syncPages(pages, index, { ...patch, selectedCanvasItem: index });
     },
 
     onDeleteCanvasItem(event) {
@@ -1501,9 +1503,8 @@ Page({
             wx.showToast({ title: '至少保留 1 页', icon: 'none' });
             return;
         }
-        const pages = this.data.pages.filter((_, i) => i !== index);
-        this.setData({ selectedCanvasItem: -1 });
-        this.syncPages(pages, Math.max(0, index - 1));
+        const pages = gestures.moveImage(this.data.pages, this.data.sheets, index, -1);
+        this.syncPages(pages, Math.min(index, pages.length - 1), { selectedCanvasItem: -1 });
     },
 
     /* ====== Electronic Stamps, Signature Pad & Cross-Page Seal (骑缝章) ====== */
@@ -1514,15 +1515,16 @@ Page({
             if (st.sheetIndex >= 0 && st.sheetIndex < total) {
                 result[st.sheetIndex].push(Object.assign({}, st, {
                     isCrossPage: false,
-                    style: 'left:' + st.xPct.toFixed(2) + '%;top:' + st.yPct.toFixed(2) + '%;width:' + st.wPct.toFixed(2) + '%;height:' + st.hPct.toFixed(2) + '%;',
+                    style: gestures.boxStyle(st),
                 }));
             }
         });
         if (crossPageStamp && total > 0) {
             const hPct = crossPageStamp.sizePct || 16;
-            const sliceWPct = (hPct * 0.7) / total;
-            const topPct = crossPageStamp.yPct || 42;
+
+            const topPct = crossPageStamp.yPct ?? 42;
             for (let i = 0; i < total; i += 1) {
+                const sliceWPct = (hPct * sheets[i].height / sheets[i].width) / total;
                 result[i].push({
                     uid: 'cross-' + i,
                     path: crossPageStamp.path,
@@ -1546,8 +1548,8 @@ Page({
         if (this.data.processing) return;
         this.setData({
             stampSheetVisible: true,
-            layoutSheetVisible: false,
             collageSheetVisible: false,
+            layoutSheetVisible: false,
             previewSheetVisible: false,
             editSheetVisible: false,
             exportSheetVisible: false,
@@ -1597,17 +1599,21 @@ Page({
         const id = event.currentTarget.dataset.id;
         const item = this.data.customStamps.find(s => s.id === id);
         if (!item) return;
-        const uid = 'placed-' + Date.now();
         const isSign = item.kind === 'signature';
-        const nextPlaced = this.data.placedStamps.concat([{
-            uid,
+        this.placeOverlay({
             path: item.path,
             sheetIndex: this.data.sheetIndex,
             xPct: isSign ? 56 : 64,
             yPct: isSign ? 72 : 68,
             wPct: isSign ? 32 : 24,
             hPct: isSign ? 14 : 18,
-        }]);
+        });
+    },
+
+    placeOverlay(overlay) {
+        this.overlaySequence = (this.overlaySequence || 0) + 1;
+        const uid = 'placed-' + this.overlaySequence;
+        const nextPlaced = this.data.placedStamps.concat({ uid, angle: 0, ...overlay });
         const placedStampsBySheet = this.computePlacedStampsBySheet(this.data.sheets, nextPlaced, this.data.crossPageStamp);
         this.setData({
             placedStamps: nextPlaced,
@@ -1639,7 +1645,10 @@ Page({
 
     onSelectStamp(event) {
         const uid = event.currentTarget.dataset.uid;
-        this.setData({ selectedStampUid: uid, selectedCanvasItem: -1 });
+        const sheetIndex = Number(event.currentTarget.dataset.sheet);
+        const first = this.data.sheets[sheetIndex].first;
+        this.setData({ selectedStampUid: uid, selectedCanvasItem: -1, sheetIndex,
+            currentIndex: first, currentPage: this.data.pages[first] });
     },
 
     onDeleteStamp(event) {
@@ -1654,100 +1663,7 @@ Page({
         this.setData({ placedStamps: nextPlaced, placedStampsBySheet, selectedStampUid: '' });
     },
 
-    onStampTouchStart(event) {
-        const uid = event.currentTarget.dataset.uid;
-        const sheetIdx = Number(event.currentTarget.dataset.sheet);
-        const touch = event.touches && event.touches[0];
-        if (!touch || this.data.selectedStampUid !== uid) return;
-        const isCross = String(uid).startsWith('cross-');
-        const target = isCross ? this.data.crossPageStamp : this.data.placedStamps.find(s => s.uid === uid);
-        if (!target) return;
-        this.stampDrag = {
-            uid, isCross, sheetIdx,
-            startX: touch.clientX,
-            startY: touch.clientY,
-            origX: target.xPct || 0,
-            origY: target.yPct || 0,
-            rect: null,
-        };
-        this.setData({ canvasDragging: true });
-        this.measureSheetRect(sheetIdx, rect => {
-            if (this.stampDrag) this.stampDrag.rect = rect;
-        });
-    },
 
-    onStampTouchMove(event) {
-        const drag = this.stampDrag;
-        const touch = event.touches && event.touches[0];
-        if (!drag || !touch || !drag.rect) return;
-        const dxPct = ((touch.clientX - drag.startX) / drag.rect.width) * 100;
-        const dyPct = ((touch.clientY - drag.startY) / drag.rect.height) * 100;
-        if (drag.isCross) {
-            const cross = Object.assign({}, this.data.crossPageStamp, {
-                yPct: Math.max(5, Math.min(82, drag.origY + dyPct)),
-            });
-            const placedStampsBySheet = this.computePlacedStampsBySheet(this.data.sheets, this.data.placedStamps, cross);
-            this.setData({ crossPageStamp: cross, placedStampsBySheet });
-            return;
-        }
-        const nextPlaced = this.data.placedStamps.map(st => {
-            if (st.uid !== drag.uid) return st;
-            return Object.assign({}, st, {
-                xPct: Math.max(0, Math.min(96 - st.wPct, drag.origX + dxPct)),
-                yPct: Math.max(0, Math.min(96 - st.hPct, drag.origY + dyPct)),
-            });
-        });
-        const placedStampsBySheet = this.computePlacedStampsBySheet(this.data.sheets, nextPlaced, this.data.crossPageStamp);
-        this.setData({ placedStamps: nextPlaced, placedStampsBySheet });
-    },
-
-    onStampTouchEnd() {
-        if (!this.stampDrag) return;
-        this.stampDrag = null;
-        this.setData({ canvasDragging: false });
-    },
-
-    onStampScaleStart(event) {
-        const uid = event.currentTarget.dataset.uid;
-        const sheetIdx = Number(event.currentTarget.dataset.sheet);
-        const touch = event.touches && event.touches[0];
-        const target = this.data.placedStamps.find(s => s.uid === uid);
-        if (!touch || !target) return;
-        this.stampScale = {
-            uid, sheetIdx,
-            startX: touch.clientX,
-            origW: target.wPct,
-            origH: target.hPct,
-            rect: null,
-        };
-        this.setData({ canvasDragging: true });
-        this.measureSheetRect(sheetIdx, rect => {
-            if (this.stampScale) this.stampScale.rect = rect;
-        });
-    },
-
-    onStampScaleMove(event) {
-        const sc = this.stampScale;
-        const touch = event.touches && event.touches[0];
-        if (!sc || !touch || !sc.rect) return;
-        const deltaPct = ((touch.clientX - sc.startX) / sc.rect.width) * 100;
-        const scale = Math.max(0.4, Math.min(2.4, (sc.origW + deltaPct) / sc.origW));
-        const nextPlaced = this.data.placedStamps.map(st => {
-            if (st.uid !== sc.uid) return st;
-            return Object.assign({}, st, {
-                wPct: Math.max(8, Math.min(60, sc.origW * scale)),
-                hPct: Math.max(6, Math.min(45, sc.origH * scale)),
-            });
-        });
-        const placedStampsBySheet = this.computePlacedStampsBySheet(this.data.sheets, nextPlaced, this.data.crossPageStamp);
-        this.setData({ placedStamps: nextPlaced, placedStampsBySheet });
-    },
-
-    onStampScaleEnd() {
-        if (!this.stampScale) return;
-        this.stampScale = null;
-        this.setData({ canvasDragging: false });
-    },
 });
 
 

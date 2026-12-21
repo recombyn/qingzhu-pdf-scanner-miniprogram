@@ -1,0 +1,49 @@
+const orderApi = require('./order-api');
+const fileFilter = require('./file-filter');
+const scanProjects = require('./scan-projects');
+
+function appInstance() {
+    return typeof getApp === 'function' ? getApp() : null;
+}
+
+function openProject(paths, title) {
+    const app = appInstance();
+    if (!app || !app.globalData || !paths.length) return false;
+    app.globalData.pendingPages = paths;
+    wx.navigateTo({
+        url: '/pages/editor/editor?mode=project&title=' + encodeURIComponent(title || '扫描文档'),
+        fail() { wx.showToast({ title: '无法打开编辑器', icon: 'none' }); },
+    });
+    return true;
+}
+
+async function openScannedFile(file) {
+    if (!file) return false;
+    const filename = String(file.filename || file.name || '');
+    const project = scanProjects.findProject(filename);
+    if (project && Array.isArray(project.pages) && project.pages.length) {
+        const title = project.docTitle || filename.replace(/\.[a-z0-9]+$/i, '');
+        return openProject(project.pages.map(function (page) { return page.path; }), title);
+    }
+    const extension = fileFilter.getExtension(filename, file.extension || '');
+    if (fileFilter.IMAGE_EXTENSIONS.includes(extension)) {
+        let path = file.localPath || '';
+        if (!path && file.url) {
+            wx.showLoading({ title: '正在准备编辑', mask: true });
+            try {
+                path = await orderApi.downloadFile(file.url, filename || ('image.' + extension));
+            } catch (error) {
+                wx.hideLoading();
+                wx.showToast({ title: error.message || '文件下载失败', icon: 'none' });
+                return false;
+            }
+            wx.hideLoading();
+        }
+        if (!path) return false;
+        return openProject([path], filename.replace(/\.[a-z0-9]+$/i, '') || '扫描图片');
+    }
+    wx.showToast({ title: '该扫描文档暂无可编辑的原图，请重新扫描', icon: 'none' });
+    return false;
+}
+
+module.exports = { openScannedFile };

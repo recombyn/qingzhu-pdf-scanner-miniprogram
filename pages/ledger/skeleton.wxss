@@ -1,0 +1,17 @@
+.ledger-placeholder {
+    height: 28rpx;
+    border-radius: 6rpx;
+    background: linear-gradient(90deg, #E9EEEB 25%, #F6F8F7 38%, #E9EEEB 62%);
+    background-size: 400% 100%;
+    animation: ledger-shimmer 1.3s ease infinite;
+}
+
+.placeholder-app { width: 28%; height: 28rpx; }
+.placeholder-time { width: 39%; height: 20rpx; }
+.placeholder-delta { width: 98rpx; height: 30rpx; }
+.placeholder-balance { width: 54rpx; height: 20rpx; margin-top: 10rpx; }
+
+@keyframes ledger-shimmer {
+    from { background-position: 100% 0; }
+    to { background-position: 0 0; }
+}

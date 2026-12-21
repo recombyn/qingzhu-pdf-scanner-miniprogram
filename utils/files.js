@@ -36,6 +36,7 @@ async function addFile(input) {
         id: createId(),
         name: String(options.name || '青竹文档.pdf'),
         type: String(options.type || 'pdf'),
+        category: String(options.category || ''),
         filePath: options.filePath,
         size,
         pages: Number(options.pages || 1),

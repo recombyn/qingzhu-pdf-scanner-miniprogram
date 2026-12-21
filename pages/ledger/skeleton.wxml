@@ -1,0 +1,17 @@
+<template name="ledgerSkeleton">
+    <view class="ledger-list" aria-label="正在加载星币明细">
+        <view wx:for="{{rows || widths}}" wx:key="*this" class="ledger-row" aria-hidden="{{true}}">
+            <view class="ledger-copy">
+                <view class="ledger-placeholder" style="width: {{widths[index % widths.length]}}%;"></view>
+                <view class="ledger-meta-row">
+                    <view class="ledger-placeholder placeholder-app"></view>
+                    <view class="ledger-placeholder placeholder-time"></view>
+                </view>
+            </view>
+            <view class="ledger-right">
+                <view class="ledger-placeholder placeholder-delta"></view>
+                <view wx:if="{{showBalance}}" class="ledger-placeholder placeholder-balance"></view>
+            </view>
+        </view>
+    </view>
+</template>

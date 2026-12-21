@@ -1,3 +1,5 @@
+@import "../ledger/skeleton.wxss";
+
 .recharge-page {
     min-height: 100vh;
     padding-bottom: calc(16rpx + env(safe-area-inset-bottom));
@@ -32,7 +34,6 @@
     border-top: 3.5rpx solid #1A2720;
     border-left: 3.5rpx solid #1A2720;
     transform: rotate(-45deg);
-    margin-left: 8rpx;
 }
 
 .nav-title {
@@ -51,9 +52,9 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin: 0 24rpx 18rpx;
+    margin: 0 0 18rpx;
     padding: 18rpx 24rpx 22rpx 30rpx;
-    border-radius: 24rpx;
+    border-radius: 0;
     background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.58) 48%, #FFFFFF 100%);
 }
 
@@ -151,14 +152,14 @@
 }
 
 .recharge-body {
-    padding: 0 24rpx;
+    padding: 0;
 }
 
 .section-card {
     margin-top: 0;
     margin-bottom: 18rpx;
-    padding: 22rpx 22rpx;
-    border-radius: 22rpx;
+    padding: 22rpx 24rpx;
+    border-radius: 0;
     background: #FFFFFF;
 }
 
@@ -278,7 +279,7 @@
     color: #8E9B93;
     font-size: 21rpx;
     line-height: 1.5;
-    text-align: left;
+    text-align: center;
 }
 
 .ledger-list {
@@ -402,8 +403,8 @@
 
 .rules-box {
     margin-top: 0;
-    padding: 18rpx 22rpx;
-    border-radius: 18rpx;
+    padding: 18rpx 24rpx;
+    border-radius: 0;
     background: #FFFFFF;
 }
 

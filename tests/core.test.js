@@ -11,9 +11,9 @@ function read(relativePath) {
 
 test('all declared mini program pages and Qingzhu tabbar icons exist', () => {
     const app = JSON.parse(read('app.json'));
-    assert.equal(app.window.navigationBarBackgroundColor, '#FFFFFF');
-    assert.equal(app.window.navigationBarTextStyle, 'black');
-    assert.equal(app.tabBar.color, '#AAB3AD');
+    assert.equal(app.window.navigationBarBackgroundColor, '#20866E');
+    assert.equal(app.window.navigationBarTextStyle, 'white');
+    assert.equal(app.tabBar.color, '#8D9891');
     assert.equal(app.tabBar.selectedColor, '#49A373');
     assert.equal(app.tabBar.borderStyle, 'black');
     assert.deepEqual(
@@ -54,17 +54,22 @@ test('home follows the full-bleed white brand hero + dual primary cards + 4x2 ho
     assert.match(markup, /最近文件/);
     assert.match(markup, /class="recent-sheet-mask"/);
     assert.match(markup, /class="recent-sheet-icon" src="\/assets\/icons\/action-open\.svg"/);
+    assert.match(markup, /bindtap="onRecentActionEdit">[\s\S]*?>编辑<\/text>/);
+    assert.match(markup, /bindtap="onRecentActionReconvert">[\s\S]*?>重新转换<\/text>/);
     assert.match(styles, /animation:\s*recent-sheet-mask-fade 0.2s ease-out/);
     assert.match(styles, /animation:\s*recent-sheet-up 0.2s ease-out/);
     assert.match(styles, /\.recent-sheet-grid\s*\{[\s\S]*justify-content:\s*space-around;[\s\S]*padding:\s*40rpx 28rpx 44rpx;/);
     assert.match(styles, /\.recent-sheet-item\s*\{[\s\S]*min-width:\s*140rpx;/);
     assert.match(markup, /\/assets\/images\/empty-files\.png/);
     assert.match(markup, /暂无文件/);
-    assert.match(styles, /background:\s*#EFF1F2/);
-    assert.match(script, /RECENT_LIMIT = 6/);
+    assert.match(styles, /\.home-page\s*\{[^}]*background:\s*#FFFFFF;/);
+    assert.match(styles, /\.hot-pager\s*\{[^}]*background:\s*#F4FAF7;/);
+    assert.doesNotMatch(styles, /\.hot-pager\s*\{[^}]*background:\s*#F1F5FC;/);
+    assert.match(script, /RECENT_LIMIT = 10/);
     assert.match(script, /\/pages\/tools\/tools/);
     assert.doesNotMatch(script, /\/pages\/capture\/capture/);
-    assert.match(script, /\/pages\/pdf\/pdf\?mode=/);
+    assert.match(script, /\.\.\.toolSourceSheet/);
+    assert.match(read('utils/tool-source-sheet.js'), /\/pages\/pdf\/pdf\?mode=/);
 
     const featuredKeys = toolRegistry.featuredTools.map(function (item) { return item.key; });
     ['scan', 'pdf-word', 'word-pdf', 'pdf-excel', 'excel-pdf', 'compress', 'merge', 'image-pdf'].forEach(function (key) {
@@ -91,7 +96,138 @@ test('home follows the full-bleed white brand hero + dual primary cards + 4x2 ho
     assert.doesNotMatch(toolsMarkup, /category-tabs/);
 });
 
-test('home and tools hide the native tab bar for scan and route image-pdf directly to pdf tool page', (t) => {
+test('toolbox opens each ID photo feature in its own mini program without a PDF picker', (t) => {
+    const previous = { Page: global.Page, wx: global.wx };
+    const toolsPath = require.resolve('../pages/tools/tools');
+    const original = require.cache[toolsPath];
+    t.after(() => {
+        Object.assign(global, previous);
+        if (original) require.cache[toolsPath] = original;
+        else delete require.cache[toolsPath];
+    });
+    let page;
+    const launches = [];
+    const notices = [];
+    global.Page = definition => { page = definition; };
+    global.wx = {
+        navigateToMiniProgram: options => launches.push(options),
+        showToast: options => notices.push(options),
+    };
+    delete require.cache[toolsPath];
+    require(toolsPath);
+    const groups = page.data.toolGroups;
+    assert.deepEqual(groups.slice(-2).map(group => group.label), ['PDF操作', '证件照']);
+    const items = groups.at(-1).items;
+    const app = JSON.parse(read('app.json'));
+    for (const item of items) {
+        assert.ok(fs.existsSync(path.join(root, item.icon)), item.icon);
+        page.onToolTap({ currentTarget: { dataset: { action: item.key } } });
+    }
+    assert.equal(page.data.sourceSheetVisible, false);
+    assert.deepEqual(launches.map(option => option.path), [
+        'pages/sizes/sizes',
+        'pages/editor/editor?scene=recolor',
+        'pages/editor/editor?scene=crop',
+        'pages/tool/tool?tool=compress',
+        'pages/tool/tool?tool=format',
+    ]);
+    for (const option of launches) {
+        assert.equal(option.appId, 'wx2dfc7670fdf010aa');
+        assert.ok(app.navigateToMiniProgramAppIdList.includes(option.appId));
+        assert.equal(option.envVersion, 'release');
+    }
+    launches[0].fail({ errMsg: 'navigateToMiniProgram:fail cancel' });
+    assert.equal(notices.length, 0);
+    launches[0].fail({ errMsg: 'navigateToMiniProgram:fail' });
+    assert.equal(notices.length, 1);
+});
+
+test('toolbox uses four-column sections, recent tools, white pages and the Qingzhu teal navigation', (t) => {
+    const previous = { Page: global.Page, wx: global.wx };
+    const storage = new Map();
+    const toolsPath = require.resolve('../pages/tools/tools');
+    const original = require.cache[toolsPath];
+    let page;
+    t.after(() => {
+        Object.assign(global, previous);
+        if (original) require.cache[toolsPath] = original;
+        else delete require.cache[toolsPath];
+    });
+    global.wx = {
+        getStorageSync: key => storage.get(key),
+        setStorageSync: (key, value) => storage.set(key, value),
+        hideTabBar: ({ success }) => success(),
+        showTabBar() {},
+        showToast() {},
+        navigateToMiniProgram: options => {
+            assert.equal(options.appId, 'wx2dfc7670fdf010aa');
+            if (options.success) options.success();
+        },
+    };
+    global.Page = definition => {
+        page = definition;
+        page.setData = patch => Object.assign(page.data, patch);
+    };
+    delete require.cache[toolsPath];
+    require(toolsPath);
+    assert.equal(page.data.toolGroups[0].label, '最近使用');
+    assert.deepEqual(page.data.toolGroups[0].items.map(item => item.key),
+        ['image-pdf', 'pdf-word', 'id-photo', 'compress']);
+    assert.deepEqual(page.data.toolGroups.map(group => group.label),
+        ['最近使用', '文档扫描 & OCR', 'PDF转换', 'PDF操作', '证件照']);
+    require('../utils/recent-tools').record('ocr');
+    require('../utils/recent-tools').record('pdf-word');
+    require('../utils/recent-tools').record('ocr');
+    page.onShow();
+    assert.deepEqual(page.data.toolGroups[0].items.map(item => item.key),
+        ['ocr', 'pdf-word', 'image-pdf', 'id-photo']);
+    page.onToolTap({ currentTarget: { dataset: { action: 'id-photo' } } });
+    assert.equal(page.data.toolGroups[0].items[0].key, 'id-photo');
+    assert.ok(page.data.toolGroups[0].items.length <= 4);
+    assert.equal(page.data.toolGroups[0].label, '最近使用');
+
+    const toolsMarkup = read('pages/tools/tools.wxml');
+    const toolsStyles = read('pages/tools/tools.wxss');
+    assert.doesNotMatch(toolsMarkup, /tool-description|tool-icon-ring/);
+    assert.match(toolsStyles, /\.tool-card\s*\{[^}]*width:\s*25%;[^}]*align-items:\s*center;/s);
+    assert.match(toolsStyles, /\.recent-grid\s*\{[^}]*background:\s*#F4FAF7;/s);
+    assert.match(toolsStyles, /\.tools-page\s*\{[^}]*background:\s*#FFFFFF;/s);
+
+    const app = JSON.parse(read('app.json'));
+    assert.equal(app.window.navigationBarBackgroundColor, '#20866E');
+    assert.equal(app.window.navigationBarTextStyle, 'white');
+    assert.equal(app.window.backgroundColor, '#F3F6F4');
+    assert.match(read('app.wxss'), /page\s*\{[^}]*background:\s*#F3F6F4;/s);
+    assert.match(read('pages/capture/capture.wxss'), /\.capture-page\s*\{[^}]*background:\s*#111714;/s);
+    assert.match(read('pages/editor/editor.wxss'), /\.editor-root\s*\{[^}]*background:\s*#F2F4F3;/s);
+    assert.match(read('pages/pdf/pdf.wxss'), /\.pdf-page\s*\{[^}]*background:\s*#EFF1F2;/s);
+    assert.match(read('pages/ledger/ledger.wxss'), /\.ledger-page\s*\{[^}]*background:\s*#FFFFFF;/s);
+    assert.match(read('pages/signature/signature.wxss'), /\.sig-shell\s*\{[^}]*background:\s*#F4F7F5;/s);
+    assert.match(read('pages/mine/mine.wxss'), /\.mine-page\s*\{[^}]*background:\s*#EFF1F2;/s);
+    assert.match(read('pages/recharge/recharge.wxss'), /\.recharge-page\s*\{[^}]*background:\s*#EFF1F2;/s);
+    const captureConfig = JSON.parse(read('pages/capture/capture.json'));
+    assert.equal(captureConfig.navigationBarBackgroundColor, '#20866E');
+    assert.equal(captureConfig.navigationBarTextStyle, 'white');
+    for (const pagePath of app.pages) {
+        if (pagePath.endsWith('/home') || pagePath.endsWith('/mine') || pagePath.endsWith('/capture') || pagePath.endsWith('/editor') || pagePath.endsWith('/recharge')) continue;
+        const config = JSON.parse(read(pagePath + '.json'));
+        if (config.navigationStyle !== 'custom') {
+            const merged = { ...app.window, ...config };
+            assert.equal(merged.navigationBarBackgroundColor, '#20866E', pagePath);
+            assert.equal(merged.navigationBarTextStyle, 'white', pagePath);
+        }
+    }
+    assert.match(read('pages/editor/editor.wxss'), /\.preview-header\s*\{[^}]*background:\s*#20866E;/s);
+    assert.match(read('pages/editor/editor.wxss'), /\.dark-header\s*\{[^}]*background:\s*#0D1114;/s);
+    const ledgerStyles = read('pages/ledger/ledger.wxss');
+    assert.match(ledgerStyles, /\.ledger-page\s*\{[^}]*padding:\s*24rpx 24rpx/s);
+    assert.match(ledgerStyles, /\.list-card\s*\{[^}]*padding:\s*0;/s);
+    assert.match(ledgerStyles, /\.list-card\s*\{[^}]*border-radius:\s*0;/s);
+    assert.match(ledgerStyles, /\.export-icon-btn\s*\{[^}]*width:\s*36rpx;/s);
+    assert.match(ledgerStyles, /\.ledger-row\s*\{[^}]*padding:\s*24rpx 0;/s);
+});
+
+test('home and tools present scan and image-pdf choices above the native tab bar', (t) => {
     const previousPage = global.Page;
     const previousWx = global.wx;
     const previousApp = global.getApp;
@@ -124,9 +260,9 @@ test('home and tools hide the native tab bar for scan and route image-pdf direct
         for (const source of ['camera', 'album', 'wechat-image']) {
             open('scan');
             finishHiding();
-            assert.equal(page.data.imageSheetVisible, true);
+            assert.equal(page.data.sourceSheetVisible, true);
             assert.equal(calls.at(-1), 'hide');
-            page.onImageSourceSelect({ detail: { source } });
+            page.onSourceSelect({ detail: { source } });
             if (source === 'camera') {
                 assert.deepEqual(calls.slice(-2), ['show', '/pages/capture/capture']);
             } else {
@@ -139,26 +275,132 @@ test('home and tools hide the native tab bar for scan and route image-pdf direct
         }
         calls.length = 0;
         open('image-pdf');
-        assert.deepEqual(calls, ['/pages/pdf/pdf?mode=image-pdf']);
+        assert.deepEqual(calls, ['hide']);
+        finishHiding();
+        assert.equal(page.data.sourceSheetMode, 'image');
+        assert.equal(page.data.multiFile, true);
+        page.onCloseSourceSheet();
         calls.length = 0;
         open('scan');
         open('scan');
         assert.deepEqual(calls, ['hide']);
-        assert.equal(page.data.imageSheetVisible, false);
+        assert.equal(page.data.sourceSheetVisible, false);
         finishHiding();
-        assert.equal(page.data.imageSheetVisible, true);
-        page.onCloseImageSheet();
+        assert.equal(page.data.sourceSheetVisible, true);
+        page.onCloseSourceSheet();
         assert.deepEqual(calls, ['hide', 'show']);
         open('scan');
         page.onHide();
         finishHiding();
-        assert.equal(page.data.imageSheetVisible, false);
+        assert.equal(page.data.sourceSheetVisible, false);
         assert.deepEqual(calls.slice(-2), ['hide', 'show']);
         open('scan');
         finishHiding();
         page.onHide();
-        assert.equal(page.data.imageSheetVisible, false);
+        assert.equal(page.data.sourceSheetVisible, false);
         assert.deepEqual(calls.slice(-2), ['hide', 'show']);
+    }
+});
+
+test('tools choose documents before navigation and hand files to the requested workspace once', (t) => {
+    const previous = { Page: global.Page, wx: global.wx, getCurrentPages: global.getCurrentPages };
+    const routes = [];
+    const notices = [];
+    const load = name => {
+        let page;
+        const id = require.resolve('../pages/' + name + '/' + name);
+        delete require.cache[id];
+        global.Page = definition => { page = definition; };
+        require(id);
+        page.setData = patch => Object.assign(page.data, patch);
+        return page;
+    };
+    t.after(() => {
+        Object.assign(global, previous);
+        for (const name of ['home', 'tools', 'pdf']) {
+            delete require.cache[require.resolve('../pages/' + name + '/' + name)];
+        }
+    });
+    let hidden, picker, workspace;
+    global.wx = {
+        hideTabBar({ success }) { hidden = true; success(); },
+        showTabBar() { hidden = false; },
+        showToast({ title }) { notices.push(title); },
+        setNavigationBarTitle() {},
+        chooseMessageFile(options) { picker = options; },
+        navigateTo({ url, success }) {
+            const channel = new (require('node:events').EventEmitter)();
+            routes.push(url);
+            workspace = load('pdf');
+            global.getCurrentPages = () => [{}, workspace];
+            workspace.getOpenerEventChannel = () => channel;
+            workspace.onLoad(Object.fromEntries(new URLSearchParams(url.split('?')[1])));
+            assert.equal(workspace.data.awaitingFiles, true);
+            success({ eventChannel: channel });
+            assert.equal(workspace.data.awaitingFiles, false);
+            assert.equal(channel.listenerCount('pickedFiles'), 0);
+        },
+    };
+    const file = { name: '样例.pdf', path: 'tmp/doc.pdf', size: 123 };
+    const direct = load('pdf');
+    global.getCurrentPages = () => [direct];
+    direct.onLoad({ mode: 'split', picked: '1' });
+    assert.equal(direct.data.awaitingFiles, false);
+    for (const name of ['home', 'tools']) {
+        const page = load(name);
+        const open = action => page.onToolTap({ currentTarget: { dataset: { action } } });
+        const pick = () => page.onSourceSelect({ detail: { source: 'wechat-file' } });
+        open('split');
+        assert.equal(hidden, true);
+        assert.equal(page.data.sourceSheetMode, 'file');
+        assert.deepEqual(routes, []);
+        page.onCloseSourceSheet();
+        assert.equal(hidden, false);
+        open('split');
+        pick();
+        assert.equal(picker.type, 'file');
+        assert.equal(picker.count, 1);
+        assert.deepEqual(picker.extension, ['pdf']);
+        picker.fail({ errMsg: 'chooseMessageFile:fail cancel' });
+        assert.equal(hidden, false);
+        assert.deepEqual(notices, []);
+        open('split');
+        pick();
+        picker.success({ tempFiles: [{ name: 'wrong.xlsx', path: 'wrong.xlsx' }] });
+        assert.match(notices.pop(), /PDF/);
+        open('split');
+        pick();
+        picker.success({ tempFiles: [{ ...file, size: 26 * 1024 * 1024 }] });
+        assert.match(notices.pop(), /25MB/);
+        assert.deepEqual(routes, []);
+        for (const source of ['wechat', 'local']) {
+            open('split');
+            if (source === 'local') page.onSelectLocalFile({ detail: { file } });
+            else {
+                pick();
+                picker.success({ tempFiles: [file] });
+            }
+            assert.deepEqual(routes.splice(0), ['/pages/pdf/pdf?mode=split&picked=1']);
+            assert.equal(workspace.data.selectedFile.path, file.path);
+            assert.equal(workspace.data.mode, 'split');
+            assert.equal(hidden, false);
+            workspace.onOpenSourceSheet();
+            workspace.onSelectLocalFile({ detail: { file: { ...file, path: 'second.pdf' } } });
+            assert.equal(workspace.data.selectedFile.path, 'second.pdf');
+            assert.deepEqual(routes, []);
+        }
+        open('merge');
+        pick();
+        assert.ok(picker.count > 1);
+        picker.success({ tempFiles: [file, { ...file, path: 'second.pdf' }] });
+        assert.deepEqual(workspace.data.files.map(item => item.path), [file.path, 'second.pdf']);
+        assert.deepEqual(routes.splice(0), ['/pages/pdf/pdf?mode=merge&picked=1']);
+        open('word-pdf');
+        assert.deepEqual(page.data.fileExtensions, ['doc', 'docx']);
+        page.onCloseSourceSheet();
+        open('ocr');
+        assert.equal(page.data.sourceSheetMode, 'ocr');
+        page.onCloseSourceSheet();
     }
 });
 
@@ -170,7 +412,14 @@ test('capture sends one photo directly to the single-page editor', (t) => {
     assert.match(script, /createCameraContext\(\)/);
     assert.match(script, /takePhoto\(\{/);
     assert.match(script, /sourceType:\s*\['album'\]/);
-    assert.doesNotMatch(markup, /可连续拍摄|page-strip|onFinish/);
+    assert.doesNotMatch(markup, /可连续拍摄|page-strip/);
+    assert.match(markup, /bindtap="onChooseImages"/);
+    const styles = read('pages/capture/capture.wxss');
+    for (const name of ['scan-guide', 'guide-corner', 'corner-tl', 'corner-tr', 'corner-bl', 'corner-br']) {
+        const rule = styles.match(new RegExp('\\.' + name + '\\s*\\{[^}]*\\}'));
+        assert.ok(rule, name);
+        assert.doesNotMatch(rule[0], /border-radius/);
+    }
     const { Page, getApp, wx } = global;
     t.after(() => Object.assign(global, { Page, getApp, wx }));
     const globalData = {};
@@ -185,10 +434,61 @@ test('capture sends one photo directly to the single-page editor', (t) => {
     require('../pages/capture/capture');
     page.setData = data => Object.assign(page.data, data);
     page.onReady();
+    assert.equal(page.data.captureMode, 'single');
     page.onTakePhoto();
     page.onTakePhoto();
     assert.deepEqual(globalData.pendingPages, ['scan.jpg']);
     assert.deepEqual(routes, ['/pages/editor/editor?mode=scan']);
+});
+
+test('scanner album allows multi-select in both camera modes and preserves page order', (t) => {
+    const { MAX_SCAN_PAGES } = require('../utils/config');
+    const { Page, getApp, wx } = global;
+    const moduleId = require.resolve('../pages/capture/capture');
+    t.after(() => {
+        Object.assign(global, { Page, getApp, wx });
+        delete require.cache[moduleId];
+    });
+    let page;
+    let picker;
+    const globalData = {};
+    const routes = [];
+    global.Page = definition => { page = definition; };
+    global.getApp = () => ({ globalData });
+    global.wx = {
+        chooseMedia(options) { picker = options; },
+        redirectTo({ url }) { routes.push(url); },
+        showToast({ title }) { assert.match(title, /最多添加/); },
+    };
+    delete require.cache[moduleId];
+    require(moduleId);
+    page.setData = patch => Object.assign(page.data, patch);
+    page.onCameraError();
+    page.onChooseImages();
+    assert.equal(picker.count, 20);
+    assert.deepEqual(picker.sourceType, ['album']);
+    assert.deepEqual(picker.mediaType, ['image']);
+    picker.fail({ errMsg: 'chooseMedia:fail cancel' });
+    assert.equal(page.data.capturing, false);
+    assert.equal(routes.length, 0);
+
+    const tempFiles = ['b.jpg', 'a.png'].map(tempFilePath => ({ tempFilePath }));
+    page.onChooseImages();
+    picker.success({ tempFiles });
+    assert.deepEqual(globalData.pendingPages, ['b.jpg', 'a.png']);
+    assert.equal(globalData.scanSource, 'album');
+    const capturedPhotos = Array.from({ length: MAX_SCAN_PAGES - 2 }, (_, i) => i + '.jpg');
+    page.setData({ capturing: false, captureMode: 'batch', capturedPhotos });
+    page.onChooseImages();
+    assert.equal(picker.count, 2);
+    picker.success({ tempFiles });
+    assert.deepEqual(globalData.pendingPages, [...capturedPhotos, 'b.jpg', 'a.png']);
+    assert.deepEqual(routes, Array(2).fill('/pages/editor/editor?mode=scan'));
+    page.setData({ capturing: false, capturedPhotos: globalData.pendingPages });
+    picker = null;
+    page.onChooseImages();
+    assert.equal(picker, null);
+    assert.equal(page.data.capturing, false);
 });
 
 test('editor provides document preview, dark 8-handle crop editor, 5 filters and cloud PDF export', () => {
@@ -199,12 +499,16 @@ test('editor provides document preview, dark 8-handle crop editor, 5 filters and
         assert.match(script, new RegExp(label));
     });
     assert.match(markup, /普通预览/);
-    assert.doesNotMatch(markup, /swiper|onPrintDocument/);
+    assert.doesNotMatch(markup, /onPrintDocument|blank-page-hint|collage-dock-tip/);
+    assert.match(markup, /class="edit-swiper"/);
+    assert.match(markup, /wx:for="{{editImages}}"/);
     assert.equal(require('../utils/pdf-tool-registry').getTool('print'), null);
-    assert.match(markup, /onOpenLayoutSheet/);
-    assert.match(markup, /onOpenPreviewSheet/);
-    assert.match(markup, /onOpenEditSheet/);
-    assert.match(markup, /页面尺寸/);
+    for (const handler of ['onOpenCollageSheet', 'onAddBlankPage', 'onOpenStampSheet', 'onEnterEditMode',
+        'onObjectStart', 'onObjectMove', 'onObjectEnd', 'onObjectCancel']) {
+        assert.ok(markup.includes('="' + handler + '"'), handler);
+    }
+    assert.doesNotMatch(markup, /collage-dock-bar|collage-dock-done/);
+    assert.match(styles, /\.collage-dock\s*\{[^}]*position:\s*absolute;[^}]*background:\s*rgba\(0, 0, 0, 0\.8\);/);
     assert.deepEqual(require('../utils/scan-pages').LAYOUT_MODES.map(m => m.key), ['source', 'a4', 'a3', 'a5']);
     assert.match(markup, /切换预览方式/);
     assert.match(markup, /微信默认预览/);
@@ -269,7 +573,7 @@ test('continuous preview tracks the visible sheet and supports scan additions an
                 scrollOffset() { return this; },
                 boundingClientRect(callback) { if (callback) callback({ width: 300, height: 297 }); return this; },
                 exec(done) {
-                    if (done) done([{ top: 0, height: 297 }, [{ top: 0, height: 300 }, { top: 308, height: 300 }], { scrollTop: 0 }]);
+                    if (done) done([{ top: 0, width: 300, height: 297 }, [{ top: 0, height: 300 }, { top: 308, height: 300 }], { scrollTop: 0 }]);
                 },
             };
         },
@@ -321,14 +625,14 @@ test('continuous preview tracks the visible sheet and supports scan additions an
     scan.detectDocument = async () => require('../utils/document-scan').FULL;
     editor.syncPages([{ sourcePath: 'front', width: 860, height: 540 }], 0);
     editor.onAddSourceSelect({ detail: { source: 'album' } });
-    assert.equal(picker.count, 1);
-    picker.success({ tempFiles: [{ tempFilePath: 'back' }, { tempFilePath: 'extra' }] });
+    assert.equal(picker.count, 20);
+    picker.success({ tempFiles: [{ tempFilePath: 'back' }] });
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(editor.data.sheets.length, 2);
     assert.equal(editor.data.sheetIndex, 1);
     assert.equal(editor.data.editMode, true);
-    editor.onReady();
     assert.equal(editor.data.photoReady, false);
+    editor.onReady();
     assert.equal(editor.data.cropLines.length, 4);
     assert.ok(editor.data.imageStyle.includes('width:300px'));
     editor.onPhotoLoad({ currentTarget: { dataset: { id: editor.data.currentPage.id } } });
@@ -398,7 +702,7 @@ test('PDF sheets and JPG share the portrait layout without padding the intermedi
     const draws = [];
     let center;
     const context = {
-        fillRect() {}, rotate() {}, setTransform() {},
+        fillRect() {}, save() {}, restore() {}, rotate() {}, setTransform() {},
         translate(x, y) { center = [Math.round(x), Math.round(y)]; },
         drawImage(...args) { draws.push({ center, size: args.slice(-2).map(Math.round) }); },
     };
@@ -497,18 +801,27 @@ test('files page matches Qingzhu ID photo 5-day cloud retention orders pattern',
     const markup = read('pages/files/files.wxml');
     const styles = read('pages/files/files.wxss');
     const script = read('pages/files/files.js');
-    assert.match(markup, /retention-notice/);
-    assert.match(markup, /文件记录仅保留 \{\{retentionDays\}\} 天/);
+    assert.doesNotMatch(markup, /retention-notice|文件记录仅保留/);
     assert.match(markup, /\/assets\/images\/empty-files\.png/);
     assert.ok(fs.existsSync(path.join(root, 'assets/images/empty-files.png')));
     assert.match(markup, /暂无文件/);
     assert.doesNotMatch(markup, /保留至|fileCount|可分享|提取|order-footer|skeleton-footer/);
-    assert.match(markup, /\{\{item\.title\}\}<\/text>\s*<text[^>]*class="order-category">\{\{item\.category\}\}/);
-    assert.match(markup, /\{\{item\.createdText\}\}<\/text>\s*<view class="order-actions">/);
-    assert.match(markup, /bindtap="onPreview"/);
-    assert.match(markup, /bindtap="onShare">分享/);
+    assert.match(markup, /class="file-list-panel"/);
+    assert.match(markup, /wx:for="\{\{fileRows\}\}"/);
+    assert.match(markup, /class="file-row-name">\{\{file\.filename\}\}<\/text>/);
+    assert.match(markup, /class="file-row-meta">\{\{file\.sizeText\}\}  \{\{file\.createdText\}\}<\/text>/);
+    assert.match(markup, /class="selection-summary"/);
+    assert.doesNotMatch(markup, /order-actions|preview-action|doc-item|<text>创建：/);
+    assert.doesNotMatch(markup, /class="share-action"|bindtap="onShare"/);
+    assert.match(markup, /class="file-menu-mask"/);
+    assert.match(markup, /data-action="share" bindtap="onFileMenuAction"/);
+    assert.match(markup, /data-action="edit" bindtap="onFileMenuAction"/);
+    assert.match(markup, /data-action="reconvert" bindtap="onFileMenuAction"/);
     assert.match(styles, /\.state-illustration\s*\{[^}]*width:\s*360rpx;[^}]*height:\s*220rpx;/);
-    assert.match(styles, /\.files-page\s*\{[^}]*background:\s*#EFF1F2;/);
+    assert.match(styles, /\.files-page\s*\{[^}]*background:\s*#FFFFFF;/);
+    assert.match(styles, /\.selection-summary\s*\{[^}]*flex:\s*1;/s);
+    assert.match(styles, /\.selection-count\s*\{[^}]*margin-left:\s*18rpx;[^}]*text-align:\s*left/s);
+    assert.match(script, /fileRows/);
     assert.match(script, /orderApi\.listOrders/);
     assert.match(script, /orderApi\.downloadFile/);
     assert.match(script, /computeSkeletonRows/);
@@ -517,10 +830,10 @@ test('files page matches Qingzhu ID photo 5-day cloud retention orders pattern',
     assert.match(script, /wx\.shareFileMessage/);
 });
 
-test('file cards open documents and share the selected file or image using WeChat', async t => {
+test('file cards open documents and share files from the more sheet using WeChat', async t => {
     const orderApi = require('../utils/order-api');
     const original = { wx: global.wx, Page: global.Page, download: orderApi.downloadFile };
-    let page, menu;
+    let page;
     const calls = [];
     t.after(() => {
         global.wx = original.wx;
@@ -537,22 +850,145 @@ test('file cards open documents and share the selected file or image using WeCha
         openDocument(opts) { calls.push(['open', opts.filePath]); opts.complete(); },
         shareFileMessage(opts) { calls.push(['file', opts.fileName]); opts.complete(); },
         showShareImageMenu(opts) { calls.push(['image', opts.path]); opts.complete(); },
-        showActionSheet(opts) { menu = opts; },
     };
     const event = { currentTarget: { dataset: { id: 'doc' } } };
-    const files = [{ filename: '扫描.pdf', url: 'one.pdf', extension: 'pdf' }];
+    const files = [{ id: 'file-1', filename: '扫描.pdf', url: 'one.pdf', extension: 'pdf' }];
     page.data.orders = [{ id: 'doc', files }];
     await page.onPreview(event);
-    await page.onShare(event);
+    page.onFileMenu({ currentTarget: { dataset: { fileId: 'file-1' } } });
+    assert.equal(page.data.fileMenuVisible, true);
+    await page.onFileMenuAction({ currentTarget: { dataset: { action: 'share' } } });
     for (let i = 1; i < 7; i++) {
-        files.push({ filename: i + '.jpg', url: i + '.jpg', extension: 'jpg' });
+        files.push({ id: 'file-' + (i + 1), filename: i + '.jpg', url: i + '.jpg', extension: 'jpg' });
     }
-    page.onShare(event);
-    assert.equal(menu.itemList.length, 6);
-    menu.success({ tapIndex: 5 });
-    await menu.success({ tapIndex: 1 });
+    await page.handleFile(files[6], true);
     assert.deepEqual(calls, [['open', 'one.pdf'], ['file', '扫描.pdf'], ['image', '6.jpg']]);
     assert.equal(page.data.busy, false);
+});
+
+test('files page selects across orders, renames without changing extensions and deletes only after confirmation', async t => {
+    const orderApi = require('../utils/order-api');
+    const fileIds = ['a', 'b', 'c'].map(value => value.repeat(32));
+    let backing = [
+        { id: 'order-1', title: '报告.pdf', category: 'PDF转换', files: [
+            { id: fileIds[0], filename: '报告.pdf', url: 'one.pdf', size: 100 },
+            { id: fileIds[1], filename: '附件.jpg', url: 'two.jpg', size: 200 },
+        ] },
+        { id: 'order-2', title: '扫描.pdf', category: '文档扫描', files: [
+            { id: fileIds[2], filename: '扫描.pdf', url: 'three.pdf', size: 300 },
+        ] },
+    ];
+    const clone = value => JSON.parse(JSON.stringify(value));
+    const original = {
+        wx: global.wx, Page: global.Page, auth: require('../utils/auth'), queue: require('../utils/convert-queue'),
+        list: orderApi.listOrders, rename: orderApi.renameFile, remove: orderApi.deleteFiles,
+    };
+    let page, sheet, modal, renameCalls = [], deleteCalls = [], notices = [], rejectDelete = false;
+    let tabbarHidden = 0, tabbarShown = 0;
+    const filesPath = require.resolve('../pages/files/files');
+    const originalModule = require.cache[filesPath];
+    t.after(() => {
+        Object.assign(global, { wx: original.wx, Page: original.Page });
+        orderApi.listOrders = original.list;
+        orderApi.renameFile = original.rename;
+        orderApi.deleteFiles = original.remove;
+        if (originalModule) require.cache[filesPath] = originalModule;
+        else delete require.cache[filesPath];
+    });
+    global.wx = {
+        showActionSheet(options) { sheet = options; },
+        showModal(options) { modal = options; },
+        showToast(options) { notices.push(options.title); },
+        showLoading() {},
+        hideLoading() {},
+        hideTabBar(options) { tabbarHidden += 1; if (options.complete) options.complete(); },
+        showTabBar() { tabbarShown += 1; },
+    };
+    global.Page = definition => {
+        page = { ...definition, data: clone(definition.data) };
+        page.setData = patch => Object.assign(page.data, patch);
+    };
+    orderApi.listOrders = async () => ({ orders: clone(backing), runningTasks: [], retentionDays: 5 });
+    orderApi.renameFile = async (id, name) => {
+        renameCalls.push([id, name]);
+        const owner = backing.find(order => order.files.some(item => item.id === id));
+        const file = owner.files.find(item => item.id === id);
+        const oldFilename = file.filename;
+        file.filename = name + '.pdf';
+        if (owner.title === oldFilename) owner.title = file.filename;
+        return { id, filename: file.filename };
+    };
+    orderApi.deleteFiles = async ids => {
+        deleteCalls.push(ids);
+        if (rejectDelete) {
+            rejectDelete = false;
+            const error = new Error('部分文件已过期或不存在，请刷新后重试');
+            error.statusCode = 404;
+            throw error;
+        }
+        backing = backing.map(order => ({
+            ...order, files: order.files.filter(file => !ids.includes(file.id)),
+        })).filter(order => order.files.length);
+        return { deleted: ids.length };
+    };
+    delete require.cache[filesPath];
+    require(filesPath);
+    page.hidden = false;
+    page.setOrders(backing.map(order => ({
+        ...order,
+        files: order.files.map(file => ({
+            ...file, extension: file.filename.split('.').pop(), icon: '/assets/icons/card-pdf-word.svg', sizeText: '1 KB',
+        })),
+    })));
+    assert.equal(page.data.totalFiles, 3);
+    page.onFileMenu({ currentTarget: { dataset: { fileId: fileIds[0] } } });
+    assert.equal(page.data.fileMenuVisible, true);
+    assert.equal(page.data.fileMenuFileId, fileIds[0]);
+    assert.equal(tabbarHidden, 1);
+    await page.onFileMenuAction({ currentTarget: { dataset: { action: 'rename' } } });
+    assert.equal(page.data.fileMenuVisible, false);
+    assert.equal(tabbarShown, 1);
+    assert.equal(modal.content, '报告');
+    await modal.success({ confirm: true, content: '年度报告' });
+    assert.deepEqual(renameCalls, [[fileIds[0], '年度报告']]);
+    assert.equal(page.data.orders[0].files[0].filename, '年度报告.pdf');
+    assert.equal(page.data.orders[0].title, '年度报告.pdf');
+
+    rejectDelete = true;
+    page.onFileMenu({ currentTarget: { dataset: { fileId: fileIds[0] } } });
+    await page.onFileMenuAction({ currentTarget: { dataset: { action: 'delete' } } });
+    assert.match(modal.content, /1 个文件/);
+    await modal.success({ confirm: true });
+    assert.equal(page.data.totalFiles, 3);
+    assert.match(notices.at(-1), /不存在/);
+
+    page.startSelection({ currentTarget: { dataset: { fileId: fileIds[0] } } });
+    assert.equal(page.data.selectedCount, 1);
+    page.onOpenFile({ currentTarget: { dataset: { id: 'order-2', fileId: fileIds[2] } } });
+    assert.deepEqual(Object.keys(page.data.selected).sort(), [fileIds[0], fileIds[2]].sort());
+    assert.equal(page.data.selectedCount, 2);
+    page.toggleAll();
+    assert.equal(page.data.selectedCount, 3);
+    page.toggleAll();
+    assert.equal(page.data.selectedCount, 0);
+    page.onOpenFile({ currentTarget: { dataset: { id: 'order-1', fileId: fileIds[0] } } });
+    page.onOpenFile({ currentTarget: { dataset: { id: 'order-2', fileId: fileIds[2] } } });
+    page.deleteSelected();
+    assert.match(modal.content, /2 个文件/);
+    await modal.success({ confirm: true });
+    assert.deepEqual(deleteCalls.at(-1).sort(), [fileIds[0], fileIds[2]].sort());
+    assert.equal(page.data.totalFiles, 1);
+    assert.equal(page.data.selecting, false);
+    assert.equal(page.data.orders[0].files[0].id, fileIds[1]);
+    page.confirmDelete([fileIds[1]]);
+    await modal.success({ confirm: false });
+    assert.equal(page.data.totalFiles, 1);
+    assert.equal(deleteCalls.length, 2);
+    page.onFileMenu({ currentTarget: { dataset: { fileId: fileIds[1] } } });
+    await page.onFileMenuAction({ currentTarget: { dataset: { action: 'delete' } } });
+    await modal.success({ confirm: true });
+    assert.equal(page.data.totalFiles, 0);
+    assert.equal(page.data.state, 'empty');
 });
 
 test('local file records persist metadata and clean the saved file', async (t) => {
@@ -607,7 +1043,7 @@ test('Mine and Settings pages match Qingzhu ID photo login, profile setup sheet 
     assert.match(mineScript, /auth\.updateProfile/);
     assert.match(mineScript, /onLogout/);
     assert.doesNotMatch(settingsMarkup, /退出登录/);
-    assert.equal(appConfig.WECHAT_APPID, 'wx2dfc7670fdf010aa');
+    assert.equal(appConfig.WECHAT_APPID, 'wx93579c884f88b5e4');
     assert.equal(appConfig.CLOUD_RUN_ENV_ID, 'prod-d5gt8fgyk2960411a');
     assert.equal(appConfig.CLOUD_RUN_SERVICE_NAME, 'express-h18w');
     assert.equal(appConfig.PDF_API_BASE, 'https://recombyn.com');
@@ -625,7 +1061,7 @@ test('PDF tools page routes all conversion and PDF operations exclusively throug
     assert.match(script, /toolOptions\.buildConvertParams/);
     assert.match(script, /pdfClient\.convert/);
     assert.match(script, /pdfClient\.convertMany/);
-    assert.match(script, /fileFilter\.filterPickedFiles/);
+    assert.match(read('utils/pdf-input.js'), /fileFilter\.filterPickedFiles/);
     assert.match(optionSchema, /pdfUserPassword/);
     assert.match(optionSchema, /watermarkText/);
     assert.match(optionSchema, /pageRanges/);

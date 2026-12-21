@@ -1,7 +1,20 @@
 <view class="files-page">
-    <view class="retention-notice">
-        <text class="notice-icon">i</text>
-        <text>文件记录仅保留 {{retentionDays}} 天，请及时分享或保存</text>
+    <view wx:if="{{state === 'ready'}}" class="file-toolbar">
+        <block wx:if="{{selecting}}">
+            <view class="selection-summary">
+                <view class="file-command" bindtap="toggleAll">{{selectedCount === totalFiles ? '取消全选' : '全选'}}</view>
+                <text class="selection-count">已选 {{selectedCount}} 项</text>
+            </view>
+            <view class="selection-actions">
+                <view wx:if="{{selectedCount === 1}}" class="file-command" bindtap="renameSelected">重命名</view>
+                <view class="file-command delete-command {{selectedCount ? '' : 'command-disabled'}}" bindtap="deleteSelected">删除</view>
+                <view class="file-command" bindtap="cancelSelection">取消</view>
+            </view>
+        </block>
+        <block wx:else>
+            <text class="file-total">共 {{totalFiles}} 个文件</text>
+            <view class="file-command" bindtap="startSelection">多选</view>
+        </block>
     </view>
 
     <view wx:if="{{runningTasks.length}}" class="running-task-list">
@@ -24,23 +37,16 @@
     </view>
 
     <view wx:if="{{state === 'loading' && !runningTasks.length}}" class="file-skeleton" aria-hidden="true">
-        <view class="skeleton-card" wx:for="{{skeletonRows}}" wx:key="*this">
-            <view class="skeleton-heading">
-                <view class="skeleton-line skeleton-title"></view>
-                <view class="skeleton-line skeleton-status"></view>
-            </view>
-            <view class="skeleton-doc-row">
-                <view class="skeleton-doc-icon"></view>
-                <view class="skeleton-doc-copy">
+        <view class="skeleton-toolbar">
+            <view class="skeleton-line skeleton-total"></view>
+            <view class="skeleton-line skeleton-command"></view>
+        </view>
+        <view class="file-list-panel">
+            <view class="skeleton-row" wx:for="{{skeletonRows}}" wx:key="*this">
+                <view class="skeleton-line skeleton-row-icon"></view>
+                <view class="skeleton-row-copy">
                     <view class="skeleton-line skeleton-name"></view>
                     <view class="skeleton-line skeleton-size"></view>
-                </view>
-            </view>
-            <view class="skeleton-meta">
-                <view class="skeleton-line skeleton-date"></view>
-                <view class="skeleton-actions">
-                    <view class="skeleton-button"></view>
-                    <view class="skeleton-button skeleton-button-primary"></view>
                 </view>
             </view>
         </view>
@@ -59,42 +65,64 @@
         <text class="state-text">扫描或转换文档后，可在这里打开和分享文件</text>
     </view>
 
-    <view wx:else class="order-list">
-        <view class="order-card" wx:for="{{orders}}" wx:key="id">
-            <view class="order-heading">
-                <text class="order-title">{{item.title}}</text>
-                <text wx:if="{{item.category}}" class="order-category">{{item.category}}</text>
+    <view wx:else class="file-list-panel">
+        <view
+            class="file-row {{selected[file.id] ? 'file-row-selected' : ''}}"
+            wx:for="{{fileRows}}"
+            wx:for-item="file"
+            wx:key="id"
+            data-id="{{file.orderId}}"
+            data-file-id="{{file.id}}"
+            bindtap="onOpenFile"
+            bindlongpress="startSelection"
+            hover-class="file-row-hover"
+        >
+            <view wx:if="{{selecting}}" class="file-check {{selected[file.id] ? 'file-checked' : ''}}"></view>
+            <image class="file-row-icon" src="{{file.icon}}" mode="aspectFit"></image>
+            <view class="file-row-copy">
+                <text class="file-row-name">{{file.filename}}</text>
+                <text class="file-row-meta">{{file.sizeText}}  {{file.createdText}}</text>
             </view>
-
-            <view class="doc-list">
-                <view
-                    class="doc-item"
-                    wx:for="{{item.files}}"
-                    wx:for-item="file"
-                    wx:key="id"
-                    data-id="{{item.id}}"
-                    data-file-id="{{file.id}}"
-                    bindtap="onOpenFile"
-                >
-                    <view class="doc-icon-box">
-                        <image src="{{file.icon}}" mode="aspectFit"></image>
-                    </view>
-                    <view class="doc-copy">
-                        <text class="doc-name">{{file.filename}}</text>
-                        <text class="doc-size">{{file.sizeText}}</text>
-                    </view>
-                </view>
-            </view>
-
-            <view class="order-meta">
-                <text>创建：{{item.createdText}}</text>
-                <view class="order-actions">
-                    <view class="preview-action" data-id="{{item.id}}" bindtap="onPreview">预览</view>
-                    <view class="share-action" data-id="{{item.id}}" bindtap="onShare">分享</view>
-                </view>
+            <view wx:if="{{!selecting}}" class="file-more" catchtap="onFileMenu" data-file-id="{{file.id}}" aria-label="更多操作">
+                <view></view><view></view><view></view>
             </view>
         </view>
     </view>
 
     <native-ad spacing="{{20}}"></native-ad>
+
+    <view wx:if="{{fileMenuVisible}}" class="file-menu-mask" bindtap="onCloseFileMenu">
+        <view class="file-menu-sheet" catchtap="onNoop">
+            <view class="file-menu-header">
+                <text class="file-menu-title">更多操作</text>
+                <view class="file-menu-close" bindtap="onCloseFileMenu" aria-role="button" aria-label="关闭">×</view>
+            </view>
+            <view class="file-menu-list">
+                <view wx:if="{{fileMenuScanned}}" class="file-menu-row" hover-class="file-menu-row-hover" data-action="edit" bindtap="onFileMenuAction">
+                    <image class="file-menu-icon" src="/assets/icons/editor-edit.svg" mode="aspectFit"></image>
+                    <text class="file-menu-label">编辑</text>
+                </view>
+                <view wx:elif="{{fileMenuToolKey}}" class="file-menu-row" hover-class="file-menu-row-hover" data-action="reconvert" bindtap="onFileMenuAction">
+                    <image class="file-menu-icon" src="/assets/icons/menu-reconvert.svg" mode="aspectFit"></image>
+                    <text class="file-menu-label">重新转换</text>
+                </view>
+                <view class="file-menu-row" hover-class="file-menu-row-hover" data-action="rename" bindtap="onFileMenuAction">
+                    <image class="file-menu-icon" src="/assets/icons/editor-edit.svg" mode="aspectFit"></image>
+                    <text class="file-menu-label">重命名</text>
+                </view>
+                <view class="file-menu-row" hover-class="file-menu-row-hover" data-action="share" bindtap="onFileMenuAction">
+                    <image class="file-menu-icon" src="/assets/icons/share.svg" mode="aspectFit"></image>
+                    <text class="file-menu-label">分享</text>
+                </view>
+                <view class="file-menu-row" hover-class="file-menu-row-hover" data-action="select" bindtap="onFileMenuAction">
+                    <image class="file-menu-icon" src="/assets/icons/edit-pages.svg" mode="aspectFit"></image>
+                    <text class="file-menu-label">多选</text>
+                </view>
+                <view class="file-menu-row" hover-class="file-menu-row-hover" data-action="delete" bindtap="onFileMenuAction">
+                    <image class="file-menu-icon" src="/assets/icons/delete.svg" mode="aspectFit"></image>
+                    <text class="file-menu-label file-menu-label-danger">删除</text>
+                </view>
+            </view>
+        </view>
+    </view>
 </view>

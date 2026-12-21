@@ -148,7 +148,7 @@ function boxStyle(box, sheet) {
     const angle = Number(box.angle || 0);
     return 'left:' + (box.x / sheet.width * 100).toFixed(3) + '%;top:' + (box.y / sheet.height * 100).toFixed(3)
         + '%;width:' + (box.width / sheet.width * 100).toFixed(3) + '%;height:' + (box.height / sheet.height * 100).toFixed(3) + '%;'
-        + (angle ? ('transform:rotate(' + angle.toFixed(1) + 'deg);') : '');
+        + (angle ? ('transform:rotate(' + angle.toFixed(1) + 'deg);--handle-angle:' + (-angle).toFixed(1) + 'deg;') : '');
 }
 
 function applyCustomCanvasBox(item, page, sheet) {
@@ -156,8 +156,8 @@ function applyCustomCanvasBox(item, page, sheet) {
     if (!custom) return item;
     const x = (Number(custom.xPct || 0) / 100) * sheet.width;
     const y = (Number(custom.yPct || 0) / 100) * sheet.height;
-    const width = Math.max(sheet.width * 0.08, (Number(custom.wPct || 30) / 100) * sheet.width);
-    const height = Math.max(sheet.height * 0.05, (Number(custom.hPct || 20) / 100) * sheet.height);
+    const width = Math.max(1, (Number(custom.wPct || 30) / 100) * sheet.width);
+    const height = Math.max(1, (Number(custom.hPct || 20) / 100) * sheet.height);
     const angle = Number(custom.angle || 0);
     return {
         index: item.index,
@@ -182,8 +182,45 @@ function fitInSlot(slot, ratio) {
 }
 
 // 支持跟随原图、A4、身份证/银行卡实寸、2/4/6 宫格、A4 拼页、A3、A5；支持每张图自由拖拽缩放旋转。
-function layoutPages(pages, modeOrCombine = false) {
-    const preset = resolveLayoutMode(modeOrCombine);
+function layoutPages(pages, modeOrCombine = false, paperSize = '') {
+    const preset = { ...resolveLayoutMode(modeOrCombine) };
+    if (paperSize) {
+        preset.paper = resolveLayoutMode(paperSize).paper;
+        preset.fixedPaper = true;
+    }
+    const sheets = [];
+    // A blank is a whole sheet. Manually arranged sheets also end automatic pagination.
+    for (let start = 0; start < pages.length;) {
+        const page = pages[start];
+        const group = page.sheetGroup || '';
+        let end = start + 1;
+        while (!page.isBlank && end < pages.length && !pages[end].isBlank && (pages[end].sheetGroup || '') === group) end++;
+        if (page.isBlank || group) {
+            const ratio = !preset.fixedPaper && page.sheetRatio || preset.paper.height / preset.paper.width;
+            const base = { ...preset, combine: false, presetSlots: null, grid: null };
+            const [sheet] = layoutRun([{ width: 1, height: ratio }], base);
+            sheet.first = start;
+            sheet.margins = page.margins || DEFAULT_MARGINS;
+            sheet.items = [];
+            if (!page.isBlank) {
+                for (let index = start; index < end; index++) {
+                    sheet.items.push(applyCustomCanvasBox({ index }, pages[index], sheet));
+                }
+            }
+            sheets.push(sheet);
+        } else {
+            for (const sheet of layoutRun(pages.slice(start, end), preset)) {
+                sheet.first += start;
+                sheet.items.forEach(item => { item.index += start; });
+                sheets.push(sheet);
+            }
+        }
+        start = end;
+    }
+    return sheets;
+}
+
+function layoutRun(pages, preset) {
     const { paper, fixedPaper, combine, presetSlots, grid } = preset;
     const ppm = Math.floor(MAX_SIDE / paper.height);
     const sheetWidth = paper.width * ppm;
@@ -191,7 +228,11 @@ function layoutPages(pages, modeOrCombine = false) {
 
     if (presetSlots || grid) {
         const slots = presetSlots
-            ? presetSlots.map(s => ({ x: s.xMm * ppm, y: s.yMm * ppm, width: s.wMm * ppm, height: s.hMm * ppm }))
+            ? presetSlots.map(s => ({
+                x: (paper.width - s.wMm) * ppm / 2,
+                y: ((s.yMm + s.hMm / 2) * paper.height / PAPER.height - s.hMm / 2) * ppm,
+                width: s.wMm * ppm, height: s.hMm * ppm,
+            }))
             : (function () {
                 const list = [];
                 const pad = grid.padMm * ppm;
@@ -560,20 +601,35 @@ async function renderImage(page) {
     return saveCanvas(canvas, width, height);
 }
 
+async function createWatermark(text) {
+    const canvas = wx.createOffscreenCanvas({ type: '2d', width: 1600, height: 120 });
+    const context = canvas.getContext('2d');
+    context.font = 'bold 90px sans-serif';
+    context.fillStyle = 'rgba(55, 67, 75, 0.32)';
+    context.textBaseline = 'middle';
+    const width = Math.min(canvas.width, Math.ceil(context.measureText(text).width) + 24);
+    context.fillText(text, 12, 60, width - 24);
+    const path = await new Promise((resolve, reject) => wx.canvasToTempFilePath({
+        canvas, x: 0, y: 0, width, height: 120, destWidth: width, destHeight: 120,
+        fileType: 'png', success: result => resolve(result.tempFilePath), fail: reject,
+    }));
+    return { path, ratio: width / 120 };
+}
+
 async function drawStampOverlay(canvas, stamp, sheetW, sheetH) {
     if (!stamp || !stamp.path) return;
     const context = canvas.getContext('2d');
     const image = await loadImage(canvas, stamp.path);
     const w = (Number(stamp.wPct || 22) / 100) * sheetW;
     const h = (Number(stamp.hPct || 15) / 100) * sheetH;
-    const x = (Number(stamp.xPct || 65) / 100) * sheetW;
-    const y = (Number(stamp.yPct || 70) / 100) * sheetH;
+    const x = (Number(stamp.xPct ?? 65) / 100) * sheetW;
+    const y = (Number(stamp.yPct ?? 70) / 100) * sheetH;
     const angle = Number(stamp.angle || 0);
     context.save();
-    if (stamp.sliceCount && stamp.sliceCount > 1) {
-        const idx = Math.max(0, Math.min(stamp.sliceCount - 1, Number(stamp.sliceIndex || 0)));
-        const sliceSrcW = image.width / stamp.sliceCount;
-        const sliceDstW = w / stamp.sliceCount;
+    if (stamp.isCrossPage) {
+        const idx = Math.max(0, Math.min(stamp.sliceTotal - 1, Number(stamp.sliceIndex || 0)));
+        const sliceSrcW = image.width / stamp.sliceTotal;
+        const sliceDstW = w;
         const rightX = sheetW - sliceDstW;
         context.drawImage(
             image,
@@ -583,7 +639,10 @@ async function drawStampOverlay(canvas, stamp, sheetW, sheetH) {
     } else {
         context.translate(x + w / 2, y + h / 2);
         context.rotate(angle * Math.PI / 180);
-        context.drawImage(image, -w / 2, -h / 2, w, h);
+        const fit = Math.min(w / image.width, h / image.height);
+        const width = image.width * fit;
+        const height = image.height * fit;
+        context.drawImage(image, -width / 2, -height / 2, width, height);
     }
     context.restore();
 }
@@ -633,5 +692,6 @@ module.exports = {
     layoutPages,
     processPage,
     processPages,
+    createWatermark,
     enhancePixels,
 };

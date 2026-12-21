@@ -1,8 +1,10 @@
+@import "./skeleton.wxss";
+
 .ledger-page {
     min-height: 100vh;
     box-sizing: border-box;
-    padding: 20rpx 24rpx calc(36rpx + env(safe-area-inset-bottom));
-    background: #F4F7F5;
+    padding: 24rpx 24rpx calc(40rpx + env(safe-area-inset-bottom));
+    background: #FFFFFF;
 }
 
 .summary-card {
@@ -114,36 +116,35 @@
 .ledger-toolbar {
     display: flex;
     align-items: center;
-    gap: 14rpx;
+    gap: 16rpx;
 }
 
 .filter-bar {
     display: flex;
     flex: 1;
     min-width: 0;
-    gap: 10rpx;
+    gap: 12rpx;
 }
 
 .filter-tab {
     flex: 1;
-    height: 60rpx;
-    line-height: 60rpx;
+    height: 64rpx;
+    line-height: 64rpx;
     border-radius: 999rpx;
     background: #FFFFFF;
     color: #5B6C62;
-    font-size: 23rpx;
+    font-size: 25rpx;
     text-align: center;
 }
 
 .export-icon-btn {
     flex: none;
     display: flex;
-    width: 64rpx;
+    width: 36rpx;
     height: 64rpx;
     align-items: center;
     justify-content: center;
-    border-radius: 50%;
-    background: #FFFFFF;
+    margin-right: -8rpx;
 }
 
 .export-icon-hover {
@@ -162,14 +163,13 @@
 .filter-tab-active {
     background: #49A373;
     color: #FFFFFF;
-    font-weight: 500;
+    font-weight: 600;
 }
 
 .list-card {
-    margin-top: 20rpx;
-    padding: 8rpx 26rpx;
-    border-radius: 20rpx;
-    background: #FFFFFF;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
 }
 
 .ledger-list {
@@ -181,7 +181,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 20rpx 0;
+    padding: 24rpx 0;
     border-bottom: 1rpx solid #EEF3F0;
 }
 
@@ -189,10 +189,26 @@
     border-bottom: 0;
 }
 
+.ledger-loading,
+.ledger-loading .list-card {
+    display: flex;
+    flex-direction: column;
+}
+
+.ledger-loading .list-card,
+.ledger-loading .ledger-list,
+.ledger-loading .ledger-row {
+    flex: 1;
+}
+
+.ledger-loading .ledger-row {
+    padding: 0;
+}
+
 .ledger-copy {
     flex: 1;
     min-width: 0;
-    padding-right: 16rpx;
+    padding-right: 20rpx;
 }
 
 .ledger-title-row {
@@ -281,7 +297,7 @@
 }
 
 .load-footer {
-    padding: 28rpx 0 12rpx;
+    padding: 24rpx 0 8rpx;
     color: #93A098;
     font-size: 22rpx;
     text-align: center;

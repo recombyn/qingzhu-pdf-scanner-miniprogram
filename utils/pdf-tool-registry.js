@@ -391,8 +391,28 @@ function getTool(key) {
     return null;
 }
 
+const CATEGORY_TOOL_KEYS = {
+    '扫描转Word': 'ocr',
+    '扫描转Excel': 'ocr-excel',
+    '批量水印': 'watermark',
+    'PDF压缩': 'compress',
+};
+
+function getToolByCategory(category) {
+    const label = String(category || '').trim();
+    if (!label) return null;
+    for (const group of CATEGORIES) {
+        for (const item of group.items) {
+            if (item.label === label) return getTool(item.key);
+        }
+    }
+    const key = CATEGORY_TOOL_KEYS[label];
+    return key ? getTool(key) : null;
+}
+
 module.exports = {
     featuredTools: FEATURED_TOOLS,
     categories: CATEGORIES,
     getTool,
+    getToolByCategory,
 };

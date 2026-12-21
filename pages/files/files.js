@@ -3,6 +3,9 @@ const fileFilter = require('../../utils/file-filter');
 const auth = require('../../utils/auth');
 const loginFlow = require('../../utils/login-flow');
 const convertQueue = require('../../utils/convert-queue');
+const pdfTools = require('../../utils/pdf-tool-registry');
+const fileEditor = require('../../utils/file-editor');
+const scanProjects = require('../../utils/scan-projects');
 
 function pad(value) {
     return String(value).padStart(2, '0');
@@ -50,9 +53,9 @@ function computeSkeletonRows() {
         // use fallback viewport
     }
     const pxPerRpx = windowWidth / 750;
-    const noticePx = 96 * pxPerRpx;
-    const cardPx = 286 * pxPerRpx;
-    const count = Math.max(4, Math.min(12, Math.ceil((windowHeight - noticePx) / cardPx) + 1));
+    const toolbarPx = 96 * pxPerRpx;
+    const rowPx = 96 * pxPerRpx;
+    const count = Math.max(8, Math.min(24, Math.ceil((windowHeight - toolbarPx) / rowPx) + 1));
     return Array.from({ length: count }, function (_, index) { return index + 1; });
 }
 
@@ -60,11 +63,20 @@ Page({
     data: {
         state: 'loading',
         orders: [],
+        fileRows: [],
         runningTasks: [],
         errorText: '',
         retentionDays: 5,
         busy: false,
+        selecting: false,
+        selected: {},
+        selectedCount: 0,
+        totalFiles: 0,
         skeletonRows: [1, 2, 3, 4, 5],
+        fileMenuVisible: false,
+        fileMenuFileId: '',
+        fileMenuScanned: false,
+        fileMenuToolKey: '',
     },
 
     onLoad() {
@@ -81,6 +93,7 @@ Page({
     },
 
     onShow() {
+        this.hidden = false;
         convertQueue.clearUnread();
         this.syncRunningTasks(this._serverRunningTasks || []);
         if (!auth.isSignedIn()) {
@@ -91,7 +104,11 @@ Page({
     },
 
     onHide() {
+        this.hidden = true;
+        this.listVersion = (this.listVersion || 0) + 1;
         this.stopPolling();
+        this.cancelSelection();
+        this.onCloseFileMenu();
     },
 
     onPullDownRefresh() {
@@ -99,7 +116,9 @@ Page({
     },
 
     onUnload() {
+        this.unloaded = true;
         this.stopPolling();
+        this.onCloseFileMenu();
         if (typeof this._unsubscribeQueue === 'function') {
             this._unsubscribeQueue();
             this._unsubscribeQueue = null;
@@ -126,19 +145,18 @@ Page({
     },
 
     async loadFiles(options) {
+        if (this.mutating || this.hidden) return;
+        const version = this.listVersion = (this.listVersion || 0) + 1;
         const silent = !!(options && options.silent);
-        if (!silent || !this.data.orders.length) {
+        if (!silent) {
             this.setData({ state: 'loading', errorText: '' });
         }
         try {
             const result = await orderApi.listOrders();
-            const orders = result.orders.map(decorate);
+            if (version !== this.listVersion) return;
+            const orders = result.orders.map(decorate).filter(order => order.files.length);
             this.syncRunningTasks(result.runningTasks || []);
-            this.setData({
-                state: orders.length ? 'ready' : 'empty',
-                orders,
-                retentionDays: result.retentionDays,
-            });
+            this.setOrders(orders, result.retentionDays);
             this.stopPolling();
             if ((result.runningTasks || []).length) {
                 this._pollTimer = setTimeout(() => {
@@ -146,6 +164,7 @@ Page({
                 }, 3500);
             }
         } catch (error) {
+            if (version !== this.listVersion) return;
             if (error && (error.statusCode === 401 || error.code === 'LOGIN_REQUIRED')) {
                 await auth.signOut();
                 wx.showToast({ title: '登录状态已过期，请重新登录', icon: 'none' });
@@ -157,6 +176,197 @@ Page({
                 errorText: error && error.message || '文件加载失败，请稍后重试',
             });
         }
+    },
+
+    setOrders(orders, retentionDays = this.data.retentionDays) {
+        const files = orders.flatMap(order => order.files);
+        const fileRows = orders.flatMap(order => order.files.map(file => ({
+            ...file,
+            orderId: order.id,
+            category: order.category || '',
+            createdText: order.createdText,
+        })));
+        const selected = {};
+        files.forEach(file => {
+            if (this.data.selected[file.id]) selected[file.id] = true;
+        });
+        this.setData({
+            orders, fileRows, retentionDays, selected,
+            state: files.length ? 'ready' : 'empty',
+            totalFiles: files.length,
+            selecting: this.data.selecting && !!files.length,
+            selectedCount: Object.keys(selected).length,
+        });
+    },
+
+    cancelSelection() {
+        this.setData({ selecting: false, selected: {}, selectedCount: 0 });
+    },
+
+    startSelection(event) {
+        if (this.data.busy || this.data.selecting) return;
+        const id = event.currentTarget.dataset.fileId;
+        this.setData({ selecting: true, selected: id ? { [id]: true } : {}, selectedCount: id ? 1 : 0 });
+    },
+
+    toggleAll() {
+        if (this.data.busy) return;
+        const selected = {};
+        if (this.data.selectedCount !== this.data.totalFiles) {
+            this.data.orders.forEach(order => order.files.forEach(file => { selected[file.id] = true; }));
+        }
+        this.setData({ selected, selectedCount: Object.keys(selected).length });
+    },
+
+    onFileMenu(event) {
+        if (this.data.busy || this.data.fileMenuVisible) return;
+        const { fileId } = event.currentTarget.dataset;
+        const file = this.findFile(fileId);
+        const category = file && file.category || '';
+        const tool = pdfTools.getToolByCategory(category);
+        const open = () => {
+            if (this.unloaded) return;
+            this.setData({
+                fileMenuVisible: true,
+                fileMenuFileId: fileId,
+                fileMenuScanned: category === '文档扫描',
+                fileMenuToolKey: tool && category !== '文档扫描' ? tool.key : '',
+            });
+        };
+        if (typeof wx.hideTabBar === 'function') {
+            wx.hideTabBar({ animation: false, complete: open });
+        } else {
+            open();
+        }
+    },
+
+    onCloseFileMenu() {
+        if (!this.data.fileMenuVisible && !this.data.fileMenuFileId) return;
+        this.setData({ fileMenuVisible: false, fileMenuFileId: '', fileMenuScanned: false, fileMenuToolKey: '' });
+        if (typeof wx.showTabBar === 'function') wx.showTabBar({ animation: false });
+    },
+
+    onFileMenuAction(event) {
+        const action = event.currentTarget.dataset.action;
+        const fileId = this.data.fileMenuFileId;
+        const toolKey = this.data.fileMenuToolKey;
+        this.onCloseFileMenu();
+        if (!fileId) return;
+        if (action === 'edit') {
+            const file = this.findFile(fileId);
+            if (file) return fileEditor.openScannedFile(file);
+            return;
+        }
+        if (action === 'reconvert') return this.reconvertFile(toolKey);
+        if (action === 'rename') return this.renameFile(fileId);
+        if (action === 'share') {
+            const file = this.findFile(fileId);
+            if (file) return this.handleFile(file, true);
+            return;
+        }
+        if (action === 'select') return this.startSelection({ currentTarget: { dataset: { fileId } } });
+        if (action === 'delete') return this.confirmDelete([fileId]);
+    },
+
+    onNoop() {},
+
+    findFile(id) {
+        for (const order of this.data.orders) {
+            const file = order.files.find(item => item.id === id);
+            if (file) return { ...file, category: order.category || '' };
+        }
+        return null;
+    },
+
+    reconvertFile(toolKey) {
+        if (!toolKey || !pdfTools.getTool(toolKey)) return;
+        wx.navigateTo({
+            url: '/pages/pdf/pdf?mode=' + toolKey + '&reconvert=1',
+            fail() { wx.showToast({ title: '无法打开转换页面', icon: 'none' }); },
+        });
+    },
+
+    renameSelected() {
+        if (this.data.selectedCount === 1) this.renameFile(Object.keys(this.data.selected)[0]);
+    },
+
+    renameFile(id) {
+        const file = this.data.orders.flatMap(order => order.files).find(item => item.id === id);
+        if (!file || this.data.busy) return;
+        const stem = file.filename.replace(/\.[a-z0-9]{1,12}$/i, '');
+        wx.showModal({
+            title: '重命名',
+            editable: true,
+            content: stem,
+            placeholderText: '请输入文件名，无需填写扩展名',
+            confirmText: '保存',
+            confirmColor: '#319765',
+            success: ({ confirm, content }) => {
+                if (!confirm) return;
+                const name = (content || '').trim();
+                if (!name || /[\\/:*?"<>|\x00-\x1f\x7f]|[.]$/.test(name)) {
+                    return wx.showToast({ title: '请输入有效的文件名', icon: 'none' });
+                }
+                if (name === stem) return;
+                return this.changeFiles('已重命名', async () => {
+                    const { filename } = await orderApi.renameFile(id, name);
+                    scanProjects.renameProject(file.filename, filename);
+                    return this.data.orders.map(order => {
+                        if (!order.files.some(item => item.id === id)) return order;
+                        return {
+                            ...order,
+                            title: order.title === file.filename ? filename : order.title,
+                            files: order.files.map(item => item.id === id ? { ...item, filename } : item),
+                        };
+                    });
+                });
+            },
+        });
+    },
+
+    deleteSelected() {
+        this.confirmDelete(Object.keys(this.data.selected));
+    },
+
+    confirmDelete(ids) {
+        if (this.data.busy || !ids.length) return;
+        wx.showModal({
+            title: '删除文件',
+            content: '确定从云端删除选中的 ' + ids.length + ' 个文件？删除后无法恢复。',
+            confirmText: '删除',
+            confirmColor: '#DC4141',
+            success: ({ confirm }) => {
+                if (!confirm) return;
+                const removed = new Set(ids);
+                return this.changeFiles('已删除', async () => {
+                    await orderApi.deleteFiles(ids);
+                    return this.data.orders.map(order => ({
+                        ...order, files: order.files.filter(file => !removed.has(file.id)),
+                    })).filter(order => order.files.length);
+                });
+            },
+        });
+    },
+
+    async changeFiles(message, change) {
+        if (this.data.busy) return;
+        this.mutating = true;
+        this.listVersion = (this.listVersion || 0) + 1;
+        this.setData({ busy: true });
+        wx.showLoading({ title: '处理中', mask: true });
+        try {
+            const orders = await change();
+            this.cancelSelection();
+            this.setOrders(orders);
+        } catch (error) {
+            message = error.message || '操作失败，请稍后重试';
+        } finally {
+            this.mutating = false;
+            this.setData({ busy: false });
+            wx.hideLoading();
+        }
+        wx.showToast({ title: message, icon: 'none' });
+        return this.loadFiles({ silent: true });
     },
 
     findOrder(id) {
@@ -204,9 +414,17 @@ Page({
     },
 
     onOpenFile(event) {
+        if (this.data.busy) return;
         const order = this.findOrder(event.currentTarget.dataset.id);
         const fileId = event.currentTarget.dataset.fileId;
         const file = order && order.files.find(function (item) { return item.id === fileId; });
+        if (file && this.data.selecting) {
+            const selected = { ...this.data.selected };
+            if (selected[fileId]) delete selected[fileId];
+            else selected[fileId] = true;
+            this.setData({ selected, selectedCount: Object.keys(selected).length });
+            return;
+        }
         return this.handleFile(file);
     },
 
@@ -215,27 +433,4 @@ Page({
         if (order) return this.handleFile(order.files[0]);
     },
 
-    onShare(event) {
-        if (this.data.busy) return;
-        const order = this.findOrder(event.currentTarget.dataset.id);
-        if (!order || !order.files.length) return;
-        if (order.files.length === 1) return this.handleFile(order.files[0], true);
-        this.chooseShareFile(order.files, 0);
-    },
-
-    chooseShareFile(files, start) {
-        // 微信操作菜单最多六项，多文件时为翻页预留一项。
-        const batch = files.length > 6 ? files.slice(start, start + 5) : files;
-        const itemList = batch.map(file => file.filename);
-        const next = start + batch.length;
-        if (files.length > 6) itemList.push(next < files.length ? '下一页' : '回到第一页');
-        wx.showActionSheet({
-            alertText: '选择要分享的文件',
-            itemList,
-            success: ({ tapIndex }) => {
-                if (tapIndex === batch.length) return this.chooseShareFile(files, next < files.length ? next : 0);
-                return this.handleFile(batch[tapIndex], true);
-            },
-        });
-    },
 });

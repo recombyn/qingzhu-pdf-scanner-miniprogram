@@ -14,8 +14,8 @@
   ],
   "window": {
     "navigationBarTitleText": "青竹PDF转换助手",
-    "navigationBarBackgroundColor": "#FFFFFF",
-    "navigationBarTextStyle": "black",
+    "navigationBarBackgroundColor": "#20866E",
+    "navigationBarTextStyle": "white",
     "backgroundColor": "#F3F6F4",
     "backgroundTextStyle": "dark"
   },
@@ -61,7 +61,7 @@
     "source-sheet": "/components/source-sheet/index"
   },
   "navigateToMiniProgramAppIdList": [
-    "wx93579c884f88b5e4"
+    "wx2dfc7670fdf010aa"
   ],
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents",

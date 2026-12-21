@@ -1,7 +1,7 @@
 {
   "navigationBarTitleText": "我的文件",
-  "navigationBarBackgroundColor": "#FFFFFF",
-  "navigationBarTextStyle": "black",
+  "navigationBarBackgroundColor": "#20866E",
+  "navigationBarTextStyle": "white",
   "enablePullDownRefresh": true,
   "backgroundColor": "#E7F3EC"
 }

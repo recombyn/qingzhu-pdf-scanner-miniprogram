@@ -1,7 +1,7 @@
 .home-page {
     min-height: 100vh;
     padding-bottom: 24rpx;
-    background: linear-gradient(180deg, #D8F1E3 0%, #EAF7F0 360rpx, #F4F7F5 520rpx, #F2F6F4 100%);
+    background: #FFFFFF;
 }
 
 .hero-band {
@@ -84,13 +84,13 @@
     display: flex;
     flex: 1;
     min-width: 0;
-    height: 218rpx;
+    height: 198rpx;
     box-sizing: border-box;
     flex-direction: column;
     align-items: flex-start;
     padding: 28rpx 24rpx 24rpx;
     overflow: hidden;
-    border-radius: 24rpx;
+    border-radius: 16rpx;
 }
 
 .primary-card-scan {
@@ -180,7 +180,7 @@
 
 .panel-card {
     margin-top: 22rpx;
-    padding: 28rpx 24rpx 26rpx;
+    padding: 22rpx 0 16rpx;
     border-radius: 24rpx;
     background: #FFFFFF;
 }
@@ -224,11 +224,14 @@
 }
 
 .hot-pager {
-    height: 124rpx;
+    height: 158rpx;
+    border-radius: 20rpx;
+    background: #F4FAF7;
     margin-top: 22rpx;
 }
 
 .hot-grid {
+    padding: 0 8rpx;
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
@@ -478,6 +481,11 @@
 .recent-sheet-icon {
     width: 56rpx;
     height: 56rpx;
+}
+
+.recent-sheet-icon-edit {
+    width: 50rpx;
+    height: 50rpx;
 }
 
 .recent-sheet-label {

@@ -1,3 +1,4 @@
+<import src="../ledger/skeleton.wxml"/>
 <view class="recharge-page">
     <view class="hero-band">
         <view
@@ -78,7 +79,8 @@
                     <view class="section-more-arrow"></view>
                 </view>
             </view>
-            <view wx:if="{{ledger.length}}" class="ledger-list">
+            <template wx:if="{{loading && !ledger.length}}" is="ledgerSkeleton" data="{{widths: [82, 64, 90], showBalance: false}}"/>
+            <view wx:elif="{{ledger.length}}" class="ledger-list">
                 <view class="ledger-row" wx:for="{{ledger}}" wx:key="id">
                     <view class="ledger-copy">
                         <view class="ledger-title-row">
@@ -100,13 +102,14 @@
             <text class="rules-title">星币使用说明</text>
             <text class="rules-item">1. 1 元 = 10 星币，常规格式转换 2 星币/次，OCR 与 CAD 转换 5 星币/次，基础文档扫描与合并免费。</text>
             <view class="rules-item">
-                <text>2. 同一微信登录</text>
+                <text>2. 使用同一微信账号登录时，充值星币仅在</text>
                 <text class="rules-link" data-app="id-photo" bindtap="onOpenMiniApp">青竹证件照生成器</text>
-                <text>、</text>
+                <text>和</text>
                 <text class="rules-link" data-app="pdf" bindtap="onOpenMiniApp">青竹PDF转换助手</text>
-                <text>等系列小程序，充值星币实时互通；各小程序赠送星币仅限本应用使用，消费时优先扣除赠送星币。</text>
+                <text>之间通用。赠送星币仅限在领取时所在的小程序内使用，消费时优先扣除。</text>
             </view>
-            <text class="rules-item">3. 若云端转换失败，扣除的星币会自动全额退回原账户。</text>
+            <text class="rules-item">3. 云端转换失败时，本次扣除的星币会自动全额退回原账户。</text>
+            <text class="rules-item">4. 充值成功后不支持退款或提现，请按需充值。</text>
         </view>
     </view>
 </view>
