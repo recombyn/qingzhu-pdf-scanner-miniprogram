@@ -4,10 +4,54 @@ const path = require('node:path');
 const { test } = require('node:test');
 
 const root = path.resolve(__dirname, '..');
+const profileApi = require('../utils/profile');
+const pdfConfig = require('../utils/config');
 
 function read(relativePath) {
     return fs.readFileSync(path.join(root, relativePath), 'utf8');
 }
+
+test('PDF text checks send a fresh WeChat login code to the shared backend', async t => {
+    const previous = { wx: global.wx, getApp: global.getApp };
+    t.after(() => Object.assign(global, previous));
+    let request;
+    global.wx = {
+        login({ success }) { success({ code: 'fresh-code' }); },
+    };
+    global.getApp = () => ({
+        async callCloudContainer(input) {
+            request = input;
+            return { statusCode: 200, data: { ok: true } };
+        },
+    });
+
+    await profileApi.checkText('待审核文字', 2);
+
+    assert.equal(request.path, '/api/v1/security/text-check');
+    assert.deepEqual(request.data, {
+        appId: pdfConfig.WECHAT_APPID,
+        code: 'fresh-code',
+        content: '待审核文字',
+        scene: 2,
+    });
+});
+
+test('PDF editor checks local text and local watermarks before creating them', () => {
+    const script = read('pages/editor/editor.js');
+    const addTextStart = script.indexOf('onAddText()');
+    const addTextEnd = script.indexOf('addTextOverlay(text)', addTextStart);
+    const watermarkStart = script.indexOf('onAddWatermark()');
+    const watermarkEnd = script.indexOf('onPreviewFullPdf()', watermarkStart);
+    assert.match(script.slice(addTextStart, addTextEnd), /await profileApi\.checkText\(text\)/);
+    assert.match(script.slice(watermarkStart, watermarkEnd), /await profileApi\.checkText\(text\)/);
+});
+
+test('custom back arrows align with the 24rpx content inset', () => {
+    for (const relativePath of ['pages/editor/editor.wxss', 'pages/recharge/recharge.wxss']) {
+        const styles = read(relativePath);
+        assert.match(styles, /\.nav-back\s*\{[^}]*justify-content:\s*flex-start;[^}]*padding-left:\s*12rpx;/);
+    }
+});
 
 test('all declared mini program pages and Qingzhu tabbar icons exist', () => {
     const app = JSON.parse(read('app.json'));
@@ -645,9 +689,12 @@ test('editor provides document preview, dark 8-handle crop editor, 5 filters and
     for (const handler of ['onOpenCollageSheet', 'onOpenStampSheet', 'onEnterMoreImageEdit',
         'onOpenTextEditMode', 'onAddText', 'onTextFontTap', 'onTextColorTap', 'onTextSizeTap',
         'onDeleteSelectedText', 'onFinishTextEdit', 'onOpenLayoutSheet', 'onOpenConvertSheet', 'onOpenMoreSheet',
-        'onObjectStart', 'onObjectMove', 'onObjectEnd', 'onObjectCancel', 'onDeselectSelection']) {
+        'onObjectStart', 'onObjectMove', 'onObjectEnd', 'onObjectCancel', 'onDeselectSelection',
+        'onDeleteObject']) {
         assert.ok(markup.includes('="' + handler + '"'), handler);
     }
+    assert.match(markup, /catchtap="onDeleteObject"/);
+    assert.doesNotMatch(markup, /catchtap="\{\{deleteHandler/);
     assert.match(markup, /catchtap="onDeselectSelection"/);
     assert.match(markup, /\) \? 'onSelectCanvasItem' : 'onTapBlankSheet'/);
     assert.match(markup, /textEditMode \? 'onSelectText' : 'onTapBlankSheet'/);
@@ -1966,12 +2013,48 @@ test('editor text colors support custom hex input and page eyedropper sampling',
     assert.match(editorWxml, /bindtap="onStartEyedropper"/);
     assert.match(editorWxml, /catchtap="onEyedropperTap"/);
     assert.match(editorWxml, /点击预览页任意位置吸取颜色/);
+    assert.match(editorWxml, /bindtap="onTextColorTap"[\s\S]*?src="\/assets\/icons\/editor-color\.svg"/);
+    assert.match(editorWxml, /bindtap="onTextBackgroundTap"[\s\S]*?src="\/assets\/icons\/editor-color-grid\.svg"/);
+    assert.match(editorWxml, /class="dock-tool-icon dock-tool-icon-delete"/);
     assert.match(editorWxss, /\.eyedropper-layer\s*\{/);
     assert.match(editorWxss, /\.eyedropper-hint\s*\{/);
+    assert.match(editorWxss, /\.dock-tool-icon-background\s*\{\s*width:\s*40rpx;\s*height:\s*40rpx;/);
+    assert.match(editorWxss, /\.dock-tool-icon-delete\s*\{\s*width:\s*36rpx;\s*height:\s*36rpx;/);
     assert.match(scanPages, /drawStampOverlay\(canvas, stamp, width, height\)/);
     assert.match(scanPages, /drawTextOverlay\(canvas, textItem, width, height\)/);
     assert.ok(fs.existsSync(path.join(root, 'assets/icons/editor-pipette.svg')));
     assert.ok(fs.existsSync(path.join(root, 'assets/icons/editor-color-grid.svg')));
+});
+
+test('editor delete controls remove the selected text object', (t) => {
+    const moduleId = require.resolve('../pages/editor/editor');
+    const cachedEditor = require.cache[moduleId];
+    const originalPage = global.Page;
+    let editor;
+    t.after(() => {
+        global.Page = originalPage;
+        if (cachedEditor) require.cache[moduleId] = cachedEditor;
+        else delete require.cache[moduleId];
+    });
+    global.Page = (definition) => { editor = definition; };
+    delete require.cache[moduleId];
+    require(moduleId);
+    editor.data = {
+        placedTexts: [{ uid: 'text-1' }, { uid: 'text-2' }],
+        placedTextsBySheet: [],
+        sheets: [],
+        selectedTextUid: 'text-1',
+    };
+    editor.setData = (patch) => Object.assign(editor.data, patch);
+    editor.computePlacedTextsBySheet = (sheets, placedTexts) => placedTexts;
+    editor.onDeleteObject({ currentTarget: { dataset: { kind: 'text', uid: 'text-1' } } });
+    assert.deepEqual(editor.data.placedTexts, [{ uid: 'text-2' }]);
+    assert.deepEqual(editor.data.placedTextsBySheet, [{ uid: 'text-2' }]);
+    editor.setData({ selectedTextUid: 'text-2' });
+    editor.onDeleteSelectedText();
+    assert.deepEqual(editor.data.placedTexts, []);
+    assert.deepEqual(editor.data.placedTextsBySheet, []);
+    assert.equal(editor.data.selectedTextUid, '');
 });
 
 test('payment failures preserve login and returning users skip profile setup', async () => {

@@ -3,7 +3,7 @@
         catchtouchstart="onObjectStart" catchtouchmove="onObjectMove"
         catchtouchend="onObjectEnd" catchtouchcancel="onObjectCancel"></view>
     <view class="canvas-ctrl canvas-ctrl-del" data-index="{{idx}}" data-uid="{{uid}}" data-kind="{{kind || ''}}"
-        catchtouchstart="onNoop" catchtap="{{deleteHandler || (uid ? 'onDeleteStamp' : 'onDeleteCanvasItem')}}">
+        catchtouchstart="onNoop" catchtap="onDeleteObject">
         <image class="ctrl-glyph" src="/assets/icons/canvas-close.svg" mode="aspectFit"/>
     </view>
     <view wx:if="{{!cross}}" wx:for="{{['rotate', 'scale']}}" wx:key="*this" wx:for-item="action"
@@ -103,7 +103,7 @@
                     >
                         <view class="sheet-text-inner" style="{{tx.textStyle}}"><text>{{tx.text}}</text></view>
                         <template wx:if="{{textEditMode && selectedTextUid === tx.uid}}" is="objectControls"
-                            data="{{uid: tx.uid, sheet: index, kind: 'text', deleteHandler: 'onDeleteText'}}"/>
+                            data="{{uid: tx.uid, sheet: index, kind: 'text'}}"/>
                     </view>
                     <view
                         wx:if="{{eyedropperMode}}"
@@ -226,7 +226,7 @@
                         <text class="dock-tool-label">颜色</text>
                     </view>
                     <view class="dock-tool-item" bindtap="onTextBackgroundTap" hover-class="icon-hover">
-                        <image class="dock-tool-icon" src="/assets/icons/editor-color.svg" mode="aspectFit"></image>
+                        <image class="dock-tool-icon dock-tool-icon-background" src="/assets/icons/editor-color-grid.svg" mode="aspectFit"></image>
                         <text class="dock-tool-label">背景色</text>
                     </view>
                     <view class="dock-tool-item" bindtap="onTextSizeTap" hover-class="icon-hover">
@@ -234,7 +234,7 @@
                         <text class="dock-tool-label">字号</text>
                     </view>
                     <view class="dock-tool-item" bindtap="onDeleteSelectedText" hover-class="icon-hover">
-                        <image class="dock-tool-icon" src="/assets/icons/delete.svg" mode="aspectFit"></image>
+                        <image class="dock-tool-icon dock-tool-icon-delete" src="/assets/icons/delete.svg" mode="aspectFit"></image>
                         <text class="dock-tool-label">删除</text>
                     </view>
                     </view>

@@ -25,7 +25,8 @@
     width: 72rpx;
     height: 72rpx;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
+    padding-left: 12rpx;
 }
 
 .nav-back-arrow {

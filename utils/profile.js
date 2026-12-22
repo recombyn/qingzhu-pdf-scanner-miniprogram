@@ -63,6 +63,32 @@ function updateProfile(authToken, patch) {
     });
 }
 
+function requestWechatCode() {
+    return new Promise(function (resolve, reject) {
+        wx.login({
+            success(result) {
+                const code = String(result && result.code || '');
+                if (code) {
+                    resolve(code);
+                    return;
+                }
+                reject(new Error('获取微信登录码失败，请重试'));
+            },
+            fail() { reject(new Error('获取微信登录码失败，请重试')); },
+        });
+    });
+}
+
+async function checkText(content, scene) {
+    const code = await requestWechatCode();
+    return request('POST', '/api/v1/security/text-check', {
+        appId: config.WECHAT_APPID,
+        code,
+        content: String(content == null ? '' : content),
+        scene: scene === undefined ? 2 : scene,
+    });
+}
+
 function avatarDataFromPath(filePath) {
     const path = String(filePath || '');
     if (!path || path.indexOf('/assets/') === 0) return Promise.resolve('');
@@ -99,5 +125,6 @@ module.exports = {
     openSession,
     getProfile,
     updateProfile,
+    checkText,
     avatarDataFromPath,
 };

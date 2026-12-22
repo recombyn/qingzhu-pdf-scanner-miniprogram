@@ -200,8 +200,12 @@ test('adding a local watermark and deleting the preceding sheet keeps the waterm
     const auth = require('../utils/auth');
     const client = require('../utils/pdf-client');
     const files = require('../utils/files');
+    const profileApi = require('../utils/profile');
     t.mock.method(auth, 'requireLogin', async () => {});
     t.mock.method(files, 'addFile', async () => {});
+    t.mock.method(profileApi, 'checkText', async text => {
+        assert.equal(text, '仅供核验');
+    });
     t.mock.method(scan, 'createWatermark', async text => {
         assert.equal(text, '仅供核验');
         return { path: 'mark.png', ratio: 4 };

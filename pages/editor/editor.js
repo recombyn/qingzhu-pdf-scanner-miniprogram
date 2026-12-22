@@ -7,6 +7,7 @@ const gestures = require('../../utils/sheet-gestures');
 const scanPages = require('../../utils/scan-pages');
 const documentScan = require('../../utils/document-scan');
 const pdfClient = require('../../utils/pdf-client');
+const profileApi = require('../../utils/profile');
 const wallet = require('../../utils/wallet');
 const stampStore = require('../../utils/stamp-store');
 const scanProjects = require('../../utils/scan-projects');
@@ -1405,6 +1406,7 @@ Page({
                 const text = Array.from(String(res.content || '').trim()).slice(0, 15).join('');
                 if (!text) return wx.showToast({ title: '请输入水印文字', icon: 'none' });
                 try {
+                    await profileApi.checkText(text);
                     const mark = await scanPages.createWatermark(text);
                     if (this.unloaded) return;
                     const sheet = this.data.sheets[sheetIndex];
@@ -1413,7 +1415,10 @@ Page({
                     this.placeOverlay({ path: mark.path, sheetIndex, kind: 'watermark', angle: -25,
                         xPct: 50 - wPct / 2, yPct: 50 - hPct / 2, wPct, hPct });
                 } catch (error) {
-                    wx.showToast({ title: '水印生成失败，请重试', icon: 'none' });
+                    wx.showToast({
+                        title: error && error.message || '水印生成失败，请重试',
+                        icon: 'none',
+                    });
                 }
             },
         });
@@ -1783,6 +1788,19 @@ Page({
         this.syncPages(pages, Math.min(index, pages.length - 1), { selectedCanvasItem: -1 });
     },
 
+    onDeleteObject(event) {
+        const { kind, uid } = event.currentTarget.dataset;
+        if (kind === 'text') {
+            this.onDeleteText(event);
+            return;
+        }
+        if (uid) {
+            this.onDeleteStamp(event);
+            return;
+        }
+        this.onDeleteCanvasItem(event);
+    },
+
     /* ====== Electronic Stamps, Signature Pad & Cross-Page Seal (骑缝章) ====== */
     computePlacedStampsBySheet(sheets, placedStamps, crossPageStamp) {
         const total = sheets.length;
@@ -1876,14 +1894,22 @@ Page({
             placeholderText: '请输入要添加的文字',
             confirmText: '添加',
             confirmColor: '#319765',
-            success: (result) => {
+            success: async (result) => {
                 if (!result.confirm) return;
                 const text = String(result.content || '').trim();
                 if (!text) {
                     wx.showToast({ title: '请输入文字', icon: 'none' });
                     return;
                 }
-                this.addTextOverlay(text);
+                try {
+                    await profileApi.checkText(text);
+                    this.addTextOverlay(text);
+                } catch (error) {
+                    wx.showToast({
+                        title: error && error.message || '内容安全检测暂不可用，请稍后重试',
+                        icon: 'none',
+                    });
+                }
             },
         });
     },

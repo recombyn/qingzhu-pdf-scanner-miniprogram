@@ -34,7 +34,8 @@
     height: 72rpx;
     flex: none;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
+    padding-left: 12rpx;
 }
 
 .nav-back-chevron {
@@ -1573,6 +1574,16 @@
 .dock-tool-icon {
     width: 44rpx;
     height: 44rpx;
+}
+
+.dock-tool-icon-background {
+    width: 40rpx;
+    height: 40rpx;
+}
+
+.dock-tool-icon-delete {
+    width: 36rpx;
+    height: 36rpx;
 }
 
 .dock-icon-add { transform: scale(1.06); }
