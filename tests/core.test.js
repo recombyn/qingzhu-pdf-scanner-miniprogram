@@ -266,7 +266,7 @@ test('toolbox opens each ID photo feature in its own mini program without a PDF 
         'pages/tool/tool?tool=format',
     ]);
     for (const option of launches) {
-        assert.equal(option.appId, 'wx2dfc7670fdf010aa');
+        assert.equal(option.appId, 'wx93579c884f88b5e4');
         assert.ok(app.navigateToMiniProgramAppIdList.includes(option.appId));
         assert.equal(option.envVersion, 'release');
     }
@@ -294,7 +294,7 @@ test('toolbox uses four-column sections, recent tools, white pages and the Qingz
         showTabBar() {},
         showToast() {},
         navigateToMiniProgram: options => {
-            assert.equal(options.appId, 'wx2dfc7670fdf010aa');
+            assert.equal(options.appId, 'wx93579c884f88b5e4');
             if (options.success) options.success();
         },
     };
@@ -1291,7 +1291,7 @@ test('Mine and Settings pages match Qingzhu ID photo login, profile setup sheet 
     assert.match(mineScript, /auth\.updateProfile/);
     assert.match(mineScript, /onLogout/);
     assert.doesNotMatch(settingsMarkup, /退出登录/);
-    assert.equal(appConfig.WECHAT_APPID, 'wx93579c884f88b5e4');
+    assert.equal(appConfig.WECHAT_APPID, 'wx2dfc7670fdf010aa');
     assert.equal(appConfig.CLOUD_RUN_ENV_ID, 'prod-d5gt8fgyk2960411a');
     assert.equal(appConfig.CLOUD_RUN_SERVICE_NAME, 'express-h18w');
     assert.equal(appConfig.PDF_API_BASE, 'https://recombyn.com');

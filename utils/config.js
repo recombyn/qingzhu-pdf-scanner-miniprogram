@@ -1,7 +1,7 @@
 // 青竹PDF转换助手 · 业务配置
 // 第三方 API 密钥（如腾讯云市场度慧全能转 SecretId/SecretKey）只能放在服务端环境变量中，绝不写入小程序端。
 
-const WECHAT_APPID = 'wx93579c884f88b5e4';
+const WECHAT_APPID = 'wx2dfc7670fdf010aa';
 
 // 与青竹证件照生成器共用同一个云托管后端服务与自定义域名。
 const PDF_API_BASE = 'https://recombyn.com';

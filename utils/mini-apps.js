@@ -1,7 +1,7 @@
 const { WECHAT_APPID } = require('./config');
 
 const MINI_APPS = {
-    'id-photo': { appId: 'wx2dfc7670fdf010aa', name: '青竹证件照生成器' },
+    'id-photo': { appId: 'wx93579c884f88b5e4', name: '青竹证件照生成器' },
     pdf: { appId: WECHAT_APPID, name: '青竹PDF转换助手' },
 };
 
