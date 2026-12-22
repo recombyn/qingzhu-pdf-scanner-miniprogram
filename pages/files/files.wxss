@@ -57,23 +57,6 @@
 .delete-command { color: #DC4141; }
 .command-disabled { opacity: 0.4; }
 
-.file-more {
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 6rpx;
-    width: 40rpx;
-    height: 72rpx;
-}
-
-.file-more view {
-    width: 7rpx;
-    height: 7rpx;
-    border-radius: 50%;
-    background: #67776E;
-}
-
 .file-check {
     flex: none;
     width: 36rpx;
@@ -335,6 +318,16 @@
     margin: 0 20rpx;
 }
 
+.file-row-arrow {
+    width: 13rpx;
+    height: 13rpx;
+    flex: none;
+    margin-right: 4rpx;
+    border-top: 3rpx solid #C4CEC8;
+    border-right: 3rpx solid #C4CEC8;
+    transform: rotate(45deg);
+}
+
 .file-row-name {
     overflow: hidden;
     color: #33433A;
@@ -360,102 +353,4 @@
     margin-top: 16rpx;
     color: #8A968E;
     font-size: 20rpx;
-}
-
-/* File action bottom sheet */
-.file-menu-mask {
-    position: fixed;
-    z-index: 700;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    display: flex;
-    align-items: flex-end;
-    background: rgba(0, 0, 0, 0.45);
-}
-
-.file-menu-sheet {
-    width: 100%;
-    overflow: hidden;
-    padding-bottom: 12rpx;
-    border-radius: 28rpx 28rpx 0 0;
-    background: #FFFFFF;
-    animation: file-menu-up 0.2s ease-out;
-}
-
-.file-menu-header {
-    display: flex;
-    height: 102rpx;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 32rpx;
-    background: #F4F5F6;
-}
-
-.file-menu-title {
-    color: #1E2B24;
-    font-size: 32rpx;
-    font-weight: 500;
-}
-
-.file-menu-close {
-    display: flex;
-    width: 52rpx;
-    height: 52rpx;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    background: #E5E8E7;
-    color: #69756E;
-    font-size: 34rpx;
-    line-height: 1;
-}
-
-.file-menu-close-icon {
-    display: block;
-    width: 26rpx;
-    height: 26rpx;
-}
-
-.file-menu-list {
-    padding: 6rpx 0 12rpx;
-    background: #FFFFFF;
-}
-
-.file-menu-row {
-    display: flex;
-    height: 106rpx;
-    align-items: center;
-    padding: 0 36rpx;
-    border-bottom: 1rpx solid #F0F3F1;
-}
-
-.file-menu-row:last-child {
-    border-bottom: 0;
-}
-
-.file-menu-row-hover {
-    background: #F5F9F7;
-}
-
-.file-menu-icon {
-    width: 42rpx;
-    height: 42rpx;
-    flex: none;
-}
-
-.file-menu-label {
-    margin-left: 24rpx;
-    color: #1E2B24;
-    font-size: 29rpx;
-}
-
-.file-menu-label-danger {
-    color: #D94848;
-}
-
-@keyframes file-menu-up {
-    from { transform: translateY(100%); }
-    to { transform: translateY(0); }
 }

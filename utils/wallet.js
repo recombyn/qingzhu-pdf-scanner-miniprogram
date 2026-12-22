@@ -287,6 +287,10 @@ async function ensureSufficientCoins(operation) {
         }
         return { ok: true, coins: required, balance };
     } catch (error) {
+        if (error && error.code === 'INSUFFICIENT_STAR_COINS') {
+            await promptInsufficientCoins(error);
+            return { ok: false, insufficient: true };
+        }
         // 报价接口暂时波动时交给服务端原子扣费接口做最终校验
         return { ok: true, coins: localCost, balance: 0 };
     }

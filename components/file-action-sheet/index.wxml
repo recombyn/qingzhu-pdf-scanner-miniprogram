@@ -1,0 +1,27 @@
+<view class="mask" catchtap="onClose">
+    <view class="backdrop" catchtouchmove="stopBubble"></view>
+    <view class="sheet" catchtap="stopBubble" aria-label="{{filename}}的更多操作">
+        <view class="header">
+            <text>更多操作</text>
+            <view class="close" bindtap="onClose" aria-role="button" aria-label="关闭">
+                <image src="/assets/icons/sheet-close.svg" mode="aspectFit"></image>
+            </view>
+        </view>
+        <scroll-view class="actions {{scanned || canReconvert ? 'actions-five' : ''}}" scroll-y>
+            <block wx:for="{{actions}}" wx:key="key">
+                <view
+                    wx:if="{{item.key === 'edit' ? scanned : item.key === 'reconvert' ? canReconvert && !scanned : true}}"
+                    class="item {{item.key === 'delete' ? 'danger' : ''}}"
+                    data-action="{{item.key}}"
+                    hover-class="pressed"
+                    bindtap="onSelect"
+                    aria-role="button"
+                    aria-label="{{item.label}}"
+                >
+                    <image src="/assets/icons/{{item.icon}}.svg" mode="aspectFit"></image>
+                    <text>{{item.label}}</text>
+                </view>
+            </block>
+        </scroll-view>
+    </view>
+</view>

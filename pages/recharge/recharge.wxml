@@ -22,7 +22,7 @@
                     <text class="balance-value">{{displayBalance}}</text>
                     <text class="balance-unit">星币</text>
                 </view>
-                <text class="balance-note">{{giftBalance > 0 ? ('充值余额 ' + paidBalance + ' · 赠送余额 ' + giftBalance) : '1 元 = 10 星币'}}</text>
+                <text wx:if="{{giftBalance > 0}}" class="balance-note">充值余额 {{paidBalance}} · 赠送余额 {{giftBalance}}</text>
                 <button
                     wx:if="{{canClaimWelcomeBonus}}"
                     class="welcome-claim-btn {{claimingBonus ? 'welcome-claim-disabled' : ''}}"

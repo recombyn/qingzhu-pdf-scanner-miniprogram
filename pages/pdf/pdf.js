@@ -1,3 +1,4 @@
+const previewFile = require('../../utils/file-preview');
 const auth = require('../../utils/auth');
 const convertQueue = require('../../utils/convert-queue');
 const pdfInput = require('../../utils/pdf-input');
@@ -5,8 +6,30 @@ const pdfClient = require('../../utils/pdf-client');
 const pdfTools = require('../../utils/pdf-tool-registry');
 const toolOptions = require('../../utils/pdf-tool-options');
 const wallet = require('../../utils/wallet');
+const fileFilter = require('../../utils/file-filter');
+const filesStore = require('../../utils/files');
+const orderApi = require('../../utils/order-api');
 
-const PENDING_SUBMIT_DELAY_MS = 5000;
+// 将文件大小格式化为列表中的可读文案。
+function formatSize(bytes) {
+    const value = Number(bytes || 0);
+    if (value >= 1024 * 1024) return (value / 1024 / 1024).toFixed(1) + ' MB';
+    if (value >= 1024) return Math.round(value / 1024) + ' KB';
+    return Math.max(1, value) + ' B';
+}
+
+// 整理转换结果和原文件的展示字段。
+function mapCompletedFile(file, index, prefix) {
+    const name = file.name || file.filename || '转换结果';
+    const extension = file.extension || fileFilter.getExtension(name, file.filePath || file.url);
+    return Object.assign({}, file, {
+        id: file.localFileId || file.fileId || prefix + '-' + index,
+        name,
+        extension,
+        icon: fileFilter.getFileIcon(name, extension),
+        sizeText: formatSize(file.size),
+    });
+}
 
 Page({
     ...pdfInput.picker,
@@ -34,6 +57,13 @@ Page({
         hasPrimary: false,
         hasAdvanced: false,
         advancedExpanded: false,
+        conversionStep: 0,
+        conversionSteps: ['提交文件', '文件转换', '生成结果'],
+        completedFiles: [],
+        completedSourceFiles: [],
+        completedSheetVisible: false,
+        activeCompletedFileId: '',
+        activeCompletedFileName: '',
     },
 
     onLoad(options) {
@@ -47,6 +77,10 @@ Page({
         };
         const tool = pdfTools.getTool(options.mode) || fallback;
         const awaitingFiles = options.picked === '1' && getCurrentPages().length > 1;
+        const retryTask = options.retryTaskId ? convertQueue.getTask(options.retryTaskId) : null;
+        const retryState = retryTask && retryTask.retryState && retryTask.retryState.mode === tool.key
+            ? retryTask.retryState
+            : null;
         this._tool = tool;
         const mode = tool.key;
         const actionLabels = {
@@ -70,11 +104,11 @@ Page({
         };
         const schema = toolOptions.getToolOptionSchema(mode);
         this._optionFields = schema.fields;
-        const initialValues = Object.assign({}, schema.defaults);
+        const initialValues = Object.assign({}, schema.defaults, retryState && retryState.optionValues);
         const visible = toolOptions.computeVisibleFields(schema.fields, initialValues);
         const effectiveOutput = (initialValues.outputFormat || tool.outputFormat || 'pdf');
 
-        const baseActionLabel = actionLabels[mode] || '开始转换';
+        const baseActionLabel = actionLabels[mode] || '提交转换';
         this._baseActionLabel = baseActionLabel;
         const initialCost = wallet.classifyPdfMode(mode, initialValues);
         const formattedActionLabel = initialCost.coins > 0
@@ -83,7 +117,7 @@ Page({
 
         this.setData({
             ...pdfInput.inputSettings(tool),
-            awaitingFiles,
+            awaitingFiles: retryState ? false : awaitingFiles,
             outputFormat: effectiveOutput,
             duhuiOptions: tool.duhuiOptions || {},
             title: tool.label,
@@ -97,7 +131,9 @@ Page({
             hasPrimary: visible.hasPrimary,
             hasAdvanced: visible.hasAdvanced,
             advancedExpanded: false,
-            sourceSheetVisible: options.reconvert === '1',
+            sourceSheetVisible: false,
+            files: retryState && Array.isArray(retryState.files) ? retryState.files : [],
+            selectedFile: retryState && retryState.selectedFile || null,
         });
         wx.setNavigationBarTitle({ title: tool.label });
         if (options.prefilled === '1') {
@@ -113,6 +149,11 @@ Page({
                     icon: '/assets/icons/doc-pdf.svg',
                     size,
                     sizeText: size >= 1024 ? Math.max(1, Math.round(size / 1024)) + ' KB' : Math.max(1, size) + ' B',
+                    existingFile: Boolean(pending.existingFile),
+                    localFileId: pending.localFileId || '',
+                    fileId: pending.fileId || '',
+                    url: pending.url || '',
+                    isLocal: Boolean(pending.isLocal),
                 };
                 if (this.data.multiFile) {
                     this.setData({ files: [file], awaitingFiles: false });
@@ -141,7 +182,7 @@ Page({
             patch.modeTag = '目标格式 ' + String(value).toUpperCase();
         }
         const costInfo = wallet.classifyPdfMode(this.data.mode, nextValues);
-        const baseLabel = this._baseActionLabel || '开始转换';
+        const baseLabel = this._baseActionLabel || '提交转换';
         patch.actionLabel = costInfo.coins > 0
             ? (baseLabel + '（' + costInfo.coins + ' 星币）')
             : (baseLabel + '（免费）');
@@ -235,53 +276,187 @@ Page({
         this.setData({ selectedFile: null });
     },
 
-    startConversionLoading() {
+    // 打开当前转换页内的文件操作面板。
+    onOpenCompletedMenu(event) {
+        this.setData({
+            activeCompletedFileId: event.currentTarget.dataset.id,
+            activeCompletedFileName: event.currentTarget.dataset.name,
+            completedSheetVisible: true,
+        });
+    },
+
+    // 关闭文件操作面板。
+    onCloseCompletedMenu() {
+        this.setData({
+            completedSheetVisible: false,
+            activeCompletedFileId: '',
+            activeCompletedFileName: '',
+        });
+    },
+
+    // 从当前页的结果列表中查找选中文件。
+    findCompletedFile(id) {
+        return this.data.completedFiles.concat(this.data.completedSourceFiles)
+            .find(file => file.id === id) || null;
+    },
+
+    // 执行当前结果文件对应的操作。
+    onCompletedMenuAction(event) {
+        const action = event.detail.action;
+        const file = this.findCompletedFile(this.data.activeCompletedFileId);
+        this.onCloseCompletedMenu();
+        if (!file) return;
+        if (action === 'reconvert') {
+            this.setData({ completedFiles: [], completedSourceFiles: [] });
+            return;
+        }
+        if (action === 'preview') return this.previewCompletedFile(file);
+        if (action === 'rename') return this.renameCompletedFile(file);
+        if (action === 'share') return this.shareCompletedFile(file);
+        if (action === 'delete') return this.deleteCompletedFile(file);
+    },
+
+    // 在微信预览器或图片预览器中打开当前文件。
+    previewCompletedFile(file) {
+        return previewFile(this, file);
+    },
+
+    // 重命名本地原文件或云端转换文件。
+    renameCompletedFile(file) {
+        if (this.data.busy) return;
+        const extension = file.extension ? '.' + file.extension : '';
+        const stem = String(file.name || '').replace(/\.[a-z0-9]{1,12}$/i, '');
+        wx.showModal({
+            title: '重命名',
+            editable: true,
+            content: stem,
+            placeholderText: '请输入文件名，无需填写扩展名',
+            confirmText: '保存',
+            success: async result => {
+                if (!result.confirm) return;
+                const name = String(result.content || '').trim();
+                if (!name || /[\\/:*?"<>|\x00-\x1f\x7f]|[.]$/.test(name)) {
+                    wx.showToast({ title: '请输入有效的文件名', icon: 'none' });
+                    return;
+                }
+                if (name === stem) return;
+                this.setData({ busy: true });
+                try {
+                    let filename = name + extension;
+                    if (file.localFileId) {
+                        filesStore.renameFile(file.localFileId, filename);
+                    } else if (file.fileId) {
+                        const renamed = await orderApi.renameFile(file.fileId, name);
+                        filename = renamed.filename || filename;
+                    } else {
+                        throw new Error('文件信息不完整，无法重命名');
+                    }
+                    const update = files => files.map(item => item.id === file.id
+                        ? Object.assign({}, item, { name: filename, filename })
+                        : item);
+                    this.setData({
+                        completedFiles: update(this.data.completedFiles),
+                        completedSourceFiles: update(this.data.completedSourceFiles),
+                    });
+                    wx.showToast({ title: '已重命名', icon: 'none' });
+                } catch (error) {
+                    wx.showToast({ title: error.message || '重命名失败，请稍后重试', icon: 'none' });
+                } finally {
+                    this.setData({ busy: false });
+                }
+            },
+        });
+    },
+
+    // 分享当前结果文件，云端文件先下载到本地临时目录。
+    async shareCompletedFile(file) {
+        if (this.data.busy) return;
         this.setData({ busy: true });
-        if (!this.nativeLoadingVisible && typeof wx.showLoading === 'function') {
-            this.nativeLoadingVisible = true;
-            wx.showLoading({ title: '加载中', mask: false });
-        }
-        this.clearConversionSubmitTimer();
-        this.pendingSubmitTimer = setTimeout(() => {
-            this.pendingSubmitTimer = null;
-            this.submitPendingCloudConversion();
-        }, PENDING_SUBMIT_DELAY_MS);
-    },
-
-    clearConversionSubmitTimer() {
-        if (!this.pendingSubmitTimer) return;
-        clearTimeout(this.pendingSubmitTimer);
-        this.pendingSubmitTimer = null;
-    },
-
-    hideConversionLoading() {
-        if (this.nativeLoadingVisible && typeof wx.hideLoading === 'function') {
-            this.nativeLoadingVisible = false;
+        wx.showLoading({ title: '正在准备分享', mask: true });
+        let filePath = file.filePath;
+        let temporary = false;
+        try {
+            if (!filePath && file.url) {
+                filePath = await orderApi.downloadFile(file.url, file.name);
+                temporary = true;
+            }
+            if (!filePath) throw new Error('文件路径无效，无法分享');
+        } catch (error) {
             wx.hideLoading();
+            this.setData({ busy: false });
+            wx.showToast({ title: error.message || '文件下载失败', icon: 'none' });
+            return;
+        }
+        wx.hideLoading();
+        const extension = String(file.extension || '').toLowerCase();
+        const options = {
+            fail(error) {
+                if (!/cancel/i.test(error && error.errMsg || '')) {
+                    wx.showToast({ title: '分享失败，请稍后重试', icon: 'none' });
+                }
+            },
+            complete: () => {
+                this.setData({ busy: false });
+                if (temporary) wx.getFileSystemManager().unlink({ filePath, fail() {} });
+            },
+        };
+        if (fileFilter.IMAGE_EXTENSIONS.includes(extension)) {
+            wx.showShareImageMenu({ path: filePath, ...options });
+        } else {
+            wx.shareFileMessage({ filePath, fileName: file.name, ...options });
         }
     },
 
-    submitPendingCloudConversion() {
-        this.clearConversionSubmitTimer();
-        const task = this.pendingCloudTask;
-        if (!task || this.cloudConversionSubmitted) return false;
-        this.cloudConversionSubmitted = true;
-        this.pendingCloudTask = null;
-        this.hideConversionLoading();
-        if (!this.unloaded) {
-            this.setData({ busy: false, files: [], selectedFile: null });
-        }
-        convertQueue.enqueue(task);
-        return true;
-    },
-
-    onHide() {
-        this.submitPendingCloudConversion();
+    // 删除本地记录或云端文件，并同步当前页的结果列表。
+    deleteCompletedFile(file) {
+        if (this.data.busy) return;
+        wx.showModal({
+            title: '删除文件',
+            content: '确定删除「' + file.name + '」？删除后无法恢复。',
+            confirmText: '删除',
+            success: async result => {
+                if (!result.confirm) return;
+                this.setData({ busy: true });
+                try {
+                    if (file.localFileId) {
+                        filesStore.deleteFile(file.localFileId);
+                    } else if (file.fileId) {
+                        await orderApi.deleteFiles([file.fileId]);
+                    } else {
+                        throw new Error('文件信息不完整，无法删除');
+                    }
+                    const remove = files => files.filter(item => item.id !== file.id);
+                    const patch = {
+                        completedFiles: remove(this.data.completedFiles),
+                        completedSourceFiles: remove(this.data.completedSourceFiles),
+                    };
+                    if (file.isSource) {
+                        const sourcePath = file.sourcePath || file.filePath;
+                        if (this.data.selectedFile && (
+                            this.data.selectedFile.path === sourcePath
+                            || this.data.selectedFile.name === file.name
+                        )) {
+                            patch.selectedFile = null;
+                        }
+                        patch.files = this.data.files.filter(item =>
+                            item.path !== sourcePath && item.name !== file.name
+                        );
+                    }
+                    this.setData(patch);
+                    wx.showToast({ title: '已删除', icon: 'none' });
+                } catch (error) {
+                    wx.showToast({ title: error.message || '删除失败，请稍后重试', icon: 'none' });
+                } finally {
+                    this.setData({ busy: false });
+                }
+            },
+        });
     },
 
     onUnload() {
         this.unloaded = true;
-        this.submitPendingCloudConversion();
+        if (this.unsubscribeConversion) this.unsubscribeConversion();
+        this.unsubscribeConversion = null;
     },
 
     async onRun() {
@@ -314,18 +489,46 @@ Page({
             return;
         }
 
+        const { files, selectedFile, optionValues } = this.data;
+        this.setData({ busy: true });
         try {
             await auth.requireLogin({ type: 'page', url: '/pages/pdf/pdf?mode=' + mode });
+            const costInfo = wallet.classifyPdfMode(mode, builtParams.duhuiOptions);
+            if (costInfo.coins > 0) {
+                const coinCheck = await wallet.ensureSufficientCoins(costInfo.operation);
+                if (!coinCheck.ok) return;
+            }
+            if (this.unloaded || files !== this.data.files || selectedFile !== this.data.selectedFile
+                || optionValues !== this.data.optionValues) return;
+
+            this.setData({ conversionStep: 1 });
+            if (typeof wx.pageScrollTo === 'function') wx.pageScrollTo({ scrollTop: 0, duration: 0 });
+            const queued = convertQueue.enqueue(this.buildConversionTask(mode, builtParams));
+            this.unsubscribeConversion = convertQueue.subscribe(({ event }) => {
+                if (event && event.taskId === queued.task.id && event.type === 'accepted') {
+                    this.setData({ conversionStep: 2 });
+                }
+            });
+            const completed = await queued.promise;
+            if (this.unloaded || completed.status !== 'done') return;
+            this.setData({
+                completedFiles: (completed.files || []).map((file, index) =>
+                    mapCompletedFile(file, index, 'output')),
+                completedSourceFiles: (completed.sourceFiles || []).map((file, index) =>
+                    mapCompletedFile(file, index, 'source')),
+            });
         } catch (error) {
-            return;
+            if (!this.unloaded && !error.redirected) {
+                wx.showToast({ title: error.message || '提交失败，请稍后重试', icon: 'none' });
+            }
+        } finally {
+            if (this.unsubscribeConversion) this.unsubscribeConversion();
+            this.unsubscribeConversion = null;
+            if (!this.unloaded) this.setData({ busy: false, conversionStep: 0 });
         }
+    },
 
-        const costInfo = wallet.classifyPdfMode(mode, builtParams.duhuiOptions);
-        if (costInfo.coins > 0) {
-            const coinCheck = await wallet.ensureSufficientCoins(costInfo.operation);
-            if (!coinCheck.ok) return;
-        }
-
+    buildConversionTask(mode, builtParams) {
         const title = this.data.title;
         const outputFormat = builtParams.outputFormat;
         const duhuiOptions = builtParams.duhuiOptions;
@@ -386,15 +589,23 @@ Page({
             };
         }
 
-        this.pendingCloudTask = {
+        return {
             mode,
             title: title + ' · ' + sourceName,
             category: title,
             sourceName,
             outputFormat,
             runner,
+            onInsufficientCoins: error => {
+                if (this.unloaded) return wallet.promptInsufficientCoins(error);
+                this.setData({ conversionStep: 0 }, () => wallet.promptInsufficientCoins(error));
+            },
+            retryState: {
+                mode,
+                selectedFile: selectedSnapshot,
+                files: filesSnapshot,
+                optionValues: Object.assign({}, this.data.optionValues),
+            },
         };
-        this.cloudConversionSubmitted = false;
-        this.startConversionLoading();
     },
 });

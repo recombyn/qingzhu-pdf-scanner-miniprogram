@@ -26,7 +26,10 @@
                 data-key="{{item.key}}"
                 data-value="{{opt.value}}"
                 bindtap="onToggleMultiOption"
-            >{{opt.active ? '✓ ' : ''}}{{opt.label}}</view>
+            >
+                <image wx:if="{{opt.active}}" class="option-check" src="/assets/icons/sheet-check.svg" mode="aspectFit"></image>
+                <text>{{opt.label}}</text>
+            </view>
         </view>
         <text wx:if="{{item.help}}" class="option-help">{{item.help}}</text>
     </view>
@@ -120,6 +123,88 @@
 </template>
 
 <view wx:if="{{!awaitingFiles}}" class="page-shell pdf-page">
+    <view wx:if="{{conversionStep || completedFiles.length}}" class="conversion-steps">
+        <view
+            wx:for="{{conversionSteps}}"
+            wx:key="*this"
+            class="conversion-step {{completedFiles.length || conversionStep > index + 1 ? 'step-done' : conversionStep === index + 1 ? 'step-current' : ''}}"
+        >
+            <view class="step-dot">
+                <image wx:if="{{completedFiles.length || conversionStep > index + 1}}" class="step-check" src="/assets/icons/capture-done.svg" mode="aspectFit" aria-label="已完成"></image>
+                <text wx:else>{{index + 1}}</text>
+            </view>
+            <text>{{item}}</text>
+        </view>
+    </view>
+
+    <block wx:if="{{completedFiles.length}}">
+        <view wx:if="{{completedSourceFiles.length}}" class="workspace-card result-card">
+            <view class="card-heading">
+                <text>原始文件</text>
+                <text>{{completedSourceFiles.length}} 个</text>
+            </view>
+            <view class="file-list">
+                <view
+                    class="result-file-row"
+                    wx:for="{{completedSourceFiles}}"
+                    wx:key="id"
+                    data-id="{{item.id}}"
+                    data-name="{{item.name}}"
+                    bindtap="onOpenCompletedMenu"
+                    hover-class="result-file-row-hover"
+                >
+                    <image class="result-file-icon" src="{{item.icon}}" mode="aspectFit"></image>
+                    <view class="file-copy">
+                        <text class="file-name">{{item.name}}</text>
+                        <text class="file-meta">{{item.sizeText}}</text>
+                    </view>
+                    <view class="file-row-arrow"></view>
+                </view>
+            </view>
+        </view>
+
+        <view class="workspace-card result-card">
+            <view class="card-heading">
+                <text>转换结果</text>
+                <text>{{completedFiles.length}} 个</text>
+            </view>
+            <view class="file-list">
+                <view
+                    class="result-file-row"
+                    wx:for="{{completedFiles}}"
+                    wx:key="id"
+                    data-id="{{item.id}}"
+                    data-name="{{item.name}}"
+                    bindtap="onOpenCompletedMenu"
+                    hover-class="result-file-row-hover"
+                >
+                    <image class="result-file-icon" src="{{item.icon}}" mode="aspectFit"></image>
+                    <view class="file-copy">
+                        <text class="file-name">{{item.name}}</text>
+                        <text class="file-meta">{{item.sizeText}}</text>
+                    </view>
+                    <view class="file-row-arrow"></view>
+                </view>
+            </view>
+        </view>
+    </block>
+
+    <view wx:elif="{{conversionStep}}" class="workspace-card conversion-pending">
+        <image class="conversion-pending-icon" src="/assets/icons/conversion-progress.svg" mode="aspectFit"></image>
+        <text class="conversion-pending-title">{{conversionStep === 1 ? '提交中' : '转换中'}}</text>
+        <text class="conversion-pending-description">{{conversionStep === 1 ? '正在提交文件，请稍候。' : '正在解析并转换文件内容。'}}</text>
+        <view class="conversion-files">
+            <view class="conversion-file" wx:for="{{multiFile ? files : [selectedFile]}}" wx:key="id">
+                <image class="file-type-icon" src="{{item.icon}}" mode="aspectFit"></image>
+                <view class="file-copy">
+                    <text class="file-name">{{item.name}}</text>
+                    <text class="file-meta">{{conversionStep === 1 ? '提交中' : '转换中'}}</text>
+                </view>
+            </view>
+        </view>
+    </view>
+
+    <block wx:else>
     <block wx:if="{{multiFile}}">
         <view wx:if="{{!files.length}}" class="upload-zone" hover-class="upload-zone-hover" bindtap="onOpenSourceSheet">
             <view class="upload-symbol">＋</view>
@@ -161,7 +246,7 @@
                     hover-class="primary-button-hover"
                     disabled="{{busy}}"
                     bindtap="onRun"
-                >{{busy ? '正在处理…' : actionLabel}}</button>
+                >{{actionLabel}}</button>
             </view>
         </block>
     </block>
@@ -205,7 +290,7 @@
                     hover-class="primary-button-hover"
                     disabled="{{busy}}"
                     bindtap="onRun"
-                >{{busy ? '正在处理…' : actionLabel}}</button>
+                >{{actionLabel}}</button>
             </view>
         </block>
     </block>
@@ -220,4 +305,13 @@
         bind:selectlocal="onSelectLocalFile"
         bind:close="onCloseSourceSheet"
     ></source-sheet>
+    </block>
+
+    <file-action-sheet
+        wx:if="{{completedSheetVisible}}"
+        filename="{{activeCompletedFileName}}"
+        can-reconvert="{{true}}"
+        bind:select="onCompletedMenuAction"
+        bind:close="onCloseCompletedMenu"
+    ></file-action-sheet>
 </view>

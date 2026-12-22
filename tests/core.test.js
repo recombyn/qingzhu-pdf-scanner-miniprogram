@@ -11,6 +11,7 @@ function read(relativePath) {
 
 test('all declared mini program pages and Qingzhu tabbar icons exist', () => {
     const app = JSON.parse(read('app.json'));
+    assert.ok(!app.pages.includes('pages/pdf/result'));
     assert.equal(app.window.navigationBarBackgroundColor, '#20866E');
     assert.equal(app.window.navigationBarTextStyle, 'white');
     assert.equal(app.tabBar.color, '#8D9891');
@@ -40,6 +41,7 @@ test('home follows the full-bleed white brand hero + dual primary cards + 4x2 ho
     const toolRegistry = require('../utils/pdf-tool-registry');
 
     assert.equal(homeConfig.navigationStyle, 'custom');
+    assert.equal(homeConfig.enablePullDownRefresh, true);
     assert.equal(homeConfig.navigationBarTextStyle, 'black');
     assert.doesNotMatch(markup, /class="free-bar"|class="hero-swiper"|class="hot-swiper"|&gt;|class="recent-btn"|brand-mark|更多文件/);
     assert.match(markup, /class="hero-band"/);
@@ -54,14 +56,10 @@ test('home follows the full-bleed white brand hero + dual primary cards + 4x2 ho
     assert.match(markup, /最近文件/);
     assert.match(markup, /wx:if="\{\{recentLoading\}\}" class="recent-skeleton"/);
     assert.match(markup, /wx:if="\{\{!recentLoading && hasMoreRecentFiles\}\}"/);
-    assert.match(markup, /class="recent-sheet-mask"/);
-    assert.match(markup, /class="recent-sheet-icon" src="\/assets\/icons\/action-open\.svg"/);
-    assert.match(markup, /bindtap="onRecentActionEdit">[\s\S]*?>编辑<\/text>/);
-    assert.match(markup, /bindtap="onRecentActionReconvert">[\s\S]*?>重新转换<\/text>/);
-    assert.match(styles, /animation:\s*recent-sheet-mask-fade 0.2s ease-out/);
-    assert.match(styles, /animation:\s*recent-sheet-up 0.2s ease-out/);
-    assert.match(styles, /\.recent-sheet-grid\s*\{[\s\S]*justify-content:\s*space-around;[\s\S]*padding:\s*40rpx 28rpx 44rpx;/);
-    assert.match(styles, /\.recent-sheet-item\s*\{[\s\S]*min-width:\s*140rpx;/);
+    assert.match(markup, /bind:select="onRecentMenuAction"/);
+    assert.match(markup, /bind:close="onCloseRecentSheet"/);
+    assert.match(script, /onPullDownRefresh\(\)\s*\{[^}]*loadRecentFiles\(\)\.finally/s);
+    assert.match(styles, /\.recent-arrow\s*\{/);
     assert.match(markup, /\/assets\/images\/empty-files\.png/);
     assert.match(markup, /暂无文件/);
     assert.match(styles, /\.home-page\s*\{[^}]*background:\s*#FFFFFF;/);
@@ -101,6 +99,135 @@ test('home follows the full-bleed white brand hero + dual primary cards + 4x2 ho
     const toolsMarkup = read('pages/tools/tools.wxml');
     assert.match(toolsMarkup, /class="tool-section"/);
     assert.doesNotMatch(toolsMarkup, /category-tabs/);
+});
+
+test('home recent-file menu previews and shares PDFs without opening the editor', async t => {
+    const homePath = require.resolve('../pages/home/home');
+    const originalModule = require.cache[homePath];
+    const fileEditor = require('../utils/file-editor');
+    const original = {
+        Page: global.Page,
+        wx: global.wx,
+        openPdfFile: fileEditor.openPdfFile,
+    };
+    const calls = [];
+    let page;
+    t.after(() => {
+        global.Page = original.Page;
+        global.wx = original.wx;
+        fileEditor.openPdfFile = original.openPdfFile;
+        if (originalModule) require.cache[homePath] = originalModule;
+        else delete require.cache[homePath];
+    });
+    global.Page = definition => { page = definition; };
+    global.wx = {
+        openDocument(options) {
+            calls.push([options.filePath, options.fileType]);
+            options.complete();
+        },
+        showTabBar() {},
+        shareFileMessage(options) {
+            calls.push([options.filePath, options.fileName]);
+            options.complete();
+        },
+        showToast(options) { calls.push(['toast', options.title]); },
+    };
+    fileEditor.openPdfFile = async () => { throw new Error('share must not open the editor'); };
+    delete require.cache[homePath];
+    require(homePath);
+    page.data = {
+        activeRecentFile: {
+            name: '合同.pdf',
+            extension: 'pdf',
+            localPath: 'wxfile://contract.pdf',
+            isLocal: true,
+        },
+        openingRecent: false,
+    };
+    page.setData = patch => Object.assign(page.data, patch);
+    const file = page.data.activeRecentFile;
+    page.setData({ recentSheetVisible: true });
+    await page.onRecentMenuAction({ detail: { action: 'preview' } });
+    assert.deepEqual(calls.shift(), ['wxfile://contract.pdf', 'pdf']);
+    assert.equal(page.data.recentSheetVisible, false);
+    assert.equal(page.data.openingRecent, false);
+
+    page.setData({ recentSheetVisible: true, activeRecentFile: file });
+    await page.onRecentMenuAction({ detail: { action: 'share' } });
+
+    assert.deepEqual(calls, [['wxfile://contract.pdf', '合同.pdf']]);
+    assert.equal(page.data.openingRecent, false);
+});
+
+test('reconvert opens the chosen tool with the selected local or downloaded file', async t => {
+    const reconvert = require('../utils/reconvert');
+    const orderApi = require('../utils/order-api');
+    const original = {
+        wx: global.wx,
+        getApp: global.getApp,
+        downloadFile: orderApi.downloadFile,
+    };
+    const app = { globalData: {} };
+    const navigated = [];
+    const toasts = [];
+    const downloads = [];
+    t.after(() => {
+        global.wx = original.wx;
+        global.getApp = original.getApp;
+        orderApi.downloadFile = original.downloadFile;
+    });
+    global.getApp = () => app;
+    global.wx = {
+        showLoading() {},
+        hideLoading() {},
+        showToast(options) { toasts.push(options.title); },
+        navigateTo(options) { navigated.push(options.url); },
+    };
+
+    await reconvert.openWithFile('pdf-ppt', {
+        id: 'local-source-id',
+        name: '本地方案.pdf',
+        localPath: 'wxfile://local.pdf',
+        size: 1024,
+        isLocal: true,
+    });
+    assert.deepEqual(app.globalData.pendingPdfFile, {
+        name: '本地方案.pdf',
+        path: 'wxfile://local.pdf',
+        size: 1024,
+        localFileId: 'local-source-id',
+        fileId: '',
+        url: '',
+        isLocal: true,
+        existingFile: true,
+    });
+
+    orderApi.downloadFile = async (url, name) => {
+        downloads.push([url, name]);
+        return 'wxfile://downloaded.pdf';
+    };
+    await reconvert.openWithFile('pdf-ppt', {
+        id: 'cloud-source-id',
+        filename: '云端方案.pdf',
+        url: 'https://files.example/source.pdf',
+        size: 2048,
+    });
+    assert.deepEqual(downloads, [['https://files.example/source.pdf', '云端方案.pdf']]);
+    assert.equal(app.globalData.pendingPdfFile.path, 'wxfile://downloaded.pdf');
+    assert.equal(app.globalData.pendingPdfFile.fileId, 'cloud-source-id');
+    assert.equal(app.globalData.pendingPdfFile.url, 'https://files.example/source.pdf');
+    assert.deepEqual(navigated, [
+        '/pages/pdf/pdf?mode=pdf-ppt&prefilled=1',
+        '/pages/pdf/pdf?mode=pdf-ppt&prefilled=1',
+    ]);
+
+    await reconvert.openWithFile('pdf-ppt', {
+        name: '结果.pptx',
+        localPath: 'wxfile://result.pptx',
+        size: 1024,
+    });
+    assert.equal(navigated.length, 2);
+    assert.match(toasts[0], /未找到可重新转换的原始文件/);
 });
 
 test('toolbox opens each ID photo feature in its own mini program without a PDF picker', (t) => {
@@ -521,6 +648,7 @@ test('editor provides document preview, dark 8-handle crop editor, 5 filters and
     assert.match(markup, /textEditMode \? 'onSelectText' : 'onTapBlankSheet'/);
     assert.match(markup, /页面尺寸/);
     assert.match(markup, /PDF转换/);
+    assert.match(markup, /<text class="dock-tool-label">标注<\/text>/);
     assert.match(markup, /class="preview-dock-row main-dock-row"/);
     assert.doesNotMatch(markup, /<scroll-view class="preview-dock-scroll" scroll-x/);
     assert.match(styles, /\.main-dock-row \.dock-tool-item\s*\{[^}]*flex:\s*1;/s);
@@ -836,10 +964,13 @@ test('files page matches Qingzhu ID photo 5-day cloud retention orders pattern',
     assert.match(markup, /class="selection-summary"/);
     assert.doesNotMatch(markup, /order-actions|preview-action|doc-item|<text>创建：/);
     assert.doesNotMatch(markup, /class="share-action"|bindtap="onShare"/);
-    assert.match(markup, /class="file-menu-mask"/);
-    assert.match(markup, /data-action="share" bindtap="onFileMenuAction"/);
-    assert.match(markup, /data-action="edit" bindtap="onFileMenuAction"/);
-    assert.match(markup, /data-action="reconvert" bindtap="onFileMenuAction"/);
+    assert.match(markup, /bind:select="onFileMenuAction"/);
+    assert.match(markup, /bind:close="onCloseFileMenu"/);
+    assert.match(markup, /class="file-row[\s\S]*bindtap="onFileMenu"/);
+    assert.doesNotMatch(markup, /class="file-more"/);
+    assert.match(markup, /class="file-row-arrow"/);
+    assert.doesNotMatch(styles, /\.file-more/);
+    assert.doesNotMatch(markup, /data-action="select"|>多选<\/text>/);
     assert.match(styles, /\.state-illustration\s*\{[^}]*width:\s*360rpx;[^}]*height:\s*220rpx;/);
     assert.match(styles, /\.files-page\s*\{[^}]*background:\s*#FFFFFF;/);
     assert.match(styles, /\.selection-summary\s*\{[^}]*flex:\s*1;/s);
@@ -851,6 +982,40 @@ test('files page matches Qingzhu ID photo 5-day cloud retention orders pattern',
     assert.match(script, /auth\.isSignedIn/);
     assert.match(script, /wx\.openDocument/);
     assert.match(script, /wx\.shareFileMessage/);
+});
+
+test('file action sheet serves all three pages and emits the selected action or close', t => {
+    const original = global.Component;
+    let sheet;
+    global.Component = definition => { sheet = definition; };
+    t.after(() => {
+        global.Component = original;
+        delete require.cache[require.resolve('../components/file-action-sheet/index')];
+    });
+    require('../components/file-action-sheet/index');
+    const dir = 'components/file-action-sheet/';
+    assert.equal(JSON.parse(read('app.json')).usingComponents['file-action-sheet'], '/' + dir + 'index');
+    for (const page of ['home', 'files', 'pdf']) {
+        assert.match(read('pages/' + page + '/' + page + '.wxml'), /<file-action-sheet/);
+    }
+    const markup = read(dir + 'index.wxml');
+    assert.match(markup, />更多操作</);
+    assert.match(markup, /bindtap="onClose"[^>]+aria-label="关闭"/);
+    assert.doesNotMatch(markup, /scroll-x|>取消</);
+    assert.match(read(dir + 'index.wxss'), /\.item image\s*\{[^}]*width: 42rpx;[^}]*height: 42rpx;/);
+    const events = [];
+    const instance = { triggerEvent: (name, detail) => events.push([name, detail]) };
+    assert.deepEqual(sheet.data.actions.map(item => item.label), ['预览', '分享', '标注', '重新转换', '重命名', '删除']);
+    for (const { key, icon } of sheet.data.actions) {
+        const svg = read('assets/icons/' + icon + '.svg');
+        assert.match(svg, /viewBox="0 0 48 48" fill="none"/);
+        assert.match(svg, /stroke-width="3"/);
+        assert.ok(svg.includes(key === 'delete' ? '#D94848' : '#333333'));
+        sheet.methods.onSelect.call(instance, { currentTarget: { dataset: { action: key } } });
+        assert.deepEqual(events.pop(), ['select', { action: key }]);
+    }
+    sheet.methods.onClose.call(instance);
+    assert.equal(events.pop()[0], 'close');
 });
 
 test('file cards open documents and share files from the more sheet using WeChat', async t => {
@@ -874,6 +1039,8 @@ test('file cards open documents and share files from the more sheet using WeChat
         navigateTo(options) { calls.push(['editor', options.url]); },
         getFileSystemManager: () => ({ unlink() {} }),
         openDocument(opts) { calls.push(['open', opts.filePath]); opts.complete(); },
+        previewImage(opts) { calls.push(['preview', opts.current]); opts.complete(); },
+        showToast(opts) { calls.push(['toast', opts.title]); },
         shareFileMessage(opts) { calls.push(['file', opts.fileName]); opts.complete(); },
         showShareImageMenu(opts) { calls.push(['image', opts.path]); opts.complete(); },
     };
@@ -883,13 +1050,23 @@ test('file cards open documents and share files from the more sheet using WeChat
     await page.onPreview(event);
     page.onFileMenu({ currentTarget: { dataset: { fileId: 'file-1' } } });
     assert.equal(page.data.fileMenuVisible, true);
-    await page.onFileMenuAction({ currentTarget: { dataset: { action: 'share' } } });
+    await page.onFileMenuAction({ detail: { action: 'share' } });
     for (let i = 1; i < 7; i++) {
         files.push({ id: 'file-' + (i + 1), filename: i + '.jpg', url: i + '.jpg', extension: 'jpg' });
     }
     await page.handleFile(files[6], true);
     assert.match(calls[0][1], /^\/pages\/editor\/editor\?mode=pdf/);
     assert.deepEqual(calls.slice(1), [['file', '扫描.pdf'], ['image', '6.jpg']]);
+
+    files.push({ id: 'zip', filename: '压缩包.zip', extension: 'zip', url: 'test.zip' });
+    for (const fileId of ['file-1', 'file-7', 'zip']) {
+        page.onFileMenu({ currentTarget: { dataset: { fileId } } });
+        await page.onFileMenuAction({ detail: { action: 'preview' } });
+        assert.equal(page.data.fileMenuVisible, false);
+    }
+    assert.deepEqual(calls.slice(3), [
+        ['open', 'one.pdf'], ['preview', '6.jpg'], ['toast', '该文件格式暂不支持预览'],
+    ]);
     assert.equal(page.data.busy, false);
 });
 
@@ -972,7 +1149,7 @@ test('files page selects across orders, renames without changing extensions and 
     assert.equal(page.data.fileMenuVisible, true);
     assert.equal(page.data.fileMenuFileId, fileIds[0]);
     assert.equal(tabbarHidden, 1);
-    await page.onFileMenuAction({ currentTarget: { dataset: { action: 'rename' } } });
+    await page.onFileMenuAction({ detail: { action: 'rename' } });
     assert.equal(page.data.fileMenuVisible, false);
     assert.equal(tabbarShown, 1);
     assert.equal(modal.content, '报告');
@@ -983,7 +1160,7 @@ test('files page selects across orders, renames without changing extensions and 
 
     rejectDelete = true;
     page.onFileMenu({ currentTarget: { dataset: { fileId: fileIds[0] } } });
-    await page.onFileMenuAction({ currentTarget: { dataset: { action: 'delete' } } });
+    await page.onFileMenuAction({ detail: { action: 'delete' } });
     assert.match(modal.content, /1 个文件/);
     await modal.success({ confirm: true });
     assert.equal(page.data.totalFiles, 3);
@@ -1012,7 +1189,7 @@ test('files page selects across orders, renames without changing extensions and 
     assert.equal(page.data.totalFiles, 1);
     assert.equal(deleteCalls.length, 2);
     page.onFileMenu({ currentTarget: { dataset: { fileId: fileIds[1] } } });
-    await page.onFileMenuAction({ currentTarget: { dataset: { action: 'delete' } } });
+    await page.onFileMenuAction({ detail: { action: 'delete' } });
     await modal.success({ confirm: true });
     assert.equal(page.data.totalFiles, 0);
     assert.equal(page.data.state, 'empty');
@@ -1044,9 +1221,47 @@ test('local file records persist metadata and clean the saved file', async (t) =
     });
     assert.equal(record.size, 2048);
     assert.equal(filesStore.readFiles()[0].pages, 4);
+    filesStore.renameFile(record.id, '扫描副本.pdf');
+    assert.equal(filesStore.readFiles()[0].name, '扫描副本.pdf');
     filesStore.deleteFile(record.id);
     assert.equal(filesStore.readFiles().length, 0);
     assert.deepEqual(removed, ['wxfile://generated.pdf']);
+});
+
+test('original conversion inputs are copied into persistent local storage', async t => {
+    const storage = new Map();
+    const copied = [];
+    const originalWx = global.wx;
+    t.after(() => { global.wx = originalWx; });
+    global.wx = {
+        env: { USER_DATA_PATH: 'wxfile://user-data' },
+        getStorageSync(key) { return storage.get(key); },
+        setStorageSync(key, value) { storage.set(key, value); },
+        getFileSystemManager() {
+            return {
+                copyFile(options) {
+                    copied.push([options.srcPath, options.destPath]);
+                    options.success();
+                },
+                stat(options) { options.success({ stats: { size: 4096 } }); },
+                unlink() {},
+            };
+        },
+    };
+    const filesStore = require('../utils/files');
+
+    const record = await filesStore.addSourceFile({
+        filePath: 'wxfile://picked-contract.pdf',
+        name: '合同.pdf',
+        category: 'PDF转Word',
+    });
+
+    assert.deepEqual(copied[0], ['wxfile://picked-contract.pdf', record.filePath]);
+    assert.match(record.filePath, /^wxfile:\/\/user-data\/qingzhu-source-/);
+    assert.equal(record.name, '合同.pdf');
+    assert.equal(record.category, 'PDF转Word');
+    assert.equal(record.isSource, true);
+    assert.equal(record.size, 4096);
 });
 
 test('Mine and Settings pages match Qingzhu ID photo login, profile setup sheet and shared backend config', () => {
@@ -1103,143 +1318,292 @@ test('PDF tools page routes all conversion and PDF operations exclusively throug
     assert.match(optionSchema, /文档打开密码/);
     assert.match(optionSchema, /水印文字/);
     assert.doesNotMatch(markup, /<task-banner/);
+    assert.match(script, /sourceSheetVisible: false/);
     assert.match(script, /convertQueue\.enqueue/);
     assert.match(script, /notifySubscribed/);
     assert.match(script, /async:\s*true/);
-    assert.match(script, /wx\.showLoading/);
-    assert.match(script, /PENDING_SUBMIT_DELAY_MS = 5000/);
-    assert.match(script, /wx\.showLoading\(\{ title: '加载中', mask: false \}\)/);
-    assert.match(script, /submitPendingCloudConversion/);
-    assert.match(script, /onHide\(\)\s*\{[^}]*submitPendingCloudConversion/s);
-    assert.match(script, /onUnload\(\)\s*\{[^}]*submitPendingCloudConversion/s);
+    assert.doesNotMatch(script, /PENDING_SUBMIT_DELAY_MS|submitPendingCloudConversion|title: '加载中'/);
+    assert.match(markup, /conversion-steps/);
+    assert.match(markup, /转换中/);
+    assert.doesNotMatch(markup, /系统正在自动更新状态/);
     assert.doesNotMatch(script, /requestNotifyPermission|已提交云端转换/);
 });
 
-test('PDF tool stays on the current page and submits silently on exit or after five seconds', async t => {
-    const auth = require('../utils/auth');
-    const wallet = require('../utils/wallet');
-    const toolOptions = require('../utils/pdf-tool-options');
-    const queue = require('../utils/convert-queue');
+test('pre-filled PDF tool shows the chosen file and leaves conversion for the user to start', t => {
     const pagePath = require.resolve('../pages/pdf/pdf');
     const originalModule = require.cache[pagePath];
     const original = {
-        wx: global.wx,
         Page: global.Page,
-        requireLogin: auth.requireLogin,
-        classifyPdfMode: wallet.classifyPdfMode,
-        buildConvertParams: toolOptions.buildConvertParams,
-        enqueue: queue.enqueue,
+        wx: global.wx,
+        getApp: global.getApp,
+    };
+    const app = {
+        globalData: {
+            pendingPdfFile: {
+                name: '方案.pdf',
+                path: 'wxfile://方案.pdf',
+                size: 2048,
+            },
+        },
     };
     let page;
-    const enqueued = [];
-    const toasts = [];
+    t.after(() => {
+        global.Page = original.Page;
+        global.wx = original.wx;
+        global.getApp = original.getApp;
+        if (originalModule) require.cache[pagePath] = originalModule;
+        else delete require.cache[pagePath];
+    });
+    global.Page = definition => { page = definition; };
+    global.wx = { setNavigationBarTitle() {} };
+    global.getApp = () => app;
+    delete require.cache[pagePath];
+    require(pagePath);
+    page.setData = patch => Object.assign(page.data, patch);
+
+    page.onLoad({ mode: 'pdf-ppt', prefilled: '1' });
+
+    assert.equal(page.data.title, 'PDF转PPT');
+    assert.equal(page.data.selectedFile.name, '方案.pdf');
+    assert.equal(page.data.selectedFile.path, 'wxfile://方案.pdf');
+    assert.equal(page.data.awaitingFiles, false);
+    assert.ok(app.globalData.pendingPdfFile === null);
+});
+
+test('PDF result menu previews converted documents using the WeChat document viewer', async t => {
+    const pagePath = require.resolve('../pages/pdf/pdf');
+    const originalModule = require.cache[pagePath];
+    const orderApi = require('../utils/order-api');
+    const original = {
+        Page: global.Page,
+        wx: global.wx,
+        downloadFile: orderApi.downloadFile,
+    };
+    const downloads = [];
+    const opened = [];
+    let page;
+    t.after(() => {
+        global.Page = original.Page;
+        global.wx = original.wx;
+        orderApi.downloadFile = original.downloadFile;
+        if (originalModule) require.cache[pagePath] = originalModule;
+        else delete require.cache[pagePath];
+    });
+    global.Page = definition => {
+        page = { ...definition, data: { busy: false } };
+        page.setData = patch => Object.assign(page.data, patch);
+    };
+    global.wx = {
+        showLoading() {},
+        hideLoading() {},
+        showToast() {},
+        openDocument(options) {
+            opened.push(options);
+            options.complete();
+        },
+    };
+    orderApi.downloadFile = async (url, name) => {
+        downloads.push([url, name]);
+        return 'wxfile://downloaded.docx';
+    };
+    delete require.cache[pagePath];
+    require(pagePath);
+
+    await page.previewCompletedFile({
+        name: '合同.docx',
+        extension: 'docx',
+        url: 'https://files.example/contract.docx',
+    });
+
+    assert.deepEqual(downloads, [['https://files.example/contract.docx', '合同.docx']]);
+    assert.equal(opened[0].filePath, 'wxfile://downloaded.docx');
+    assert.equal(opened[0].fileType, 'docx');
+    assert.equal(opened[0].showMenu, true);
+    assert.equal(page.data.busy, false);
+});
+
+test('insufficient coins keep conversion settings visible before and during the balance prompt', async t => {
+    const auth = require('../utils/auth');
+    const queue = require('../utils/convert-queue');
+    const pdfClient = require('../utils/pdf-client');
+    const pagePath = require.resolve('../pages/pdf/pdf');
+    const originalModule = require.cache[pagePath];
+    const original = { Page: global.Page, wx: global.wx, getApp: global.getApp };
+    let page;
+    let balance = 0;
+    const prompts = [];
+    const steps = [];
+    const scrolls = [];
+    queue.resetForTest();
+    t.after(() => {
+        Object.assign(global, original);
+        queue.resetForTest();
+        if (originalModule) require.cache[pagePath] = originalModule;
+        else delete require.cache[pagePath];
+    });
+    global.getApp = () => null;
+    global.Page = definition => {
+        page = definition;
+        page.setData = (patch, callback) => {
+            Object.assign(page.data, patch);
+            steps.push(page.data.conversionStep);
+            if (callback) callback();
+        };
+    };
+    global.wx = {
+        setNavigationBarTitle() {},
+        pageScrollTo(options) { scrolls.push(options); },
+        request(options) {
+            options.success({ statusCode: 200, data: { ok: true, quote: { coins: 2, balance } } });
+        },
+        showModal(options) {
+            prompts.push([options.title, page.data.conversionStep]);
+            options.success({ confirm: false });
+        },
+    };
+    t.mock.method(auth, 'requireLogin', async () => true);
+    t.mock.method(auth, 'getAuthToken', () => 'test');
+    t.mock.method(pdfClient, 'convert', async () => {
+        throw Object.assign(new Error('余额不足'), { code: 'INSUFFICIENT_STAR_COINS', requiredCoins: 2, balance: 0 });
+    });
+    delete require.cache[pagePath];
+    require(pagePath);
+    page.onLoad({ mode: 'pdf-word' });
+    page.acceptFiles([{ id: 'input', name: '合同.pdf', path: 'contract.pdf' }]);
+    await page.onRun();
+    assert.deepEqual(prompts, [['星币余额不足', 0]]);
+    assert.ok(steps.every(step => step === 0));
+    assert.equal(queue.getTasks().length, 0);
+    assert.equal(scrolls.length, 0);
+    assert.equal(page.data.busy, false);
+    balance = 2;
+    await page.onRun();
+    assert.deepEqual(prompts, [['星币余额不足', 0], ['星币余额不足', 0]]);
+    assert.equal(page.data.selectedFile.name, '合同.pdf');
+    assert.equal(page.data.busy, false);
+});
+
+test('PDF tool submits once immediately and shows cloud progress and results in place', async t => {
+    const auth = require('../utils/auth');
+    const wallet = require('../utils/wallet');
+    const pdfClient = require('../utils/pdf-client');
+    const orderApi = require('../utils/order-api');
+    const queue = require('../utils/convert-queue');
+    const pagePath = require.resolve('../pages/pdf/pdf');
+    const originalModule = require.cache[pagePath];
+    const original = { wx: global.wx, Page: global.Page };
+    let page;
     let loadingShown = 0;
-    let loadingHidden = 0;
-    let loadingOptions;
+    let accept;
+    let finish;
+    const requests = [];
+    const failures = [];
+    queue.resetForTest();
     t.after(() => {
         global.wx = original.wx;
         global.Page = original.Page;
-        auth.requireLogin = original.requireLogin;
-        wallet.classifyPdfMode = original.classifyPdfMode;
-        toolOptions.buildConvertParams = original.buildConvertParams;
-        queue.enqueue = original.enqueue;
+        queue.resetForTest();
         if (originalModule) require.cache[pagePath] = originalModule;
         else delete require.cache[pagePath];
     });
     global.wx = {
-        showLoading(options) { loadingShown += 1; loadingOptions = options; },
-        hideLoading() { loadingHidden += 1; },
-        showToast(options) { toasts.push(options.title); },
+        setNavigationBarTitle() {},
+        showLoading() { loadingShown += 1; },
+        showToast() {},
+        showModal(options) { failures.push(options.content); },
     };
     global.Page = definition => {
-        page = { ...definition, data: JSON.parse(JSON.stringify(definition.data)) };
+        page = definition;
         page.setData = patch => Object.assign(page.data, patch);
     };
-    auth.requireLogin = async () => {};
-    wallet.classifyPdfMode = () => ({ coins: 0, operation: 'compress' });
-    toolOptions.buildConvertParams = () => ({ outputFormat: 'pdf', duhuiOptions: {} });
-    queue.enqueue = spec => {
-        enqueued.push(spec);
-        return { task: { id: 'task-1' }, promise: Promise.resolve() };
-    };
+    t.mock.method(auth, 'requireLogin', async () => true);
+    t.mock.method(wallet, 'ensureSufficientCoins', async () => ({ ok: true }));
+    t.mock.method(pdfClient, 'convert', (file, options) => {
+        requests.push({ file, options });
+        return new Promise(resolve => { accept = resolve; });
+    });
+    t.mock.method(orderApi, 'listOrders', () => new Promise(resolve => { finish = resolve; }));
     delete require.cache[pagePath];
     require(pagePath);
-    page.setData({
-        mode: 'compress',
-        multiFile: false,
-        sourceFormat: 'PDF',
-        selectedFile: { id: 'file-1', name: '合同.pdf', path: 'contract.pdf' },
-        files: [],
-        title: 'PDF压缩',
-        optionValues: {},
-    });
+    page.onLoad({ mode: 'pdf-word' });
+    page.acceptFiles([{ id: 'file-1', name: '合同.pdf', path: 'contract.pdf', existingFile: true }]);
 
+    const run = page.onRun();
     await page.onRun();
-    assert.equal(enqueued.length, 0);
-    assert.equal(loadingShown, 1);
-    assert.equal(loadingOptions.mask, false);
-    assert.equal(toasts.length, 0);
+    await new Promise(setImmediate);
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].options.async, true);
+    assert.equal(page.data.conversionStep, 1);
     assert.equal(page.data.busy, true);
-    assert.ok(page.pendingCloudTask);
-    assert.ok(page.pendingSubmitTimer);
-
-    page.onHide();
-    assert.equal(enqueued.length, 1);
-    assert.equal(enqueued[0].mode, 'compress');
-    assert.equal(loadingHidden, 1);
-    assert.equal(toasts.length, 0);
-    assert.equal(page.data.busy, false);
-    assert.equal(page.pendingSubmitTimer, null);
-
-    enqueued.length = 0;
-    page.setData({
-        busy: false,
-        selectedFile: { id: 'file-1', name: '合同.pdf', path: 'contract.pdf' },
-        files: [],
+    accept({ accepted: true, taskId: 'remote-1' });
+    await new Promise(setImmediate);
+    assert.equal(page.data.conversionStep, 2);
+    assert.equal(page.data.completedFiles.length, 0);
+    finish({
+        orders: [{
+            id: 'order-1',
+            title: requests[0].options.title,
+            category: requests[0].options.category,
+            createdAt: Date.now(),
+            files: [{ id: 'cloud-output-1', filename: '合同.docx', size: 2048 }],
+        }],
+        runningTasks: [],
     });
-    await page.onRun();
-    assert.equal(enqueued.length, 0);
-    assert.ok(page.pendingSubmitTimer);
-    page.submitPendingCloudConversion();
-    assert.equal(enqueued.length, 1);
-    assert.equal(loadingHidden, 2);
-    assert.equal(toasts.length, 0);
+    await run;
+    assert.equal(page.data.busy, false);
+    assert.equal(page.data.conversionStep, 0);
+    assert.equal(page.data.completedFiles[0].name, '合同.docx');
+    assert.equal(page.data.completedFiles[0].fileId, 'cloud-output-1');
+    assert.equal(page.data.completedSourceFiles[0].name, '合同.pdf');
 
+    page.onOpenCompletedMenu({ currentTarget: { dataset: { id: 'cloud-output-1', name: '合同.docx' } } });
+    page.onCompletedMenuAction({ detail: { action: 'reconvert' } });
+    pdfClient.convert.mock.mockImplementationOnce(async () => { throw new Error('提交失败'); });
+    await page.onRun();
+    assert.deepEqual(failures, ['提交失败']);
+    assert.equal(page.data.busy, false);
+    assert.equal(page.data.conversionStep, 0);
+    assert.equal(page.data.selectedFile.name, '合同.pdf');
+
+    const retry = page.onRun();
+    await new Promise(setImmediate);
     page.onUnload();
-    assert.equal(enqueued.length, 1);
+    let updatesAfterUnload = 0;
+    page.setData = () => { updatesAfterUnload += 1; };
+    accept({ accepted: true, taskId: 'remote-2' });
+    await new Promise(setImmediate);
+    finish({ orders: [{ ...requests[1].options, createdAt: Date.now(), files: [{ filename: '合同.docx' }] }] });
+    await retry;
+    assert.equal(updatesAfterUnload, 0);
+    assert.equal(requests.length, 2);
+    assert.equal(loadingShown, 0);
 });
 
-test('background conversion queue allows leaving the page, updates tab badge, and notifies on completion', async (t) => {
+test('background conversion completion shows a message without navigating away', async (t) => {
     const convertQueue = require('../utils/convert-queue');
     const filesStore = require('../utils/files');
     const originalWx = global.wx;
-    const originalPages = global.getCurrentPages;
     const originalAddFile = filesStore.addFile;
     t.after(() => {
         global.wx = originalWx;
-        global.getCurrentPages = originalPages;
         filesStore.addFile = originalAddFile;
         convertQueue.resetForTest();
     });
     convertQueue.resetForTest();
 
-    const badges = [];
-    const modals = [];
-    const opened = [];
+    const switchedTabs = [];
+    const toasts = [];
     const savedFiles = [];
     filesStore.addFile = async (entry) => {
         savedFiles.push(entry);
         return entry;
     };
-    global.getCurrentPages = () => [{ route: 'pages/home/home' }];
     global.wx = {
-        vibrateShort() {},
-        setTabBarBadge(opts) { badges.push(['set', opts.index, opts.text]); },
-        removeTabBarBadge(opts) { badges.push(['remove', opts.index]); },
-        hideTabBarRedDot() {},
-        showModal(opts) { modals.push(opts); },
-        openDocument(opts) { opened.push([opts.filePath, opts.fileType]); },
-        switchTab() {},
+        showToast(options) { toasts.push(options); },
+        switchTab(options) {
+            switchedTabs.push(options.url);
+            options.success();
+        },
     };
 
     let finish;
@@ -1265,17 +1629,114 @@ test('background conversion queue allows leaving the page, updates tab badge, an
     assert.equal(convertQueue.getRunningTasks().length, 0);
     assert.equal(savedFiles.length, 1);
     assert.equal(savedFiles[0].name, '合同.docx');
-    assert.equal(convertQueue.getBannerState().status, 'done');
-    assert.deepEqual(badges[0], ['set', 2, '1']);
-    assert.equal(modals.length, 1);
-    assert.match(modals[0].content, /合同\.pdf/);
-
-    modals[0].success({ confirm: true });
-    assert.deepEqual(opened, [['wxfile://contract.docx', 'docx']]);
+    assert.equal(convertQueue.getTask(task.id).status, 'done');
+    assert.deepEqual(switchedTabs, []);
+    assert.equal(toasts[0].title, '转换成功');
+    assert.equal(toasts[0].icon, 'success');
     assert.equal(convertQueue.getBannerState().visible, false);
+});
 
-    convertQueue.clearUnread();
-    assert.ok(badges.some((entry) => entry[0] === 'remove' && entry[1] === 2));
+test('accepted cloud conversions wait for the saved order without changing tabs', async t => {
+    const convertQueue = require('../utils/convert-queue');
+    const filesStore = require('../utils/files');
+    const orderApi = require('../utils/order-api');
+    const original = {
+        wx: global.wx,
+        getCurrentPages: global.getCurrentPages,
+        addFile: filesStore.addFile,
+        listOrders: orderApi.listOrders,
+    };
+    const switchedTabs = [];
+    t.after(() => {
+        global.wx = original.wx;
+        global.getCurrentPages = original.getCurrentPages;
+        filesStore.addFile = original.addFile;
+        orderApi.listOrders = original.listOrders;
+        convertQueue.resetForTest();
+    });
+    convertQueue.resetForTest();
+    filesStore.addFile = async entry => entry;
+    global.getCurrentPages = () => [{ route: 'pages/home/home' }];
+    global.wx = {
+        showToast() {},
+        switchTab(options) { switchedTabs.push(options.url); options.success(); },
+    };
+    orderApi.listOrders = async () => ({
+        runningTasks: [],
+        orders: [{
+            id: 'order-1',
+            title: 'PDF转Word · 合同.pdf',
+            category: 'PDF转Word',
+            createdAt: Date.now(),
+            files: [{
+                filename: '合同.docx',
+                size: 2048,
+                url: 'https://files.example/contract.docx',
+            }],
+        }],
+    });
+
+    const { task, promise } = convertQueue.enqueue({
+        mode: 'pdf-word',
+        title: 'PDF转Word · 合同.pdf',
+        category: 'PDF转Word',
+        sourceName: '合同.pdf',
+        outputFormat: 'docx',
+        runner: async () => ({ accepted: true, taskId: 'remote-task-1' }),
+    });
+    const completed = await promise;
+
+    assert.equal(completed.status, 'done');
+    assert.equal(completed.files[0].name, '合同.docx');
+    assert.equal(completed.files[0].url, 'https://files.example/contract.docx');
+    assert.deepEqual(switchedTabs, []);
+});
+
+test('failed background conversions reopen the same tool with the previous source and options', async t => {
+    const convertQueue = require('../utils/convert-queue');
+    const filesStore = require('../utils/files');
+    const originalWx = global.wx;
+    const originalPages = global.getCurrentPages;
+    const originalAddFile = filesStore.addFile;
+    t.after(() => {
+        global.wx = originalWx;
+        global.getCurrentPages = originalPages;
+        filesStore.addFile = originalAddFile;
+        convertQueue.resetForTest();
+    });
+    convertQueue.resetForTest();
+    filesStore.addFile = async entry => entry;
+    const modals = [];
+    const navigated = [];
+    global.getCurrentPages = () => [{ route: 'pages/home/home' }];
+    global.wx = {
+        showModal(options) { modals.push(options); },
+        navigateTo(options) { navigated.push(options.url); },
+        showToast() {},
+    };
+
+    const retryState = {
+        mode: 'pdf-word',
+        selectedFile: { name: '合同.pdf', path: 'wxfile://contract.pdf' },
+        files: [],
+        optionValues: { wordLayout: 'flow' },
+    };
+    const { task, promise } = convertQueue.enqueue({
+        mode: retryState.mode,
+        category: 'PDF转Word',
+        sourceName: '合同.pdf',
+        retryState,
+        runner: async () => { throw new Error('转换失败'); },
+    });
+    await promise;
+
+    assert.equal(task.status, 'running');
+    assert.equal(convertQueue.getTask(task.id).status, 'error');
+    assert.equal(modals[0].title, '转换失败');
+    modals[0].success({ confirm: true });
+    assert.deepEqual(navigated, [
+        '/pages/pdf/pdf?mode=pdf-word&retryTaskId=' + encodeURIComponent(task.id),
+    ]);
 });
 
 test('file filter strictly rejects mismatched extensions and oversized files', () => {
@@ -1319,6 +1780,8 @@ test('pdf tool option schemas build verified Duhui options and validate inputs a
     const toolOptions = require('../utils/pdf-tool-options');
     const registry = require('../utils/pdf-tool-registry');
     const { normalizeDuhuiOptions } = require('../server/duhui-convert');
+
+    assert.equal(registry.getTool('pdf-long-image').icon, registry.getTool('pdf-image').icon);
 
     // PDF压缩：支持轻/中/强 + 高级选项
     const compressed = toolOptions.buildConvertParams('compress', registry.getTool('compress'), {

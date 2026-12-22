@@ -148,39 +148,14 @@
         bind:close="onCloseSourceSheet"
     ></source-sheet>
 
-    <view wx:if="{{recentSheetVisible && activeRecentFile}}" class="recent-sheet-mask" bindtap="onCloseRecentSheet">
-        <view class="recent-sheet" catchtap="onRecentSheetNoop">
-            <text class="recent-sheet-title">{{activeRecentFile.name}}</text>
-            <view class="recent-sheet-grid">
-                <view class="recent-sheet-item" hover-class="recent-sheet-item-hover" bindtap="onRecentActionOpen">
-                    <view class="recent-sheet-circle">
-                        <image class="recent-sheet-icon" src="/assets/icons/action-open.svg" mode="aspectFit"></image>
-                    </view>
-                    <text class="recent-sheet-label">预览</text>
-                </view>
-                <view wx:if="{{activeRecentFile.isScanned}}" class="recent-sheet-item" hover-class="recent-sheet-item-hover" bindtap="onRecentActionEdit">
-                    <view class="recent-sheet-circle">
-                        <image class="recent-sheet-icon recent-sheet-icon-edit" src="/assets/icons/action-edit.svg" mode="aspectFit"></image>
-                    </view>
-                    <text class="recent-sheet-label">编辑</text>
-                </view>
-                <view wx:elif="{{activeRecentFile.toolKey}}" class="recent-sheet-item" hover-class="recent-sheet-item-hover" bindtap="onRecentActionReconvert">
-                    <view class="recent-sheet-circle">
-                        <image class="recent-sheet-icon" src="/assets/icons/action-convert.svg" mode="aspectFit"></image>
-                    </view>
-                    <text class="recent-sheet-label">重新转换</text>
-                </view>
-                <view class="recent-sheet-item" hover-class="recent-sheet-item-hover" bindtap="onRecentActionShare">
-                    <view class="recent-sheet-circle">
-                        <image class="recent-sheet-icon" src="/assets/icons/action-share.svg" mode="aspectFit"></image>
-                    </view>
-                    <text class="recent-sheet-label">分享</text>
-                </view>
-            </view>
-            <view class="recent-sheet-divider"></view>
-            <view class="recent-sheet-cancel" hover-class="recent-sheet-cancel-hover" bindtap="onCloseRecentSheet">取消</view>
-        </view>
-    </view>
+    <file-action-sheet
+        wx:if="{{recentSheetVisible && activeRecentFile}}"
+        filename="{{activeRecentFile.name}}"
+        scanned="{{activeRecentFile.isScanned}}"
+        can-reconvert="{{!!activeRecentFile.toolKey}}"
+        bind:select="onRecentMenuAction"
+        bind:close="onCloseRecentSheet"
+    ></file-action-sheet>
 
     <welcome-promo-modal
         id="welcomePromoModal"

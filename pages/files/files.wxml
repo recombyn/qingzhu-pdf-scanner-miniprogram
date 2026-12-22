@@ -73,8 +73,9 @@
             wx:key="id"
             data-id="{{file.orderId}}"
             data-file-id="{{file.id}}"
-            bindtap="onOpenFile"
+            bindtap="onFileMenu"
             bindlongpress="startSelection"
+            aria-label="更多操作"
             hover-class="file-row-hover"
         >
             <view wx:if="{{selecting}}" class="file-check {{selected[file.id] ? 'file-checked' : ''}}"></view>
@@ -83,46 +84,18 @@
                 <text class="file-row-name">{{file.filename}}</text>
                 <text class="file-row-meta">{{file.sizeText}}  {{file.createdText}}</text>
             </view>
-            <view wx:if="{{!selecting}}" class="file-more" catchtap="onFileMenu" data-file-id="{{file.id}}" aria-label="更多操作">
-                <view></view><view></view><view></view>
-            </view>
+            <view wx:if="{{!selecting}}" class="file-row-arrow"></view>
         </view>
     </view>
 
     <native-ad spacing="{{20}}"></native-ad>
 
-    <view wx:if="{{fileMenuVisible}}" class="file-menu-mask" bindtap="onCloseFileMenu">
-        <view class="file-menu-sheet" catchtap="onNoop">
-            <view class="file-menu-header">
-                <text class="file-menu-title">更多操作</text>
-                <view class="file-menu-close" bindtap="onCloseFileMenu" aria-role="button" aria-label="关闭"><image class="file-menu-close-icon" src="/assets/icons/sheet-close.svg" mode="aspectFit"></image></view>
-            </view>
-            <view class="file-menu-list">
-                <view wx:if="{{fileMenuScanned}}" class="file-menu-row" hover-class="file-menu-row-hover" data-action="edit" bindtap="onFileMenuAction">
-                    <image class="file-menu-icon" src="/assets/icons/editor-edit.svg" mode="aspectFit"></image>
-                    <text class="file-menu-label">编辑</text>
-                </view>
-                <view wx:elif="{{fileMenuToolKey}}" class="file-menu-row" hover-class="file-menu-row-hover" data-action="reconvert" bindtap="onFileMenuAction">
-                    <image class="file-menu-icon" src="/assets/icons/menu-reconvert.svg" mode="aspectFit"></image>
-                    <text class="file-menu-label">重新转换</text>
-                </view>
-                <view class="file-menu-row" hover-class="file-menu-row-hover" data-action="rename" bindtap="onFileMenuAction">
-                    <image class="file-menu-icon" src="/assets/icons/editor-edit.svg" mode="aspectFit"></image>
-                    <text class="file-menu-label">重命名</text>
-                </view>
-                <view class="file-menu-row" hover-class="file-menu-row-hover" data-action="share" bindtap="onFileMenuAction">
-                    <image class="file-menu-icon" src="/assets/icons/share.svg" mode="aspectFit"></image>
-                    <text class="file-menu-label">分享</text>
-                </view>
-                <view class="file-menu-row" hover-class="file-menu-row-hover" data-action="select" bindtap="onFileMenuAction">
-                    <image class="file-menu-icon" src="/assets/icons/edit-pages.svg" mode="aspectFit"></image>
-                    <text class="file-menu-label">多选</text>
-                </view>
-                <view class="file-menu-row" hover-class="file-menu-row-hover" data-action="delete" bindtap="onFileMenuAction">
-                    <image class="file-menu-icon" src="/assets/icons/delete.svg" mode="aspectFit"></image>
-                    <text class="file-menu-label file-menu-label-danger">删除</text>
-                </view>
-            </view>
-        </view>
-    </view>
+    <file-action-sheet
+        wx:if="{{fileMenuVisible}}"
+        filename="{{fileMenuName}}"
+        scanned="{{fileMenuScanned}}"
+        can-reconvert="{{!!fileMenuToolKey}}"
+        bind:select="onFileMenuAction"
+        bind:close="onCloseFileMenu"
+    ></file-action-sheet>
 </view>

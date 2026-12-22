@@ -1,3 +1,4 @@
+const previewFile = require('../../utils/file-preview');
 const pdfTools = require('../../utils/pdf-tool-registry');
 const toolSourceSheet = require('../../utils/tool-source-sheet');
 const auth = require('../../utils/auth');
@@ -7,6 +8,7 @@ const filesStore = require('../../utils/files');
 const fileFilter = require('../../utils/file-filter');
 const convertQueue = require('../../utils/convert-queue');
 const fileEditor = require('../../utils/file-editor');
+const reconvert = require('../../utils/reconvert');
 
 const RECENT_LIMIT = 10;
 
@@ -137,6 +139,10 @@ Page({
         }
     },
 
+    onPullDownRefresh() {
+        this.loadRecentFiles().finally(function () { wx.stopPullDownRefresh(); });
+    },
+
     syncPromoState() {
         const user = auth.getCachedUser();
         const showClaim = !user || Boolean(user.canClaimWelcomeBonus);
@@ -181,9 +187,12 @@ Page({
                 name: item.name,
                 extension: ext || 'pdf',
                 icon: fileFilter.getFileIcon(item.name, ext),
+                size: item.size,
                 metaText: [sizeText, dateText].filter(Boolean).join('  '),
                 localPath: item.filePath,
                 url: '',
+                fileId: item.id,
+                isLocal: true,
                 category: item.category || '',
                 isScanned: item.category === '文档扫描',
                 toolKey: tool && item.category !== '文档扫描' ? tool.key : '',
@@ -210,9 +219,12 @@ Page({
                     name: first.filename || order.title,
                     extension: ext || 'pdf',
                     icon: fileFilter.getFileIcon(first.filename || order.title, ext),
+                    size: first.size,
                     metaText: [sizeText, dateText].filter(Boolean).join('  '),
                     localPath: '',
                     url: first.url,
+                    fileId: first.id,
+                    isLocal: false,
                     category: order.category || '',
                     isScanned: order.category === '文档扫描',
                     toolKey: tool && order.category !== '文档扫描' ? tool.key : '',
@@ -241,7 +253,14 @@ Page({
         wx.switchTab({ url: '/pages/files/files' });
     },
 
-    onRecentSheetNoop() {},
+    onRecentMenuAction({ detail: { action } }) {
+        if (action === 'preview') return this.onRecentActionPreview();
+        if (action === 'share') return this.onRecentActionShare();
+        if (action === 'edit') return this.onRecentActionEdit();
+        if (action === 'reconvert') return this.onRecentActionReconvert();
+        if (action === 'rename') return this.onRecentActionRename();
+        if (action === 'delete') return this.onRecentActionDelete();
+    },
 
     onOpenRecentFile(event) {
         if (this.data.openingRecent) return;
@@ -274,6 +293,7 @@ Page({
 
     async resolveRecentFilePath(item, loadingTitle) {
         if (item.localPath) {
+            this.setData({ openingRecent: true });
             return { filePath: item.localPath, temporary: false };
         }
         if (!item.url) throw new Error('文件地址无效');
@@ -290,43 +310,10 @@ Page({
         }
     },
 
-    async onRecentActionOpen() {
-        const item = this.data.activeRecentFile;
+    onRecentActionPreview() {
+        const file = this.data.activeRecentFile;
         this.onCloseRecentSheet();
-        if (!item || this.data.openingRecent) return;
-        const ext = String(item.extension || '').toLowerCase();
-        const isImage = fileFilter.IMAGE_EXTENSIONS.includes(ext);
-        if (isImage && (item.localPath || item.url)) {
-            const target = item.localPath || item.url;
-            wx.previewImage({ current: target, urls: [target] });
-            return;
-        }
-        try {
-            const resolved = await this.resolveRecentFilePath(item, '正在打开');
-            const openable = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'];
-            if (openable.includes(ext)) {
-                wx.openDocument({
-                    filePath: resolved.filePath,
-                    fileType: ext,
-                    showMenu: true,
-                    fail() { wx.showToast({ title: '暂不支持直接预览，可点击分享发送', icon: 'none' }); },
-                    complete: () => {
-                        this.setData({ openingRecent: false });
-                        if (resolved.temporary) {
-                            wx.getFileSystemManager().unlink({ filePath: resolved.filePath, fail() {} });
-                        }
-                    },
-                });
-                return;
-            }
-            this.setData({ openingRecent: false });
-            if (resolved.temporary) {
-                wx.getFileSystemManager().unlink({ filePath: resolved.filePath, fail() {} });
-            }
-            wx.showToast({ title: '该格式暂不支持直接打开，请选择分享', icon: 'none' });
-        } catch (error) {
-            wx.showToast({ title: error && error.message || '文件打开失败', icon: 'none' });
-        }
+        return previewFile(this, file, 'openingRecent');
     },
 
     async onRecentActionShare() {
@@ -335,11 +322,6 @@ Page({
         if (!item || this.data.openingRecent) return;
         const ext = String(item.extension || '').toLowerCase();
         const isImage = fileFilter.IMAGE_EXTENSIONS.includes(ext);
-        if (ext === 'pdf') {
-            this.setData({ openingRecent: false });
-            await fileEditor.openPdfFile(item);
-            return;
-        }
         try {
             const resolved = await this.resolveRecentFilePath(item, '正在准备分享');
             const cleanup = () => {
@@ -380,14 +362,91 @@ Page({
         await fileEditor.openScannedFile(item);
     },
 
-    onRecentActionReconvert() {
+    async onRecentActionReconvert() {
         const item = this.data.activeRecentFile;
         const toolKey = item && item.toolKey;
         this.onCloseRecentSheet();
         if (!toolKey || !pdfTools.getTool(toolKey)) return;
-        wx.navigateTo({
-            url: '/pages/pdf/pdf?mode=' + toolKey + '&reconvert=1',
-            fail() { wx.showToast({ title: '无法打开转换页面', icon: 'none' }); },
+        if (this.data.openingRecent) return;
+        this.setData({ openingRecent: true });
+        try {
+            await reconvert.openWithFile(toolKey, item);
+        } finally {
+            this.setData({ openingRecent: false });
+        }
+    },
+
+    onRecentActionRename() {
+        const item = this.data.activeRecentFile;
+        this.onCloseRecentSheet();
+        if (!item || this.data.openingRecent) return;
+        const extension = (item.name.match(/(\.[a-z0-9]{1,12})$/i) || [''])[0];
+        const stem = item.name.slice(0, item.name.length - extension.length);
+        wx.showModal({
+            title: '重命名',
+            editable: true,
+            content: stem,
+            placeholderText: '请输入文件名，无需填写扩展名',
+            confirmText: '保存',
+            success: async ({ confirm, content }) => {
+                if (!confirm) return;
+                const name = String(content || '').trim();
+                if (!name || /[\\/:*?"<>|\x00-\x1f\x7f]|[.]$/.test(name)) {
+                    wx.showToast({ title: '请输入有效的文件名', icon: 'none' });
+                    return;
+                }
+                if (name === stem) return;
+                this.setData({ openingRecent: true });
+                wx.showLoading({ title: '处理中', mask: true });
+                try {
+                    let filename = name + extension;
+                    if (item.isLocal) {
+                        filesStore.renameFile(item.fileId, filename);
+                    } else {
+                        const result = await orderApi.renameFile(item.fileId, name);
+                        filename = result.filename;
+                    }
+                    scanProjects.renameProject(item.name, filename);
+                    await this.loadRecentFiles();
+                    wx.showToast({ title: '已重命名', icon: 'success' });
+                } catch (error) {
+                    wx.showToast({ title: error && error.message || '重命名失败', icon: 'none' });
+                } finally {
+                    wx.hideLoading();
+                    this.setData({ openingRecent: false });
+                }
+            },
+        });
+    },
+
+    onRecentActionDelete() {
+        const item = this.data.activeRecentFile;
+        this.onCloseRecentSheet();
+        if (!item || this.data.openingRecent) return;
+        wx.showModal({
+            title: '删除文件',
+            content: '确定删除“' + item.name + '”？删除后无法恢复。',
+            confirmText: '删除',
+            confirmColor: '#DC4141',
+            success: async ({ confirm }) => {
+                if (!confirm) return;
+                this.setData({ openingRecent: true });
+                wx.showLoading({ title: '处理中', mask: true });
+                try {
+                    if (item.isLocal) {
+                        filesStore.deleteFile(item.fileId);
+                    } else {
+                        await orderApi.deleteFiles([item.fileId]);
+                    }
+                    await this.loadRecentFiles();
+                    wx.showToast({ title: '已删除', icon: 'success' });
+                } catch (error) {
+                    wx.showToast({ title: error && error.message || '删除失败', icon: 'none' });
+                } finally {
+                    wx.hideLoading();
+                    this.setData({ openingRecent: false });
+                }
+            },
         });
     },
 

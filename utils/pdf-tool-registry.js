@@ -205,7 +205,7 @@ const CATEGORIES = [
                 key: 'pdf-long-image',
                 label: 'PDF转长图',
                 description: '多页PDF拼成一张高清长图',
-                icon: '/assets/icons/card-pdf-long-image.svg',
+                icon: '/assets/icons/card-pdf-image.svg',
                 extensions: ['pdf'],
                 engine: 'duhui',
                 outputFormat: 'jpg',

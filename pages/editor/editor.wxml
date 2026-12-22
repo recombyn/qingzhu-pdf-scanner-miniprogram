@@ -265,7 +265,7 @@
                     </view>
                     <view class="dock-tool-item" bindtap="onOpenTextEditMode" hover-class="icon-hover">
                         <image class="dock-tool-icon dock-icon-edit" src="/assets/icons/editor-edit.svg" mode="aspectFit"></image>
-                        <text class="dock-tool-label">编辑</text>
+                        <text class="dock-tool-label">标注</text>
                     </view>
                     <view class="dock-tool-item {{moreSheetVisible ? 'dock-tool-active' : ''}}" bindtap="onOpenMoreSheet" hover-class="icon-hover">
                         <image class="dock-tool-icon dock-icon-more" src="/assets/icons/editor-more.svg" mode="aspectFit"></image>

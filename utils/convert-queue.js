@@ -1,12 +1,12 @@
 const config = require('./config');
 const filesStore = require('./files');
+const fileFilter = require('./file-filter');
 
-const FILES_TAB_INDEX = 2;
-const OPENABLE_DOCS = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'];
 const MAX_HISTORY = 20;
+const REMOTE_TASK_TIMEOUT_MS = 240000;
+const REMOTE_TASK_POLL_INTERVAL_MS = 2500;
 
 let tasks = [];
-let unreadCount = 0;
 let listeners = [];
 
 function pad(value) {
@@ -19,45 +19,11 @@ function formatTime(timestamp) {
         + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
 }
 
-function currentRoute() {
-    if (typeof getCurrentPages !== 'function') return '';
-    const pages = getCurrentPages() || [];
-    const top = pages[pages.length - 1];
-    return String((top && top.route) || '');
-}
-
-function isOnFilesTab() {
-    return currentRoute() === 'pages/files/files';
-}
-
-function syncTabBarBadge() {
-    if (typeof wx === 'undefined') return;
-    if (unreadCount > 0) {
-        if (typeof wx.setTabBarBadge === 'function') {
-            wx.setTabBarBadge({
-                index: FILES_TAB_INDEX,
-                text: unreadCount > 99 ? '99+' : String(unreadCount),
-                fail() {},
-            });
-        } else if (typeof wx.showTabBarRedDot === 'function') {
-            wx.showTabBarRedDot({ index: FILES_TAB_INDEX, fail() {} });
-        }
-        return;
-    }
-    if (typeof wx.removeTabBarBadge === 'function') {
-        wx.removeTabBarBadge({ index: FILES_TAB_INDEX, fail() {} });
-    }
-    if (typeof wx.hideTabBarRedDot === 'function') {
-        wx.hideTabBarRedDot({ index: FILES_TAB_INDEX, fail() {} });
-    }
-}
-
 function emit(event) {
     const snapshot = {
         tasks: getTasks(),
         runningTasks: getRunningTasks(),
         banner: getBannerState(),
-        unreadCount,
         event: event || null,
     };
     listeners.slice().forEach(function (listener) {
@@ -79,6 +45,11 @@ function subscribe(listener) {
 
 function getTasks() {
     return tasks.map(function (task) { return Object.assign({}, task); });
+}
+
+function getTask(taskId) {
+    const task = tasks.find(function (item) { return item.id === taskId; });
+    return task ? Object.assign({}, task) : null;
 }
 
 function getRunningTasks() {
@@ -138,40 +109,60 @@ function dismissBanner(taskId) {
 }
 
 function clearUnread() {
-    unreadCount = 0;
     tasks.forEach(function (task) {
         if (task.status === 'done') task.dismissed = true;
     });
-    syncTabBarBadge();
     emit({ type: 'clear-unread' });
 }
 
-function openTaskResult(taskId) {
-    const task = tasks.find(function (item) { return item.id === taskId; });
-    if (task && task.status === 'done') {
-        task.dismissed = true;
-        if (unreadCount > 0) {
-            unreadCount = Math.max(0, unreadCount - 1);
-            syncTabBarBadge();
-        }
-        emit({ type: 'opened', taskId: task.id });
-        const files = Array.isArray(task.files) ? task.files : [];
-        const first = files[0];
-        if (files.length === 1 && first && first.filePath && OPENABLE_DOCS.includes(String(first.extension || '').toLowerCase())) {
-            wx.openDocument({
-                filePath: first.filePath,
-                fileType: String(first.extension).toLowerCase(),
-                showMenu: true,
-                fail() {
-                    wx.switchTab({ url: '/pages/files/files' });
-                },
-            });
-            return;
-        }
+function sleep(duration) {
+    return new Promise(function (resolve) {
+        setTimeout(resolve, duration);
+    });
+}
+
+function remoteOrderMatches(task, order) {
+    if (order.category !== task.category || Number(order.createdAt || 0) < task.createdAt - 10000) {
+        return false;
     }
-    if (typeof wx !== 'undefined' && typeof wx.switchTab === 'function') {
-        wx.switchTab({ url: '/pages/files/files' });
+    const sourceStem = task.sourceName.replace(/\.[a-z0-9]{1,12}$/i, '');
+    const sourceTerm = sourceStem.replace(/转PDF$/i, '');
+    return (sourceStem && String(order.title || '').includes(sourceStem))
+        || (sourceTerm.length >= 3 && String(order.title || '').includes(sourceTerm));
+}
+
+async function waitForRemoteResult(task, remoteTaskId) {
+    const orderApi = require('./order-api');
+    const deadline = Date.now() + REMOTE_TASK_TIMEOUT_MS;
+    let missingTaskChecks = 0;
+    while (Date.now() < deadline) {
+        const result = await orderApi.listOrders();
+        const order = result.orders.find(function (item) { return remoteOrderMatches(task, item); });
+        if (order && order.files && order.files.length) {
+            return {
+                files: order.files.map(function (file) {
+                    const extension = String(file.filename || '').match(/\.([a-z0-9]{1,12})$/i);
+                    return {
+                        fileId: file.id,
+                        orderId: order.id,
+                        name: file.filename,
+                        extension: extension ? extension[1].toLowerCase() : task.outputFormat,
+                        size: Number(file.size || 0),
+                        url: file.url,
+                    };
+                }),
+            };
+        }
+        const stillRunning = result.runningTasks.some(function (item) { return item.id === remoteTaskId; });
+        missingTaskChecks = stillRunning ? 0 : missingTaskChecks + 1;
+        if (missingTaskChecks >= 3) {
+            throw new Error('云端处理未生成结果，请返回调整设置后重试');
+        }
+        task.statusText = '云端转换中，完成后将自动打开结果';
+        emit({ type: 'progress', taskId: task.id, remoteTaskId });
+        await sleep(REMOTE_TASK_POLL_INTERVAL_MS);
     }
+    throw new Error('云端转换超时，请返回调整设置后重试');
 }
 
 function requestNotifyPermission() {
@@ -192,43 +183,40 @@ function requestNotifyPermission() {
     });
 }
 
-function notifyTaskComplete(task) {
+function notifyTaskComplete(task, sourceSaveFailed) {
     if (typeof wx === 'undefined') return;
-    if (typeof wx.vibrateShort === 'function') {
-        wx.vibrateShort({ type: 'light', fail() {} });
-    }
-    if (isOnFilesTab()) {
-        if (typeof wx.showToast === 'function') {
-            wx.showToast({ title: task.category + '完成', icon: 'success' });
-        }
-        return;
-    }
-    unreadCount += 1;
-    syncTabBarBadge();
-    if (typeof wx.showModal === 'function') {
-        const count = (task.files && task.files.length) || 1;
-        wx.showModal({
-            title: '处理完成',
-            content: '「' + task.sourceName + '」已生成 ' + count + ' 个文件并保存至“文件”。',
-            cancelText: '稍后再看',
-            confirmText: '立即查看',
-            success(result) {
-                if (result && result.confirm) {
-                    openTaskResult(task.id);
-                }
-            },
-        });
-    }
+    task.dismissed = true;
+    emit({ type: 'done-notice', taskId: task.id });
+    wx.showToast({
+        title: sourceSaveFailed ? '转换成功，原文件未能保存' : '转换成功',
+        icon: sourceSaveFailed ? 'none' : 'success',
+    });
 }
 
 function notifyTaskFailed(task, error) {
     if (typeof wx === 'undefined') return;
-    if (typeof wx.showToast === 'function') {
-        wx.showToast({
-            title: task.category + '失败：' + ((error && error.message) || '请稍后重试'),
-            icon: 'none',
-            duration: 3000,
+    const message = (error && error.message) || '请稍后重试';
+    if (typeof wx.showModal === 'function') {
+        wx.showModal({
+            title: '转换失败',
+            content: message,
+            cancelText: '稍后',
+            confirmText: '返回修改',
+            success(result) {
+                if (!result || !result.confirm) return;
+                const retryState = task.retryState;
+                if (!retryState || !retryState.mode) return;
+                wx.navigateTo({
+                    url: '/pages/pdf/pdf?mode=' + encodeURIComponent(retryState.mode)
+                        + '&retryTaskId=' + encodeURIComponent(task.id),
+                    fail() { wx.showToast({ title: '无法返回转换页面', icon: 'none' }); },
+                });
+            },
         });
+        return;
+    }
+    if (typeof wx.showToast === 'function') {
+        wx.showToast({ title: task.category + '失败：' + message, icon: 'none', duration: 3000 });
     }
 }
 
@@ -248,6 +236,7 @@ function enqueue(spec) {
         files: [],
         error: '',
         dismissed: false,
+        retryState: spec.retryState || null,
     };
     tasks.unshift(task);
     if (tasks.length > MAX_HISTORY) tasks = tasks.slice(0, MAX_HISTORY);
@@ -259,20 +248,64 @@ function enqueue(spec) {
         })
         .then(async function (converted) {
             if (converted && converted.accepted) {
-                task.status = 'accepted';
                 task.remoteTaskId = converted.taskId || '';
-                task.statusText = '已提交云端处理，完成后将通过微信服务通知提醒';
-                task.dismissed = true;
+                task.statusText = '已提交云端处理，正在等待结果';
                 emit({ type: 'accepted', taskId: task.id, remoteTaskId: task.remoteTaskId });
-                return task;
+                converted = await waitForRemoteResult(task, task.remoteTaskId);
             }
             const generated = Array.isArray(converted && converted.files) ? converted.files : [];
+            if (!generated.length) throw new Error('转换服务未返回文件，请返回调整设置后重试');
             for (const item of generated) {
-                await filesStore.addFile({
+                if (!item.filePath) continue;
+                const record = await filesStore.addFile({
                     name: item.name,
                     filePath: item.filePath,
                     type: item.extension || task.outputFormat,
                     pages: 0,
+                    category: task.category,
+                });
+                item.localFileId = record.id;
+            }
+            const retryState = task.retryState || {};
+            const sourceFiles = Array.isArray(retryState.files) && retryState.files.length
+                ? retryState.files
+                : [retryState.selectedFile].filter(Boolean);
+            let sourceSaveFailed = false;
+            task.sourceFiles = [];
+            for (const source of sourceFiles) {
+                let record = null;
+                const sourcePath = source.path || source.filePath || source.localPath || '';
+                if (!sourcePath) continue;
+                if (!source.existingFile) {
+                    try {
+                        record = await filesStore.addSourceFile({
+                            name: source.name || source.filename,
+                            type: fileFilter.getExtension(source.name || source.filename, sourcePath)
+                                || task.outputFormat,
+                            category: task.category,
+                            filePath: sourcePath,
+                            pages: 0,
+                        });
+                    } catch (error) {
+                        sourceSaveFailed = true;
+                    }
+                }
+                const localFileId = record ? record.id : (source.localFileId || '');
+                task.sourceFiles.push({
+                    id: localFileId || source.fileId || source.id || source.name || source.filename,
+                    name: source.name || source.filename || '原始文件',
+                    extension: fileFilter.getExtension(
+                        source.name || source.filename,
+                        sourcePath || source.url
+                    ) || task.outputFormat,
+                    size: Number(source.size || (record && record.size) || 0),
+                    filePath: record ? record.filePath : sourcePath,
+                    sourcePath,
+                    url: source.url || '',
+                    fileId: source.fileId || '',
+                    localFileId,
+                    isLocal: Boolean(record || source.isLocal),
+                    isSource: true,
                     category: task.category,
                 });
             }
@@ -281,7 +314,7 @@ function enqueue(spec) {
             task.files = generated;
             task.dismissed = false;
             emit({ type: 'done', taskId: task.id });
-            notifyTaskComplete(task);
+            notifyTaskComplete(task, sourceSaveFailed);
             return task;
         })
         .catch(function (error) {
@@ -291,7 +324,8 @@ function enqueue(spec) {
             task.dismissed = false;
             emit({ type: 'error', taskId: task.id });
             if (error && error.code === 'INSUFFICIENT_STAR_COINS') {
-                require('./wallet').promptInsufficientCoins(error);
+                const prompt = spec.onInsufficientCoins || require('./wallet').promptInsufficientCoins;
+                prompt(error);
             } else {
                 notifyTaskFailed(task, error);
             }
@@ -303,20 +337,18 @@ function enqueue(spec) {
 
 function resetForTest() {
     tasks = [];
-    unreadCount = 0;
     listeners = [];
 }
 
 module.exports = {
-    FILES_TAB_INDEX,
     enqueue,
     subscribe,
     getTasks,
+    getTask,
     getRunningTasks,
     getBannerState,
     dismissBanner,
     clearUnread,
-    openTaskResult,
     requestNotifyPermission,
     resetForTest,
 };

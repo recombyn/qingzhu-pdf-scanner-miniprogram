@@ -57,6 +57,7 @@
     ]
   },
   "usingComponents": {
+    "file-action-sheet": "/components/file-action-sheet/index",
     "native-ad": "/components/native-ad/index",
     "source-sheet": "/components/source-sheet/index"
   },

@@ -1,3 +1,4 @@
+const previewFile = require('../../utils/file-preview');
 const orderApi = require('../../utils/order-api');
 const fileFilter = require('../../utils/file-filter');
 const auth = require('../../utils/auth');
@@ -6,6 +7,8 @@ const convertQueue = require('../../utils/convert-queue');
 const pdfTools = require('../../utils/pdf-tool-registry');
 const fileEditor = require('../../utils/file-editor');
 const scanProjects = require('../../utils/scan-projects');
+const reconvert = require('../../utils/reconvert');
+const filesStore = require('../../utils/files');
 
 function pad(value) {
     return String(value).padStart(2, '0');
@@ -37,6 +40,28 @@ function decorate(order) {
     return Object.assign({}, order, {
         files,
         createdText: formatDate(order.createdAt),
+    });
+}
+
+function localSourceOrder() {
+    const records = filesStore.readFiles().filter(function (record) { return record.isSource; });
+    if (!records.length) return null;
+    return decorate({
+        id: 'local-source-files',
+        title: '本地原文件',
+        category: '',
+        createdAt: Math.max.apply(null, records.map(function (record) { return record.createdAt; })),
+        files: records.map(function (record) {
+            return {
+                id: record.id,
+                filename: record.name,
+                size: record.size,
+                filePath: record.filePath,
+                category: record.category,
+                isLocal: true,
+                isSource: true,
+            };
+        }),
     });
 }
 
@@ -75,6 +100,7 @@ Page({
         skeletonRows: [1, 2, 3, 4, 5],
         fileMenuVisible: false,
         fileMenuFileId: '',
+        fileMenuName: '',
         fileMenuScanned: false,
         fileMenuToolKey: '',
     },
@@ -155,6 +181,8 @@ Page({
             const result = await orderApi.listOrders();
             if (version !== this.listVersion) return;
             const orders = result.orders.map(decorate).filter(order => order.files.length);
+            const localOrder = localSourceOrder();
+            if (localOrder) orders.push(localOrder);
             this.syncRunningTasks(result.runningTasks || []);
             this.setOrders(orders, result.retentionDays);
             this.stopPolling();
@@ -171,10 +199,12 @@ Page({
                 loginFlow.redirectToLogin({ type: 'tab', url: '/pages/files/files' });
                 return;
             }
-            this.setData({
-                state: 'error',
-                errorText: error && error.message || '文件加载失败，请稍后重试',
-            });
+            const localOrder = localSourceOrder();
+            if (localOrder) {
+                this.setOrders([localOrder]);
+                return;
+            }
+            this.setData({ state: 'error', errorText: error && error.message || '文件加载失败，请稍后重试' });
         }
     },
 
@@ -183,7 +213,7 @@ Page({
         const fileRows = orders.flatMap(order => order.files.map(file => ({
             ...file,
             orderId: order.id,
-            category: order.category || '',
+            category: file.category || order.category || '',
             createdText: order.createdText,
         })));
         const selected = {};
@@ -220,15 +250,18 @@ Page({
 
     onFileMenu(event) {
         if (this.data.busy || this.data.fileMenuVisible) return;
+        if (this.data.selecting) return this.onOpenFile(event);
         const { fileId } = event.currentTarget.dataset;
         const file = this.findFile(fileId);
-        const category = file && file.category || '';
+        if (!file) return;
+        const category = file.category || '';
         const tool = pdfTools.getToolByCategory(category);
         const open = () => {
             if (this.unloaded) return;
             this.setData({
                 fileMenuVisible: true,
                 fileMenuFileId: fileId,
+                fileMenuName: file.filename,
                 fileMenuScanned: category === '文档扫描',
                 fileMenuToolKey: tool && category !== '文档扫描' ? tool.key : '',
             });
@@ -242,48 +275,48 @@ Page({
 
     onCloseFileMenu() {
         if (!this.data.fileMenuVisible && !this.data.fileMenuFileId) return;
-        this.setData({ fileMenuVisible: false, fileMenuFileId: '', fileMenuScanned: false, fileMenuToolKey: '' });
+        this.setData({ fileMenuVisible: false, fileMenuFileId: '', fileMenuName: '', fileMenuScanned: false, fileMenuToolKey: '' });
         if (typeof wx.showTabBar === 'function') wx.showTabBar({ animation: false });
     },
 
     onFileMenuAction(event) {
-        const action = event.currentTarget.dataset.action;
+        const action = event.detail.action;
         const fileId = this.data.fileMenuFileId;
         const toolKey = this.data.fileMenuToolKey;
         this.onCloseFileMenu();
         if (!fileId) return;
+        if (action === 'preview') return previewFile(this, this.findFile(fileId));
         if (action === 'edit') {
             const file = this.findFile(fileId);
             if (file) return fileEditor.openScannedFile(file);
             return;
         }
-        if (action === 'reconvert') return this.reconvertFile(toolKey);
+        if (action === 'reconvert') return this.reconvertFile(toolKey, this.findFile(fileId));
         if (action === 'rename') return this.renameFile(fileId);
         if (action === 'share') {
             const file = this.findFile(fileId);
             if (file) return this.handleFile(file, true);
             return;
         }
-        if (action === 'select') return this.startSelection({ currentTarget: { dataset: { fileId } } });
         if (action === 'delete') return this.confirmDelete([fileId]);
     },
-
-    onNoop() {},
 
     findFile(id) {
         for (const order of this.data.orders) {
             const file = order.files.find(item => item.id === id);
-            if (file) return { ...file, category: order.category || '' };
+            if (file) return { ...file, category: file.category || order.category || '' };
         }
         return null;
     },
 
-    reconvertFile(toolKey) {
-        if (!toolKey || !pdfTools.getTool(toolKey)) return;
-        wx.navigateTo({
-            url: '/pages/pdf/pdf?mode=' + toolKey + '&reconvert=1',
-            fail() { wx.showToast({ title: '无法打开转换页面', icon: 'none' }); },
-        });
+    async reconvertFile(toolKey, file) {
+        if (!toolKey || !pdfTools.getTool(toolKey) || !file || this.data.busy) return;
+        this.setData({ busy: true });
+        try {
+            await reconvert.openWithFile(toolKey, file);
+        } finally {
+            this.setData({ busy: false });
+        }
     },
 
     renameSelected() {
@@ -291,9 +324,10 @@ Page({
     },
 
     renameFile(id) {
-        const file = this.data.orders.flatMap(order => order.files).find(item => item.id === id);
+        const file = this.findFile(id);
         if (!file || this.data.busy) return;
         const stem = file.filename.replace(/\.[a-z0-9]{1,12}$/i, '');
+        const extension = file.filename.match(/\.[a-z0-9]{1,12}$/i);
         wx.showModal({
             title: '重命名',
             editable: true,
@@ -309,7 +343,13 @@ Page({
                 }
                 if (name === stem) return;
                 return this.changeFiles('已重命名', async () => {
-                    const { filename } = await orderApi.renameFile(id, name);
+                    let filename = name + (extension ? extension[0] : '');
+                    if (file.isLocal) {
+                        filesStore.renameFile(id, filename);
+                    } else {
+                        const renamed = await orderApi.renameFile(id, name);
+                        filename = renamed.filename || filename;
+                    }
                     scanProjects.renameProject(file.filename, filename);
                     return this.data.orders.map(order => {
                         if (!order.files.some(item => item.id === id)) return order;
@@ -330,16 +370,20 @@ Page({
 
     confirmDelete(ids) {
         if (this.data.busy || !ids.length) return;
+        const files = ids.map(id => this.findFile(id)).filter(Boolean);
         wx.showModal({
             title: '删除文件',
-            content: '确定从云端删除选中的 ' + ids.length + ' 个文件？删除后无法恢复。',
+            content: '确定删除选中的 ' + ids.length + ' 个文件？删除后无法恢复。',
             confirmText: '删除',
             confirmColor: '#DC4141',
             success: ({ confirm }) => {
                 if (!confirm) return;
                 const removed = new Set(ids);
                 return this.changeFiles('已删除', async () => {
-                    await orderApi.deleteFiles(ids);
+                    const localIds = files.filter(file => file.isLocal).map(file => file.id);
+                    const cloudIds = files.filter(file => !file.isLocal).map(file => file.id);
+                    if (cloudIds.length) await orderApi.deleteFiles(cloudIds);
+                    localIds.forEach(id => filesStore.deleteFile(id));
                     return this.data.orders.map(order => ({
                         ...order, files: order.files.filter(file => !removed.has(file.id)),
                     })).filter(order => order.files.length);
@@ -380,21 +424,29 @@ Page({
         if (!share && ext === 'pdf') {
             this.setData({ busy: true });
             try {
-                await fileEditor.openPdfFile(file);
+                await fileEditor.openPdfFile(Object.assign({}, file, {
+                    localPath: file.localPath || file.filePath || '',
+                }));
             } finally {
                 this.setData({ busy: false });
             }
             return;
         }
         if (!share && image) {
-            wx.previewImage({ current: file.url, urls: [file.url] });
+            const imagePath = file.localPath || file.filePath || file.url;
+            wx.previewImage({ current: imagePath, urls: [imagePath] });
             return;
         }
         this.setData({ busy: true });
         wx.showLoading({ title: share ? '正在准备分享' : '正在打开', mask: true });
-        let filePath;
+        let filePath = file.localPath || file.filePath || '';
+        let temporary = false;
         try {
-            filePath = await orderApi.downloadFile(file.url, file.filename);
+            if (!filePath && file.url) {
+                filePath = await orderApi.downloadFile(file.url, file.filename);
+                temporary = true;
+            }
+            if (!filePath) throw new Error('文件地址无效');
         } catch (error) {
             wx.hideLoading();
             this.setData({ busy: false });
@@ -410,7 +462,7 @@ Page({
             },
             complete: () => {
                 this.setData({ busy: false });
-                if (!preview) wx.getFileSystemManager().unlink({ filePath, fail() {} });
+                if (temporary && !preview) wx.getFileSystemManager().unlink({ filePath, fail() {} });
             },
         };
         if (preview) {
