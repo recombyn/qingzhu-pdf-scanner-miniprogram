@@ -1,3 +1,7 @@
+@import "../../components/refresh-dots.wxss";
+
+.home-scroll { height: 100vh; }
+
 .home-page {
     min-height: 100vh;
     padding-bottom: 24rpx;

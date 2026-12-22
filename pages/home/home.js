@@ -81,6 +81,8 @@ Page({
         promoCtaText: '立即领取',
         promoModalVisible: false,
         sourceSheetVisible: false,
+        pulling: false,
+        refreshing: false,
         files: [],
         hotTools: buildHotTools(),
         hotToolPages: buildHotToolPages(),
@@ -139,8 +141,18 @@ Page({
         }
     },
 
+    onPullStart() {
+        if (!this.data.pulling) this.setData({ pulling: true });
+    },
+
+    onPullEnd() {
+        if (this.data.pulling) this.setData({ pulling: false });
+    },
+
     onPullDownRefresh() {
-        this.loadRecentFiles().finally(function () { wx.stopPullDownRefresh(); });
+        if (this.data.sourceSheetVisible || this.data.refreshing) return;
+        this.setData({ refreshing: true });
+        return this.loadRecentFiles().finally(() => this.setData({ refreshing: false, pulling: false }));
     },
 
     syncPromoState() {

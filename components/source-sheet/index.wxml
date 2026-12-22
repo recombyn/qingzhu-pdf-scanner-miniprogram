@@ -1,4 +1,4 @@
-<view wx:if="{{visible}}" class="source-mask" catchtap="onClose">
+<view wx:if="{{visible}}" class="source-mask" catchtouchmove="stopBubble" catchtap="onClose">
     <view class="source-sheet" catchtap="stopBubble">
         <block wx:if="{{!localListMode}}">
             <text class="source-notice">严禁上传、传播违法信息，一经发现严格依法处理</text>
@@ -26,10 +26,12 @@
         <block wx:else>
             <view class="local-header">
                 <text class="local-back" bindtap="onBackToOptions">返回</text>
-                <text class="local-title">选择本机已存文件</text>
+                <text class="local-title">文件列表</text>
                 <text class="local-back local-placeholder">返回</text>
             </view>
-            <scroll-view scroll-y class="local-list" refresher-enabled="{{true}}"
+            <view class="refresh-host">
+            <scroll-view refresher-default-style="none" refresher-background="transparent"
+                bindrefresherpulling="onPullStart" bindrefresherrestore="onPullEnd" bindrefresherabort="onPullEnd" scroll-y class="local-list" refresher-enabled="{{true}}"
                 refresher-triggered="{{refreshing}}" bindrefresherrefresh="onLocalRefresh">
                 <view wx:if="{{localLoading}}" class="local-list-inner" aria-hidden="true">
                     <view class="local-row" wx:for="{{skeletonRows}}" wx:key="*this">
@@ -62,10 +64,14 @@
                 </view>
                 <view wx:else class="local-empty">
                     <image class="local-illustration" src="/assets/images/empty-files.png" mode="aspectFit"></image>
-                    <text class="local-empty-title">暂无匹配的本机文件</text>
+                    <text class="local-empty-title">{{listError || '暂无匹配的文件'}}</text>
                     <text class="local-empty-tip">可从「微信文件」导入，或下拉刷新</text>
                 </view>
             </scroll-view>
+            <view wx:if="{{pulling || refreshing}}" class="refresh-dots" aria-hidden="true">
+            <view class="refresh-dot"></view><view class="refresh-dot"></view><view class="refresh-dot"></view>
+        </view>
+            </view>
             <view class="source-divider"></view>
             <view class="source-cancel" hover-class="source-cancel-hover" bindtap="onClose">取消</view>
         </block>

@@ -1,0 +1,28 @@
+.refresh-host {
+    position: relative;
+}
+.refresh-dots {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 44px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    pointer-events: none;
+}
+.refresh-dot {
+    width: 4px;
+    height: 4px;
+    margin: 0 2px;
+    border-radius: 50%;
+    background: #888;
+    animation: refresh-pulse 1.05s ease-in-out infinite;
+}
+.refresh-dot:nth-child(2) { animation-delay: 0.15s; }
+.refresh-dot:nth-child(3) { animation-delay: 0.3s; }
+@keyframes refresh-pulse {
+    0%, 60%, 100% { opacity: .18; }
+    30% { opacity: .85; }
+}

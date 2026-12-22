@@ -41,7 +41,12 @@ test('home follows the full-bleed white brand hero + dual primary cards + 4x2 ho
     const toolRegistry = require('../utils/pdf-tool-registry');
 
     assert.equal(homeConfig.navigationStyle, 'custom');
-    assert.equal(homeConfig.enablePullDownRefresh, true);
+    assert.equal(homeConfig.enablePullDownRefresh, false);
+    assert.equal(homeConfig.disableScroll, true);
+    assert.ok(markup.includes('refresher-enabled="{{!sourceSheetVisible}}"'));
+    assert.ok(markup.indexOf('</scroll-view>') < markup.indexOf('<source-sheet'));
+    assert.ok(read('components/source-sheet/index.wxml').includes('class="refresh-dots"'));
+    assert.ok(markup.includes('class="refresh-dots"'));
     assert.equal(homeConfig.navigationBarTextStyle, 'black');
     assert.doesNotMatch(markup, /class="free-bar"|class="hero-swiper"|class="hot-swiper"|&gt;|class="recent-btn"|brand-mark|更多文件/);
     assert.match(markup, /class="hero-band"/);
@@ -58,7 +63,7 @@ test('home follows the full-bleed white brand hero + dual primary cards + 4x2 ho
     assert.match(markup, /wx:if="\{\{!recentLoading && hasMoreRecentFiles\}\}"/);
     assert.match(markup, /bind:select="onRecentMenuAction"/);
     assert.match(markup, /bind:close="onCloseRecentSheet"/);
-    assert.match(script, /onPullDownRefresh\(\)\s*\{[^}]*loadRecentFiles\(\)\.finally/s);
+    assert.match(script, /onPullDownRefresh\(\)\s*\{[\s\S]*?loadRecentFiles\(\)\.finally/s);
     assert.match(styles, /\.recent-arrow\s*\{/);
     assert.match(markup, /\/assets\/images\/empty-files\.png/);
     assert.match(markup, /暂无文件/);
@@ -2028,7 +2033,11 @@ test('local picker isolates accounts, ignores unowned records and refreshes miss
     const file = { name: 'a.pdf', filePath: 'wxfile://a.pdf' };
     login('1001');
     assert.deepEqual(store.readFiles(), []);
-    const a = await store.addFile(file);
+    const api = require('../utils/order-api');
+    let orders = [];
+    t.mock.method(api, 'listOrders', async () => ({ orders }));
+    await store.addFile(file);
+    const a = await store.addFile({ ...file, isSource: true });
     let sheet;
     require('node:vm').runInNewContext(read('components/source-sheet/index.js'), {
         require: id => require('../utils/' + path.basename(id)),
@@ -2061,6 +2070,23 @@ test('local picker isolates accounts, ignores unowned records and refreshes miss
     available = true;
     await sheet.onLocalRefresh();
     assert.equal(sheet.data.localFiles.length, 1);
+    orders = [{ files: [
+        { id: 'cloud', filename: 'report.pdf', url: 'https://example.org/report.pdf' },
+        { id: 'other', filename: 'notes.docx' },
+    ] }];
+    await sheet.onLocalRefresh();
+    assert.deepEqual(Array.from(sheet.data.localFiles, f => f.id), ['cloud', a.id]);
+    t.mock.method(api, 'downloadFile', async url => {
+        assert.equal(url, orders[0].files[0].url);
+        return 'wxfile://report.pdf';
+    });
+    global.wx.showLoading = global.wx.hideLoading = () => {};
+    let picked;
+    sheet.triggerEvent = (name, data) => { picked = data.file; };
+    await sheet.onSelectLocalFile({ currentTarget: { dataset: { id: 'cloud' } } });
+    assert.equal(picked.path, 'wxfile://report.pdf');
+    assert.equal(picked.fileId, 'cloud');
+    assert.equal(picked.existingFile, true);
     login('');
     assert.deepEqual(store.readFiles(), []);
     await assert.rejects(store.addFile(file));

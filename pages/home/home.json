@@ -2,7 +2,8 @@
   "navigationBarTitleText": "青竹PDF转换助手",
   "navigationStyle": "custom",
   "navigationBarTextStyle": "black",
-  "enablePullDownRefresh": true,
+  "enablePullDownRefresh": false,
+  "disableScroll": true,
   "usingComponents": {
     "welcome-promo-modal": "/components/welcome-promo-modal/index"
   }

@@ -209,7 +209,7 @@
         <view wx:if="{{!files.length}}" class="upload-zone" hover-class="upload-zone-hover" bindtap="onOpenSourceSheet">
             <view class="upload-symbol">＋</view>
             <text class="upload-title">{{mode === 'image-pdf' ? '选择多张图片' : '选择多个 PDF'}}</text>
-            <text class="upload-caption">{{mode === 'image-pdf' ? '支持拍照、本地相册或微信图片，最多 50 张' : '支持从微信聊天或本机已存选择，最多 20 个'}}</text>
+            <text class="upload-caption">{{mode === 'image-pdf' ? '支持拍照、本地相册或微信图片，最多 50 张' : '支持从微信聊天或文件列表选择，最多 20 个'}}</text>
         </view>
 
         <block wx:else>
@@ -255,7 +255,7 @@
         <view wx:if="{{!selectedFile}}" class="upload-zone" hover-class="upload-zone-hover" bindtap="onOpenSourceSheet">
             <view class="upload-symbol">＋</view>
             <text class="upload-title">选择一个 {{sourceFormat}}</text>
-            <text class="upload-caption">{{sourceSheetMode === 'ocr' ? '支持拍照、本地图片、微信文件或本机已存' : '支持从微信聊天或本机已存选择 ' + sourceFormat + ' 文件'}}</text>
+            <text class="upload-caption">{{sourceSheetMode === 'ocr' ? '支持拍照、本地图片、微信文件或文件列表' : '支持从微信聊天或文件列表选择 ' + sourceFormat + ' 文件'}}</text>
         </view>
 
         <block wx:else>

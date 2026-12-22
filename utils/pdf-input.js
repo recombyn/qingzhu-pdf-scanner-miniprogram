@@ -63,6 +63,10 @@ const picker = {
         const files = checked.valid.map(function (file, index) {
             const name = file.name || ('文档' + (index + 1));
             return {
+                ...(file.existingFile ? {
+                    existingFile: true, fileId: file.fileId, localFileId: file.localFileId,
+                    isLocal: file.isLocal, url: file.url,
+                } : {}),
                 id: 'pdf-' + Date.now() + '-' + index,
                 name,
                 path: file.path,
