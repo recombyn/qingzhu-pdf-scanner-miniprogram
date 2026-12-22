@@ -109,7 +109,7 @@ Page({
         const draftName = profile.name || defaultUserName(profile);
         this.draftNameValue = draftName;
         this.setData({
-            authState: 'profile-pending',
+            authState: response.isNewUser ? 'profile-pending' : 'signed-in',
             loggingIn: false,
             userId: profile.id || '',
             displayName: draftName,
@@ -117,11 +117,12 @@ Page({
             starCoins: Number(profile.starCoins || 0),
             canClaimWelcomeBonus: Boolean(profile.canClaimWelcomeBonus),
             welcomeBonusCoins: Number(profile.welcomeBonusCoins || 10),
-            profileSetupVisible: true,
-            initialProfileSetup: true,
+            profileSetupVisible: response.isNewUser,
+            initialProfileSetup: response.isNewUser,
             draftName,
             draftAvatarUrl: profile.avatarData || DEFAULT_AVATAR,
         });
+        if (!response.isNewUser && loginFlow.shouldOpenLoginSheet()) loginFlow.completeLogin();
     },
 
     onChooseAvatar(event) {

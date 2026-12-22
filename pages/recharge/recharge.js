@@ -13,6 +13,14 @@ const FALLBACK_PACKS = [
     { id: 'pack_100', buyQuantity: 100, baseCoins: 1000, bonusCoins: 250, totalCoins: 1250, priceCents: 10000, priceText: '¥100', tag: '最划算' },
 ];
 
+function needsLogin(error) {
+    // A payment code failure does not invalidate the profile session.
+    return error && error.statusCode === 401 && [
+        'LOGIN_REQUIRED', 'PROFILE_LOGIN_REQUIRED', 'PROFILE_LOGIN_INVALID',
+        'PROFILE_LOGIN_EXPIRED', 'PROFILE_IDENTITY_INVALID', 'PROFILE_NOT_FOUND',
+    ].includes(error.code);
+}
+
 function pad(n) {
     return String(n).padStart(2, '0');
 }
@@ -198,7 +206,7 @@ Page({
             });
             this.animateBalance(nextBalance, startVal);
         } catch (error) {
-            if (error && error.statusCode === 401) {
+            if (needsLogin(error)) {
                 this.setData({ loading: false });
                 await auth.signOut();
                 loginFlow.redirectToLogin({ type: 'page', url: '/pages/recharge/recharge' });
@@ -275,7 +283,7 @@ Page({
             });
             await this.loadWallet();
         } catch (error) {
-            if (error && error.statusCode === 401) {
+            if (needsLogin(error)) {
                 await auth.signOut();
                 loginFlow.redirectToLogin({ type: 'page', url: '/pages/recharge/recharge' });
                 return;

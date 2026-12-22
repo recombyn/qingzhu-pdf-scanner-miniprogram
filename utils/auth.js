@@ -84,7 +84,7 @@ async function loginWithWechat() {
     try {
         const code = await requestWechatCode();
         const payload = await profileApi.openSession(code);
-        return { data: saveSessionPayload(payload), error: null };
+        return { data: saveSessionPayload(payload), isNewUser: payload.isNewUser === true, error: null };
     } catch (error) {
         return {
             data: null,

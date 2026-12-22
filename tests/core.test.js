@@ -1966,3 +1966,44 @@ test('editor text colors support custom hex input and page eyedropper sampling',
     assert.ok(fs.existsSync(path.join(root, 'assets/icons/editor-pipette.svg')));
     assert.ok(fs.existsSync(path.join(root, 'assets/icons/editor-color-grid.svg')));
 });
+
+test('payment failures preserve login and returning users skip profile setup', async () => {
+    let code = 'WECHAT_LOGIN_FAILED';
+    let signedOut = 0, redirects = 0, completed = 0;
+    const mocks = {
+        auth: {
+            isSignedIn: () => true, getCachedUser: () => null,
+            signOut: () => signedOut++,
+            loginWithWechat: async () => ({ data: { user: { id: '1001' } }, isNewUser: false }),
+        },
+        wallet: { recharge: async () => { throw Object.assign(new Error(code), { statusCode: 401, code }); } },
+        'login-flow': {
+            redirectToLogin: () => redirects++, shouldOpenLoginSheet: () => true,
+            completeLogin: () => completed++,
+        },
+    };
+    function loadPage(name) {
+        let page;
+        require('node:vm').runInNewContext(require('node:fs').readFileSync(path.join(root, 'pages', name, name + '.js'), 'utf8'), {
+            Page(def) { page = def; },
+            require(id) { return mocks[path.basename(id)] || {}; },
+            wx: { showToast() {}, showLoading() {}, hideLoading() {} },
+        });
+        page.setData = patch => Object.assign(page.data, patch);
+        page.data.loading = false;
+        return page;
+    }
+    const recharge = loadPage('recharge');
+    await recharge.onRecharge();
+    code = 'WECHAT_IDENTITY_MISMATCH';
+    await recharge.onRecharge();
+    assert.deepEqual([signedOut, redirects], [0, 0]);
+    code = 'PROFILE_LOGIN_EXPIRED';
+    await recharge.onRecharge();
+    assert.deepEqual([signedOut, redirects], [1, 1]);
+    const mine = loadPage('mine');
+    await mine.onLogin();
+    assert.equal(mine.data.profileSetupVisible, false);
+    assert.equal(mine.data.authState, 'signed-in');
+    assert.equal(completed, 1);
+});
