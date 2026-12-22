@@ -1585,6 +1585,103 @@ test('PDF result menu previews converted documents using the WeChat document vie
     assert.equal(page.data.busy, false);
 });
 
+test('PDF conversion success shows four actions and can continue with the same selection', () => {
+    const markup = read('pages/pdf/pdf.wxml');
+    const styles = read('pages/pdf/pdf.wxss');
+    const actions = ['onPreviewResult', 'onDownloadResult', 'onShareResult', 'onContinueConvert'];
+    for (const action of actions) assert.match(markup, new RegExp('bindtap="' + action + '"'));
+    assert.match(markup, /pdf-page-result/);
+    assert.match(markup, /转换成功/);
+    assert.match(styles, /\.result-toolbar\s*\{[^}]*position:\s*fixed;/);
+
+    const pagePath = require.resolve('../pages/pdf/pdf');
+    const originalModule = require.cache[pagePath];
+    const original = { Page: global.Page, wx: global.wx };
+    let page;
+    global.Page = definition => {
+        page = { ...definition, data: {
+            busy: false,
+            completedFiles: [{ id: 'result-1' }],
+            completedSourceFiles: [{ id: 'source-1' }],
+            files: [{ id: 'selected-1' }],
+        } };
+        page.setData = patch => Object.assign(page.data, patch);
+    };
+    global.wx = { pageScrollTo(options) { assert.equal(options.scrollTop, 0); } };
+    delete require.cache[pagePath];
+    require(pagePath);
+    try {
+        page.onContinueConvert();
+        assert.deepEqual(page.data.completedFiles, []);
+        assert.deepEqual(page.data.completedSourceFiles, []);
+        assert.deepEqual(page.data.files, [{ id: 'selected-1' }]);
+    } finally {
+        global.Page = original.Page;
+        global.wx = original.wx;
+        if (originalModule) require.cache[pagePath] = originalModule;
+        else delete require.cache[pagePath];
+    }
+});
+
+test('PDF result download stores a local record and updates the result item', async t => {
+    const pagePath = require.resolve('../pages/pdf/pdf');
+    const originalModule = require.cache[pagePath];
+    const orderApi = require('../utils/order-api');
+    const filesStore = require('../utils/files');
+    const original = {
+        Page: global.Page,
+        wx: global.wx,
+        downloadFile: orderApi.downloadFile,
+        readFiles: filesStore.readFiles,
+        addFile: filesStore.addFile,
+    };
+    let page;
+    let saved;
+    t.after(() => {
+        global.Page = original.Page;
+        global.wx = original.wx;
+        orderApi.downloadFile = original.downloadFile;
+        filesStore.readFiles = original.readFiles;
+        filesStore.addFile = original.addFile;
+        if (originalModule) require.cache[pagePath] = originalModule;
+        else delete require.cache[pagePath];
+    });
+    global.Page = definition => {
+        page = { ...definition, data: {
+            busy: false,
+            title: 'PDF转Word',
+            outputFormat: 'docx',
+            completedFiles: [{
+                id: 'output-1',
+                name: 'result.docx',
+                extension: 'docx',
+                url: 'https://files.example/result.docx',
+            }],
+        } };
+        page.setData = patch => Object.assign(page.data, patch);
+    };
+    global.wx = { showLoading() {}, hideLoading() {}, showToast() {} };
+    orderApi.downloadFile = async () => 'wxfile://result.docx';
+    filesStore.readFiles = () => [];
+    filesStore.addFile = async input => {
+        saved = input;
+        return { id: 'local-result-1' };
+    };
+    delete require.cache[pagePath];
+    require(pagePath);
+
+    await page.onDownloadResult();
+
+    assert.deepEqual(saved, {
+        name: 'result.docx',
+        type: 'docx',
+        category: 'PDF转Word',
+        filePath: 'wxfile://result.docx',
+    });
+    assert.equal(page.data.completedFiles[0].localFileId, 'local-result-1');
+    assert.equal(page.data.busy, false);
+});
+
 test('insufficient coins keep conversion settings visible before and during the balance prompt', async t => {
     const auth = require('../utils/auth');
     const queue = require('../utils/convert-queue');

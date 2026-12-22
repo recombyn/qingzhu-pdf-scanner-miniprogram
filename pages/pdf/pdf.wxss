@@ -4,6 +4,10 @@
     background: #EFF1F2;
 }
 
+.pdf-page-result {
+    padding-bottom: calc(150rpx + env(safe-area-inset-bottom));
+}
+
 .tool-intro {
     position: relative;
     overflow: hidden;
@@ -461,6 +465,102 @@
 
 .result-card + .result-card {
     margin-top: 20rpx;
+}
+
+.result-success {
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    margin: 8rpx 0 28rpx;
+}
+
+.result-success-icon {
+    display: flex;
+    width: 92rpx;
+    height: 92rpx;
+    align-items: center;
+    justify-content: center;
+    border: 8rpx solid #CDE9D8;
+    border-radius: 50%;
+    background: #13834E;
+    box-shadow: 0 8rpx 20rpx rgba(19, 131, 78, 0.2);
+}
+
+.result-success-icon image {
+    width: 54rpx;
+    height: 54rpx;
+}
+
+.result-success-title {
+    margin-top: 14rpx;
+    color: #26362D;
+    font-size: 30rpx;
+    font-weight: 700;
+}
+
+.result-success-description {
+    margin-top: 8rpx;
+    color: #728078;
+    font-size: 22rpx;
+}
+
+.result-toolbar {
+    position: fixed;
+    z-index: 20;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    align-items: stretch;
+    padding: 12rpx 12rpx calc(12rpx + env(safe-area-inset-bottom));
+    border-top: 1rpx solid #E5EBE7;
+    background: #FFFFFF;
+    box-shadow: 0 -8rpx 24rpx rgba(38, 54, 45, 0.06);
+}
+
+.result-action {
+    display: flex;
+    min-width: 0;
+    height: 98rpx;
+    width: auto;
+    flex: 1;
+    align-items: center;
+    flex-direction: column;
+    justify-content: center;
+    margin: 0;
+    padding: 4rpx 2rpx;
+    border: 0;
+    box-sizing: border-box;
+    background: transparent;
+    color: #526158;
+    font-size: 21rpx;
+    line-height: 1.2;
+}
+
+.result-action::after {
+    border: 0;
+}
+
+.result-action image {
+    width: 40rpx;
+    height: 40rpx;
+    margin-bottom: 6rpx;
+}
+
+.result-action text {
+    overflow: hidden;
+    max-width: 100%;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.result-action-primary {
+    color: #32845A;
+    font-weight: 600;
+}
+
+.result-action-hover {
+    opacity: 0.68;
 }
 
 .result-file-row {

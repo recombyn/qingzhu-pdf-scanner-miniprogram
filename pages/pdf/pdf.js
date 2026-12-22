@@ -321,6 +321,60 @@ Page({
         return previewFile(this, file);
     },
 
+    // 预览第一个转换结果。
+    onPreviewResult() {
+        if (this.data.busy) return;
+        return this.previewCompletedFile(this.data.completedFiles[0]);
+    },
+
+    // 将第一个转换结果保存到小程序本地文件记录。
+    async onDownloadResult() {
+        const file = this.data.completedFiles[0];
+        if (!file || this.data.busy) return;
+        if (file.localFileId) {
+            wx.showToast({ title: '文件已保存在本地', icon: 'none' });
+            return;
+        }
+        this.setData({ busy: true });
+        wx.showLoading({ title: '正在下载', mask: true });
+        try {
+            const filePath = file.filePath || await orderApi.downloadFile(file.url, file.name);
+            if (!filePath) throw new Error('文件地址无效，无法下载');
+            const record = filesStore.readFiles().find(item =>
+                !item.isSource && item.filePath === filePath
+            ) || await filesStore.addFile({
+                name: file.name,
+                type: file.extension || this.data.outputFormat,
+                category: this.data.title,
+                filePath,
+            });
+            this.setData({
+                completedFiles: this.data.completedFiles.map(item => item.id === file.id
+                    ? Object.assign({}, item, { filePath, localFileId: record.id })
+                    : item),
+            });
+            wx.showToast({ title: '已保存到本地文件', icon: 'none' });
+        } catch (error) {
+            wx.showToast({ title: error.message || '文件下载失败，请稍后重试', icon: 'none' });
+        } finally {
+            wx.hideLoading();
+            this.setData({ busy: false });
+        }
+    },
+
+    // 分享第一个转换结果。
+    onShareResult() {
+        if (this.data.busy) return;
+        return this.shareCompletedFile(this.data.completedFiles[0]);
+    },
+
+    // 清除结果并返回当前转换工具，保留已选文件和参数。
+    onContinueConvert() {
+        if (this.data.busy) return;
+        this.setData({ completedFiles: [], completedSourceFiles: [] });
+        if (typeof wx.pageScrollTo === 'function') wx.pageScrollTo({ scrollTop: 0, duration: 0 });
+    },
+
     // 重命名本地原文件或云端转换文件。
     renameCompletedFile(file) {
         if (this.data.busy) return;

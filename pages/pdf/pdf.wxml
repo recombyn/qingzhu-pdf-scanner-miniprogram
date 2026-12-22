@@ -122,7 +122,7 @@
     </view>
 </template>
 
-<view wx:if="{{!awaitingFiles}}" class="page-shell pdf-page">
+<view wx:if="{{!awaitingFiles}}" class="page-shell pdf-page {{completedFiles.length ? 'pdf-page-result' : ''}}">
     <view wx:if="{{conversionStep || completedFiles.length}}" class="conversion-steps">
         <view
             wx:for="{{conversionSteps}}"
@@ -138,6 +138,14 @@
     </view>
 
     <block wx:if="{{completedFiles.length}}">
+        <view class="result-success">
+            <view class="result-success-icon">
+                <image src="/assets/icons/capture-done.svg" mode="aspectFit" aria-label="转换成功"></image>
+            </view>
+            <text class="result-success-title">转换成功</text>
+            <text class="result-success-description">文件已转换完成，请及时下载。</text>
+        </view>
+
         <view wx:if="{{completedSourceFiles.length}}" class="workspace-card result-card">
             <view class="card-heading">
                 <text>原始文件</text>
@@ -306,6 +314,49 @@
         bind:close="onCloseSourceSheet"
     ></source-sheet>
     </block>
+
+    <view wx:if="{{completedFiles.length}}" class="result-toolbar">
+        <button
+            class="result-action"
+            hover-class="result-action-hover"
+            disabled="{{busy}}"
+            bindtap="onPreviewResult"
+            aria-label="文件预览"
+        >
+            <image src="/assets/icons/menu-preview.svg" mode="aspectFit" aria-hidden="true"></image>
+            <text>预览</text>
+        </button>
+        <button
+            class="result-action"
+            hover-class="result-action-hover"
+            disabled="{{busy}}"
+            bindtap="onDownloadResult"
+            aria-label="下载文件"
+        >
+            <image src="/assets/icons/editor-download.svg" mode="aspectFit" aria-hidden="true"></image>
+            <text>下载</text>
+        </button>
+        <button
+            class="result-action"
+            hover-class="result-action-hover"
+            disabled="{{busy}}"
+            bindtap="onShareResult"
+            aria-label="微信分享"
+        >
+            <image src="/assets/icons/menu-share.svg" mode="aspectFit" aria-hidden="true"></image>
+            <text>分享</text>
+        </button>
+        <button
+            class="result-action result-action-primary"
+            hover-class="result-action-hover"
+            disabled="{{busy}}"
+            bindtap="onContinueConvert"
+            aria-label="继续转换"
+        >
+            <image src="/assets/icons/menu-reconvert.svg" mode="aspectFit" aria-hidden="true"></image>
+            <text>继续转换</text>
+        </button>
+    </view>
 
     <file-action-sheet
         wx:if="{{completedSheetVisible}}"
