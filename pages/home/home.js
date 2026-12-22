@@ -5,9 +5,9 @@ const auth = require('../../utils/auth');
 const loginFlow = require('../../utils/login-flow');
 const orderApi = require('../../utils/order-api');
 const filesStore = require('../../utils/files');
+const downloadToLocalFile = require('../../utils/file-download');
 const fileFilter = require('../../utils/file-filter');
 const convertQueue = require('../../utils/convert-queue');
-const fileEditor = require('../../utils/file-editor');
 const reconvert = require('../../utils/reconvert');
 
 const RECENT_LIMIT = 10;
@@ -206,7 +206,6 @@ Page({
                 fileId: item.id,
                 isLocal: true,
                 category: item.category || '',
-                isScanned: item.category === '文档扫描',
                 toolKey: tool && item.category !== '文档扫描' ? tool.key : '',
             };
         });
@@ -238,7 +237,6 @@ Page({
                     fileId: first.id,
                     isLocal: false,
                     category: order.category || '',
-                    isScanned: order.category === '文档扫描',
                     toolKey: tool && order.category !== '文档扫描' ? tool.key : '',
                 });
             });
@@ -267,8 +265,8 @@ Page({
 
     onRecentMenuAction({ detail: { action } }) {
         if (action === 'preview') return this.onRecentActionPreview();
+        if (action === 'download') return this.onRecentActionDownload();
         if (action === 'share') return this.onRecentActionShare();
-        if (action === 'edit') return this.onRecentActionEdit();
         if (action === 'reconvert') return this.onRecentActionReconvert();
         if (action === 'rename') return this.onRecentActionRename();
         if (action === 'delete') return this.onRecentActionDelete();
@@ -328,6 +326,32 @@ Page({
         return previewFile(this, file, 'openingRecent');
     },
 
+    // 下载当前最近文件并登记本地副本。
+    async onRecentActionDownload() {
+        const item = this.data.activeRecentFile;
+        this.onCloseRecentSheet();
+        if (!item || this.data.openingRecent) return;
+        this.setData({ openingRecent: true });
+        wx.showLoading({ title: '正在下载', mask: true });
+        try {
+            const saved = await downloadToLocalFile(item, item.category);
+            this.setData({
+                recentFiles: this.data.recentFiles.map(file => file.id === item.id
+                    ? Object.assign({}, file, {
+                        localPath: saved.filePath,
+                        localFileId: saved.localFileId,
+                    })
+                    : file),
+            });
+            wx.showToast({ title: '已保存到本地文件', icon: 'none' });
+        } catch (error) {
+            wx.showToast({ title: error && error.message || '文件下载失败，请稍后重试', icon: 'none' });
+        } finally {
+            wx.hideLoading();
+            this.setData({ openingRecent: false });
+        }
+    },
+
     async onRecentActionShare() {
         const item = this.data.activeRecentFile;
         this.onCloseRecentSheet();
@@ -365,13 +389,6 @@ Page({
         } catch (error) {
             wx.showToast({ title: error && error.message || '文件分享失败', icon: 'none' });
         }
-    },
-
-    async onRecentActionEdit() {
-        const item = this.data.activeRecentFile;
-        this.onCloseRecentSheet();
-        if (!item || !item.isScanned) return;
-        await fileEditor.openScannedFile(item);
     },
 
     async onRecentActionReconvert() {

@@ -161,7 +161,6 @@
     <file-action-sheet
         wx:if="{{recentSheetVisible && activeRecentFile}}"
         filename="{{activeRecentFile.name}}"
-        scanned="{{activeRecentFile.isScanned}}"
         can-reconvert="{{!!activeRecentFile.toolKey}}"
         bind:select="onRecentMenuAction"
         bind:close="onCloseRecentSheet"

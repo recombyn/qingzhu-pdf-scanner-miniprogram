@@ -9,6 +9,7 @@ const fileEditor = require('../../utils/file-editor');
 const scanProjects = require('../../utils/scan-projects');
 const reconvert = require('../../utils/reconvert');
 const filesStore = require('../../utils/files');
+const downloadToLocalFile = require('../../utils/file-download');
 
 const { formatDate, fileOrders } = require('../../utils/file-list');
 
@@ -48,7 +49,6 @@ Page({
         fileMenuVisible: false,
         fileMenuFileId: '',
         fileMenuName: '',
-        fileMenuScanned: false,
         fileMenuToolKey: '',
     },
 
@@ -202,7 +202,6 @@ Page({
                 fileMenuVisible: true,
                 fileMenuFileId: fileId,
                 fileMenuName: file.filename,
-                fileMenuScanned: category === '文档扫描',
                 fileMenuToolKey: tool && category !== '文档扫描' ? tool.key : '',
             });
         };
@@ -215,7 +214,7 @@ Page({
 
     onCloseFileMenu() {
         if (!this.data.fileMenuVisible && !this.data.fileMenuFileId) return;
-        this.setData({ fileMenuVisible: false, fileMenuFileId: '', fileMenuName: '', fileMenuScanned: false, fileMenuToolKey: '' });
+        this.setData({ fileMenuVisible: false, fileMenuFileId: '', fileMenuName: '', fileMenuToolKey: '' });
         if (typeof wx.showTabBar === 'function') wx.showTabBar({ animation: false });
     },
 
@@ -226,11 +225,7 @@ Page({
         this.onCloseFileMenu();
         if (!fileId) return;
         if (action === 'preview') return previewFile(this, this.findFile(fileId));
-        if (action === 'edit') {
-            const file = this.findFile(fileId);
-            if (file) return fileEditor.openScannedFile(file);
-            return;
-        }
+        if (action === 'download') return this.downloadFile(fileId);
         if (action === 'reconvert') return this.reconvertFile(toolKey, this.findFile(fileId));
         if (action === 'rename') return this.renameFile(fileId);
         if (action === 'share') {
@@ -255,6 +250,28 @@ Page({
         try {
             await reconvert.openWithFile(toolKey, file);
         } finally {
+            this.setData({ busy: false });
+        }
+    },
+
+    // 下载文件并更新当前列表中的本地路径。
+    async downloadFile(id) {
+        const file = this.findFile(id);
+        if (!file || this.data.busy) return;
+        this.setData({ busy: true });
+        wx.showLoading({ title: '正在下载', mask: true });
+        try {
+            const saved = await downloadToLocalFile(file, file.category);
+            const orders = this.data.orders.map(order => ({
+                ...order,
+                files: order.files.map(item => item.id === id ? saved : item),
+            }));
+            this.setOrders(orders);
+            wx.showToast({ title: '已保存到本地文件', icon: 'none' });
+        } catch (error) {
+            wx.showToast({ title: error.message || '文件下载失败，请稍后重试', icon: 'none' });
+        } finally {
+            wx.hideLoading();
             this.setData({ busy: false });
         }
     },

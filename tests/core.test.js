@@ -1164,14 +1164,19 @@ test('file action sheet serves all three pages and emits the selected action or 
     assert.match(markup, /bindtap="onClose"[^>]+aria-label="关闭"/);
     assert.doesNotMatch(markup, /scroll-x|>取消</);
     assert.match(read(dir + 'index.wxss'), /\.item image\s*\{[^}]*width: 42rpx;[^}]*height: 42rpx;/);
+    assert.match(read(dir + 'index.wxss'), /\.item\s*\{[^}]*width: 33\.3333%;[^}]*flex-direction: column;/s);
     const events = [];
     const instance = { triggerEvent: (name, detail) => events.push([name, detail]) };
-    assert.deepEqual(sheet.data.actions.map(item => item.label), ['预览', '分享', '标注', '重新转换', '重命名', '删除']);
+    assert.deepEqual(sheet.data.actions.map(item => item.label), ['预览', '下载', '分享', '重试', '重命名', '删除']);
+    assert.deepEqual(sheet.data.actions.map(item => item.key), [
+        'preview', 'download', 'share', 'reconvert', 'rename', 'delete',
+    ]);
     for (const { key, icon } of sheet.data.actions) {
         const svg = read('assets/icons/' + icon + '.svg');
         assert.match(svg, /viewBox="0 0 48 48" fill="none"/);
-        assert.match(svg, /stroke-width="3"/);
-        assert.ok(svg.includes(key === 'delete' ? '#D94848' : '#333333'));
+        assert.match(svg, /stroke-width="[34]"/);
+        assert.match(svg, /stroke="#[0-9A-Fa-f]{6}"/);
+        if (key === 'delete') assert.ok(svg.includes('#D94848'));
         sheet.methods.onSelect.call(instance, { currentTarget: { dataset: { action: key } } });
         assert.deepEqual(events.pop(), ['select', { action: key }]);
     }
@@ -1179,9 +1184,69 @@ test('file action sheet serves all three pages and emits the selected action or 
     assert.equal(events.pop()[0], 'close');
 });
 
+test('file download helper saves cloud files locally and reuses a saved local record', async t => {
+    const orderApi = require('../utils/order-api');
+    const filesStore = require('../utils/files');
+    const original = {
+        downloadFile: orderApi.downloadFile,
+        readFiles: filesStore.readFiles,
+        addFile: filesStore.addFile,
+    };
+    t.after(() => {
+        orderApi.downloadFile = original.downloadFile;
+        filesStore.readFiles = original.readFiles;
+        filesStore.addFile = original.addFile;
+    });
+    const records = [];
+    let savedInput;
+    let addCount = 0;
+    let downloadCount = 0;
+    orderApi.downloadFile = async (url, name) => {
+        downloadCount += 1;
+        assert.equal(url, 'https://files.example/result.pdf');
+        assert.equal(name, 'result.pdf');
+        return 'wxfile://result.pdf';
+    };
+    filesStore.readFiles = () => records;
+    filesStore.addFile = async input => {
+        addCount += 1;
+        savedInput = input;
+        const record = Object.assign({ id: 'local-file-1' }, input);
+        records.push(record);
+        return record;
+    };
+
+    const downloadToLocalFile = require('../utils/file-download');
+    const downloaded = await downloadToLocalFile({
+        name: 'result.pdf',
+        extension: 'pdf',
+        url: 'https://files.example/result.pdf',
+    }, 'PDF转换');
+
+    assert.equal(downloaded.filePath, 'wxfile://result.pdf');
+    assert.equal(downloaded.localFileId, 'local-file-1');
+    assert.equal(savedInput.category, 'PDF转换');
+    const reused = await downloadToLocalFile({
+        name: 'result.pdf',
+        filePath: downloaded.filePath,
+        localFileId: downloaded.localFileId,
+    }, 'PDF转换');
+    assert.equal(reused.localFileId, 'local-file-1');
+    assert.equal(downloadCount, 1);
+    assert.equal(addCount, 1);
+});
+
 test('file cards open documents and share files from the more sheet using WeChat', async t => {
     const orderApi = require('../utils/order-api');
-    const original = { wx: global.wx, Page: global.Page, download: orderApi.downloadFile, getApp: global.getApp };
+    const filesStore = require('../utils/files');
+    const original = {
+        wx: global.wx,
+        Page: global.Page,
+        download: orderApi.downloadFile,
+        readFiles: filesStore.readFiles,
+        addFile: filesStore.addFile,
+        getApp: global.getApp,
+    };
     let page;
     const calls = [];
     t.after(() => {
@@ -1189,11 +1254,15 @@ test('file cards open documents and share files from the more sheet using WeChat
         global.Page = original.Page;
         global.getApp = original.getApp;
         orderApi.downloadFile = original.download;
+        filesStore.readFiles = original.readFiles;
+        filesStore.addFile = original.addFile;
     });
     global.Page = definition => { page = definition; };
     require('../pages/files/files');
     page.setData = data => Object.assign(page.data, data);
     orderApi.downloadFile = async url => url;
+    filesStore.readFiles = () => [];
+    filesStore.addFile = async () => ({ id: 'local-download-1' });
     global.getApp = () => ({ globalData: {} });
     global.wx = {
         showLoading() {}, hideLoading() {},
@@ -1228,6 +1297,10 @@ test('file cards open documents and share files from the more sheet using WeChat
     assert.deepEqual(calls.slice(3), [
         ['open', 'one.pdf'], ['preview', '6.jpg'], ['toast', '该文件格式暂不支持预览'],
     ]);
+    page.data.fileMenuFileId = 'file-1';
+    await page.onFileMenuAction({ detail: { action: 'download' } });
+    assert.equal(page.data.orders[0].files[0].localFileId, 'local-download-1');
+    assert.equal(calls[calls.length - 1][1], '已保存到本地文件');
     assert.equal(page.data.busy, false);
 });
 

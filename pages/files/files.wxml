@@ -93,7 +93,6 @@
     <file-action-sheet
         wx:if="{{fileMenuVisible}}"
         filename="{{fileMenuName}}"
-        scanned="{{fileMenuScanned}}"
         can-reconvert="{{!!fileMenuToolKey}}"
         bind:select="onFileMenuAction"
         bind:close="onCloseFileMenu"

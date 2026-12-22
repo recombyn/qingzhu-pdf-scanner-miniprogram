@@ -8,6 +8,7 @@ const toolOptions = require('../../utils/pdf-tool-options');
 const wallet = require('../../utils/wallet');
 const fileFilter = require('../../utils/file-filter');
 const filesStore = require('../../utils/files');
+const downloadToLocalFile = require('../../utils/file-download');
 const orderApi = require('../../utils/order-api');
 
 // 将文件大小格式化为列表中的可读文案。
@@ -311,6 +312,7 @@ Page({
             return;
         }
         if (action === 'preview') return this.previewCompletedFile(file);
+        if (action === 'download') return this.downloadCompletedFile(file);
         if (action === 'rename') return this.renameCompletedFile(file);
         if (action === 'share') return this.shareCompletedFile(file);
         if (action === 'delete') return this.deleteCompletedFile(file);
@@ -329,7 +331,11 @@ Page({
 
     // 将第一个转换结果保存到小程序本地文件记录。
     async onDownloadResult() {
-        const file = this.data.completedFiles[0];
+        return this.downloadCompletedFile(this.data.completedFiles[0]);
+    },
+
+    // 下载并保存转换结果到本地文件记录。
+    async downloadCompletedFile(file) {
         if (!file || this.data.busy) return;
         if (file.localFileId) {
             wx.showToast({ title: '文件已保存在本地', icon: 'none' });
@@ -338,19 +344,10 @@ Page({
         this.setData({ busy: true });
         wx.showLoading({ title: '正在下载', mask: true });
         try {
-            const filePath = file.filePath || await orderApi.downloadFile(file.url, file.name);
-            if (!filePath) throw new Error('文件地址无效，无法下载');
-            const record = filesStore.readFiles().find(item =>
-                !item.isSource && item.filePath === filePath
-            ) || await filesStore.addFile({
-                name: file.name,
-                type: file.extension || this.data.outputFormat,
-                category: this.data.title,
-                filePath,
-            });
+            const saved = await downloadToLocalFile(file, this.data.title);
             this.setData({
                 completedFiles: this.data.completedFiles.map(item => item.id === file.id
-                    ? Object.assign({}, item, { filePath, localFileId: record.id })
+                    ? saved
                     : item),
             });
             wx.showToast({ title: '已保存到本地文件', icon: 'none' });
