@@ -24,8 +24,9 @@ Component({
         visible: {
             type: Boolean,
             value: false,
-            observer(val) {
-                if (val) this.setData({ localListMode: false });
+            observer() {
+                this.loadVersion = (this.loadVersion || 0) + 1;
+                this.setData({ localListMode: false, localFiles: [], refreshing: false, localLoading: false });
             },
         },
         mode: {
@@ -45,6 +46,15 @@ Component({
         options: OPTION_PRESETS.file,
         localListMode: false,
         localFiles: [],
+        localLoading: false,
+        refreshing: false,
+        skeletonRows: [1, 2, 3, 4],
+    },
+
+    pageLifetimes: {
+        show() {
+            if (this.data.visible && this.data.localListMode) this.openLocalList();
+        },
     },
 
     lifetimes: {
@@ -68,7 +78,14 @@ Component({
             this.triggerEvent('select', { source: key });
         },
 
-        openLocalList() {
+        onLocalRefresh() {
+            return this.openLocalList(true);
+        },
+
+        async openLocalList(refresh = false) {
+            const version = this.loadVersion = (this.loadVersion || 0) + 1;
+            const owner = filesStore.currentOwner();
+            this.setData({ localListMode: true, localLoading: true, refreshing: refresh, localFiles: [] });
             const allowed = (this.data.extensions || []).map(function (ext) {
                 return String(ext).toLowerCase();
             });
@@ -84,20 +101,27 @@ Component({
                     sizeText: formatSize(file.size),
                 });
             });
-            this.setData({
-                localListMode: true,
-                localFiles: saved,
-            });
+            const checked = await Promise.all(saved.map(file => new Promise(resolve => {
+                wx.getFileSystemManager().access({
+                    path: file.filePath,
+                    success: () => resolve(file),
+                    fail: () => resolve(null),
+                });
+            }).catch(() => null)));
+            if (version !== this.loadVersion) return;
+            if (owner !== filesStore.currentOwner()) return this.openLocalList();
+            this.setData({ localFiles: checked.filter(Boolean), localLoading: false, refreshing: false });
         },
 
         onBackToOptions() {
-            this.setData({ localListMode: false });
+            this.loadVersion += 1;
+            this.setData({ localListMode: false, localFiles: [], refreshing: false, localLoading: false });
         },
 
         onSelectLocalFile(event) {
             const id = event.currentTarget.dataset.id;
-            const file = this.data.localFiles.find(function (item) { return item.id === id; });
-            if (!file) return;
+            const file = filesStore.readFiles().find(function (item) { return item.id === id; });
+            if (!file) return this.openLocalList();
             this.triggerEvent('selectlocal', {
                 file: {
                     name: file.name,
@@ -108,7 +132,8 @@ Component({
         },
 
         onClose() {
-            this.setData({ localListMode: false });
+            this.loadVersion += 1;
+            this.setData({ localListMode: false, localFiles: [], refreshing: false, localLoading: false });
             this.triggerEvent('close');
         },
 

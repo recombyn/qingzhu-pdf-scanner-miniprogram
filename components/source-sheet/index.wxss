@@ -116,7 +116,7 @@
 
 .local-list {
     width: 100%;
-    max-height: 460rpx;
+    height: 460rpx;
 }
 
 .local-list-inner {
@@ -193,12 +193,35 @@
 
 .local-empty {
     display: flex;
-    min-height: 260rpx;
+    box-sizing: border-box;
+    min-height: 100%;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     padding: 28rpx 44rpx;
     text-align: center;
+}
+
+.local-illustration {
+    width: 224rpx;
+    height: 172rpx;
+    margin-bottom: 18rpx;
+}
+
+.local-shimmer {
+    border-radius: 10rpx;
+    background: linear-gradient(100deg, #EFF3F1 30%, #FAFCFB 50%, #EFF3F1 70%);
+    background-size: 220% 100%;
+    animation: local-shimmer 1.3s ease infinite;
+}
+
+.placeholder-name { width: 76%; height: 24rpx; }
+.placeholder-size { width: 26%; height: 18rpx; margin-top: 12rpx; }
+.placeholder-action { width: 88rpx; height: 48rpx; }
+
+@keyframes local-shimmer {
+    from { background-position: 100% 0; }
+    to { background-position: -100% 0; }
 }
 
 .local-empty-title {

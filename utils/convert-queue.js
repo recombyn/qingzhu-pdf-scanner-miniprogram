@@ -43,23 +43,28 @@ function subscribe(listener) {
     };
 }
 
+function currentTasks() {
+    const owner = filesStore.currentOwner();
+    return tasks.filter(task => task.owner === owner);
+}
+
 function getTasks() {
-    return tasks.map(function (task) { return Object.assign({}, task); });
+    return currentTasks().map(function (task) { return Object.assign({}, task); });
 }
 
 function getTask(taskId) {
-    const task = tasks.find(function (item) { return item.id === taskId; });
+    const task = currentTasks().find(function (item) { return item.id === taskId; });
     return task ? Object.assign({}, task) : null;
 }
 
 function getRunningTasks() {
-    return tasks
+    return currentTasks()
         .filter(function (task) { return task.status === 'running'; })
         .map(function (task) { return Object.assign({}, task); });
 }
 
 function getBannerState() {
-    const running = tasks.filter(function (task) { return task.status === 'running' && !task.dismissed; });
+    const running = currentTasks().filter(function (task) { return task.status === 'running' && !task.dismissed; });
     if (running.length) {
         const latest = running[0];
         const text = running.length > 1
@@ -73,7 +78,7 @@ function getBannerState() {
             actionText: '查看进度',
         };
     }
-    const latestNotice = tasks.find(function (task) {
+    const latestNotice = currentTasks().find(function (task) {
         return (task.status === 'done' || task.status === 'error') && !task.dismissed;
     });
     if (!latestNotice) {
@@ -98,7 +103,7 @@ function getBannerState() {
 }
 
 function dismissBanner(taskId) {
-    tasks.forEach(function (task) {
+    currentTasks().forEach(function (task) {
         if (!taskId || task.id === taskId || task.status !== 'running') {
             if (task.status !== 'running' || task.id === taskId) {
                 task.dismissed = true;
@@ -109,7 +114,7 @@ function dismissBanner(taskId) {
 }
 
 function clearUnread() {
-    tasks.forEach(function (task) {
+    currentTasks().forEach(function (task) {
         if (task.status === 'done') task.dismissed = true;
     });
     emit({ type: 'clear-unread' });
@@ -136,6 +141,7 @@ async function waitForRemoteResult(task, remoteTaskId) {
     const deadline = Date.now() + REMOTE_TASK_TIMEOUT_MS;
     let missingTaskChecks = 0;
     while (Date.now() < deadline) {
+        if (task.owner !== filesStore.currentOwner()) throw new Error('账号已切换');
         const result = await orderApi.listOrders();
         const order = result.orders.find(function (item) { return remoteOrderMatches(task, item); });
         if (order && order.files && order.files.length) {
@@ -223,6 +229,7 @@ function notifyTaskFailed(task, error) {
 function enqueue(spec) {
     const now = Date.now();
     const task = {
+        owner: filesStore.currentOwner(),
         id: 'task-' + now + '-' + Math.random().toString(36).slice(2, 6),
         mode: spec.mode || 'convert',
         title: spec.title || spec.category || '文档转换',
@@ -263,7 +270,7 @@ function enqueue(spec) {
                     type: item.extension || task.outputFormat,
                     pages: 0,
                     category: task.category,
-                });
+                }, task.owner);
                 item.localFileId = record.id;
             }
             const retryState = task.retryState || {};
@@ -285,7 +292,7 @@ function enqueue(spec) {
                             category: task.category,
                             filePath: sourcePath,
                             pages: 0,
-                        });
+                        }, task.owner);
                     } catch (error) {
                         sourceSaveFailed = true;
                     }
@@ -314,7 +321,7 @@ function enqueue(spec) {
             task.files = generated;
             task.dismissed = false;
             emit({ type: 'done', taskId: task.id });
-            notifyTaskComplete(task, sourceSaveFailed);
+            if (task.owner === filesStore.currentOwner()) notifyTaskComplete(task, sourceSaveFailed);
             return task;
         })
         .catch(function (error) {
@@ -323,6 +330,7 @@ function enqueue(spec) {
             task.statusText = task.error;
             task.dismissed = false;
             emit({ type: 'error', taskId: task.id });
+            if (task.owner !== filesStore.currentOwner()) return task;
             if (error && error.code === 'INSUFFICIENT_STAR_COINS') {
                 const prompt = spec.onInsufficientCoins || require('./wallet').promptInsufficientCoins;
                 prompt(error);

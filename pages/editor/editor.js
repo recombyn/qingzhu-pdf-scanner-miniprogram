@@ -1324,6 +1324,7 @@ Page({
 
     async buildCurrentPdf() {
         await auth.requireLogin({ type: 'tab', url: '/pages/files/files' });
+        const owner = filesStore.currentOwner();
         this.cancelRequested = false;
         this.startProcessing('图片正在处理...', 12);
         const total = this.data.pages.length;
@@ -1369,7 +1370,7 @@ Page({
             type: 'pdf',
             pages: processed.length,
             category: '文档扫描',
-        });
+        }, owner);
         this.setData({ processingPercent: 100 });
         this.stopProcessing();
         return {

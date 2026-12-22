@@ -1197,6 +1197,7 @@ test('files page selects across orders, renames without changing extensions and 
 
 test('local file records persist metadata and clean the saved file', async (t) => {
     const storage = new Map();
+    storage.set('qingzhu_pdf_wechat_login_v3', { loggedIn: true, profile: { userId: '1001' } });
     const removed = [];
     const originalWx = global.wx;
     t.after(function () { global.wx = originalWx; });
@@ -1230,6 +1231,7 @@ test('local file records persist metadata and clean the saved file', async (t) =
 
 test('original conversion inputs are copied into persistent local storage', async t => {
     const storage = new Map();
+    storage.set('qingzhu_pdf_wechat_login_v3', { loggedIn: true, profile: { userId: '1001' } });
     const copied = [];
     const originalWx = global.wx;
     t.after(() => { global.wx = originalWx; });
@@ -2006,4 +2008,60 @@ test('payment failures preserve login and returning users skip profile setup', a
     assert.equal(mine.data.profileSetupVisible, false);
     assert.equal(mine.data.authState, 'signed-in');
     assert.equal(completed, 1);
+});
+
+test('local picker isolates accounts, ignores unowned records and refreshes missing files', async t => {
+    const originalWx = global.wx;
+    t.after(() => { global.wx = originalWx; });
+    const storage = new Map([['qingzhu_scan_files_v1', [{ name: 'legacy.pdf' }]]]);
+    const login = userId => storage.set('qingzhu_pdf_wechat_login_v3', { loggedIn: !!userId, profile: { userId } });
+    let available = true;
+    global.wx = {
+        getStorageSync: key => storage.get(key),
+        setStorageSync: (key, value) => storage.set(key, value),
+        getFileSystemManager: () => ({
+            stat: opts => opts.success({ stats: { size: 1024 } }),
+            access: opts => available ? opts.success() : opts.fail(),
+        }),
+    };
+    const store = require('../utils/files');
+    const file = { name: 'a.pdf', filePath: 'wxfile://a.pdf' };
+    login('1001');
+    assert.deepEqual(store.readFiles(), []);
+    const a = await store.addFile(file);
+    let sheet;
+    require('node:vm').runInNewContext(read('components/source-sheet/index.js'), {
+        require: id => require('../utils/' + path.basename(id)),
+        wx: global.wx,
+        Component(def) {
+            sheet = { ...def.methods, data: { ...def.data, extensions: ['pdf'] },
+                setData(patch) { Object.assign(this.data, patch); },
+                triggerEvent() { assert.fail('stale selection'); },
+            };
+        },
+    });
+    const loading = sheet.openLocalList();
+    assert.equal(sheet.data.localLoading, true);
+    await loading;
+    assert.equal(sheet.data.localFiles[0].id, a.id);
+    const pending = store.addFile(file);
+    login('1002');
+    await assert.rejects(pending);
+    await sheet.onSelectLocalFile({ currentTarget: { dataset: { id: a.id } } });
+    assert.equal(sheet.data.localFiles.length, 0);
+    store.clearFiles();
+    login('1001');
+    assert.equal(store.readFiles()[0].id, a.id);
+    available = false;
+    const refresh = sheet.onLocalRefresh();
+    assert.equal(sheet.data.refreshing, true);
+    await refresh;
+    assert.equal(sheet.data.refreshing, false);
+    assert.equal(sheet.data.localFiles.length, 0);
+    available = true;
+    await sheet.onLocalRefresh();
+    assert.equal(sheet.data.localFiles.length, 1);
+    login('');
+    assert.deepEqual(store.readFiles(), []);
+    await assert.rejects(store.addFile(file));
 });

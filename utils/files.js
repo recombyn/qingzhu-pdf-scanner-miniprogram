@@ -1,9 +1,26 @@
-const STORAGE_KEY = 'qingzhu_scan_files_v1';
+const auth = require('./auth');
+const config = require('./config');
+
+// Legacy records have no owner. Never assign them to the next account to sign in.
+function currentOwner() {
+    const user = auth.getCachedUser();
+    return user && user.id ? config.WECHAT_APPID + ':' + user.id : '';
+}
+
+function storageKey(owner) {
+    return 'qingzhu_scan_files_v2:' + owner;
+}
+
+function requireOwner(owner) {
+    if (!owner || owner !== currentOwner()) throw new Error('请使用原账号登录后保存文件');
+}
 const MAX_RECORDS = 80;
 
 function readFiles() {
     try {
-        const records = wx.getStorageSync(STORAGE_KEY);
+        const owner = currentOwner();
+        if (!owner) return [];
+        const records = wx.getStorageSync(storageKey(owner));
         return Array.isArray(records) ? records : [];
     } catch (error) {
         return [];
@@ -11,7 +28,8 @@ function readFiles() {
 }
 
 function writeFiles(records) {
-    wx.setStorageSync(STORAGE_KEY, records);
+    const owner = currentOwner();
+    if (owner) wx.setStorageSync(storageKey(owner), records);
 }
 
 function createId() {
@@ -47,10 +65,12 @@ function copyToUserData(filePath, name) {
     });
 }
 
-async function addFile(input) {
+async function addFile(input, owner = currentOwner()) {
+    requireOwner(owner);
     const options = input || {};
     if (!options.filePath) throw new Error('文件路径无效');
     const size = await statFile(options.filePath);
+    requireOwner(owner);
     const record = {
         id: createId(),
         name: String(options.name || '青竹文档.pdf'),
@@ -70,12 +90,13 @@ async function addFile(input) {
     return record;
 }
 
-async function addSourceFile(input) {
+async function addSourceFile(input, owner = currentOwner()) {
+    requireOwner(owner);
     const options = input || {};
     if (!options.filePath) throw new Error('原始文件路径无效');
     const filePath = await copyToUserData(options.filePath, options.name);
     try {
-        return await addFile(Object.assign({}, options, { filePath, isSource: true }));
+        return await addFile(Object.assign({}, options, { filePath, isSource: true }), owner);
     } catch (error) {
         if (filePath !== options.filePath) {
             wx.getFileSystemManager().unlink({ filePath, fail() {} });
@@ -109,6 +130,7 @@ function clearFiles() {
 }
 
 module.exports = {
+    currentOwner,
     readFiles,
     addFile,
     addSourceFile,
