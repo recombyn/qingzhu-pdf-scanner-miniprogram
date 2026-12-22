@@ -222,10 +222,18 @@ Page({
             });
             this.animateBalance(fallbackBalance, fromZero ? 0 : Number(this.data.displayBalance || 0));
             const isNotDeployed = error && (error.statusCode === 404 || /^not found$/i.test(String(error.message || '').trim()));
-            wx.showToast({
-                title: isNotDeployed ? '星币服务尚未更新，请先部署后端' : (error && error.message || '星币加载失败'),
-                icon: 'none',
-            });
+            if (error && error.paymentPending) {
+                wx.showModal({
+                    title: '支付结果待核实',
+                    content: error.paymentDetails || error.message,
+                    showCancel: false,
+                });
+            } else {
+                wx.showToast({
+                    title: isNotDeployed ? '星币服务尚未更新，请先部署后端' : (error && error.message || '星币加载失败'),
+                    icon: 'none',
+                });
+            }
         }
     },
 
@@ -288,7 +296,13 @@ Page({
                 loginFlow.redirectToLogin({ type: 'page', url: '/pages/recharge/recharge' });
                 return;
             }
-            if (error && error.paymentDetails) {
+            if (error && error.paymentPending) {
+                wx.showModal({
+                    title: '支付结果待核实',
+                    content: error.paymentDetails || error.message,
+                    showCancel: false,
+                });
+            } else if (error && error.paymentDetails) {
                 wx.showModal({ title: '充值失败', content: error.paymentDetails, showCancel: false });
             } else if (!error || !error.cancelled) {
                 wx.showToast({ title: error && error.message || '充值失败，请重试', icon: 'none' });

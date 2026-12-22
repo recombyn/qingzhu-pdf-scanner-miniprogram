@@ -1,6 +1,8 @@
 const auth = require('./auth');
 const config = require('./config');
 
+const PENDING_RECHARGE_ORDER_KEY = 'qingzhu_pdf_pending_recharge_order_v1';
+
 const PDF_OPERATION_COINS = {
     'pdf-scan': 0,
     'pdf-merge': 0,
@@ -101,7 +103,9 @@ function request(method, path, data, requireAuth) {
 }
 
 function getWallet() {
-    return request('GET', '/api/v1/wallet', {}, true).then(function (payload) {
+    return reconcilePendingRecharge().then(function () {
+        return request('GET', '/api/v1/wallet', {}, true);
+    }).then(function (payload) {
         const w = payload.wallet || {};
         if (typeof auth.updateWalletCache === 'function') {
             auth.updateWalletCache({
@@ -189,24 +193,84 @@ function confirmRechargeWithRetry(orderId, attempts) {
     return step();
 }
 
-function recharge(packId) {
-    if (typeof wx.requestVirtualPayment !== 'function') {
-        return Promise.reject(new Error('当前微信版本不支持星币充值，请升级微信'));
+function getPendingRechargeStorageKey() {
+    const user = auth.getCachedUser();
+    const userId = String(user && user.id || '').trim();
+    return PENDING_RECHARGE_ORDER_KEY + (userId ? ':' + userId : '');
+}
+
+function getPendingRechargeOrderId() {
+    return String(wx.getStorageSync(getPendingRechargeStorageKey()) || '').trim();
+}
+
+function clearPendingRechargeOrder(orderId) {
+    const key = getPendingRechargeStorageKey();
+    if (String(wx.getStorageSync(key) || '').trim() === String(orderId || '').trim()) {
+        wx.removeStorageSync(key);
     }
+}
+
+function createPendingRechargeError(orderId, cause) {
+    const details = [];
+    if (cause && cause.message) details.push('支付提示：' + cause.message);
+    if (cause && cause.status !== undefined) details.push('微信订单状态：' + cause.status);
+    const message = '支付结果待核实，请勿重复充值。订单号：' + orderId
+        + (details.length ? '\n' + details.join('\n') : '');
+    const error = new Error(message);
+    error.paymentPending = true;
+    error.orderId = orderId;
+    if (cause && cause.paymentDetails) {
+        error.paymentDetails = message + '\n\n' + cause.paymentDetails;
+    }
+    return error;
+}
+
+function confirmRechargeOrder(orderId, attempts) {
+    return confirmRechargeWithRetry(orderId, attempts).then(function (result) {
+        const status = Number(result && result.status);
+        if (result && result.credited) {
+            clearPendingRechargeOrder(orderId);
+        } else if (status === 6 || status === 8) {
+            clearPendingRechargeOrder(orderId);
+        }
+        return result;
+    }).catch(function (error) {
+        if (error && error.paymentPending) throw error;
+        throw createPendingRechargeError(orderId, error);
+    });
+}
+
+function reconcilePendingRecharge() {
+    const orderId = getPendingRechargeOrderId();
+    if (!orderId) return Promise.resolve(null);
+    return confirmRechargeOrder(orderId, 1).then(function (result) {
+        const status = Number(result && result.status);
+        if (result && result.credited) return result;
+        if (status === 6 || status === 8) return result;
+        throw createPendingRechargeError(orderId, result);
+    });
+}
+
+function createRechargeOrder(packId) {
     let createdOrder = null;
+    let paymentError = null;
     return getWechatLoginCode()
         .then(function (code) {
             return request('POST', '/api/v1/wallet/recharges', { packId, code }, true);
         })
         .then(function (order) {
+            if (!order || !order.orderId) {
+                throw new Error('充值服务未返回订单号，未能安全发起支付');
+            }
             createdOrder = order;
-            return new Promise(function (resolve, reject) {
+            wx.setStorageSync(getPendingRechargeStorageKey(), String(order.orderId));
+            return new Promise(function (resolve) {
                 wx.requestVirtualPayment({
                     signData: order.signData,
                     paySig: order.paySig,
                     signature: order.signature,
                     mode: order.mode,
-                    success: resolve,
+                    success() { resolve(); },
                     fail(error) {
                         const msg = String(error && error.errMsg || '');
                         const cancelled = Number(error && error.errCode) === -2 || /cancel/i.test(msg);
@@ -233,20 +297,79 @@ function recharge(packId) {
                             }
                         }
                         payError.cancelled = cancelled;
-                        reject(payError);
+                        paymentError = payError;
+                        resolve();
                     },
                 });
             });
         })
         .then(function () {
-            return confirmRechargeWithRetry(createdOrder.orderId, 6);
+            return confirmRechargeOrder(createdOrder.orderId, 6).then(function (result) {
+                if (result && result.credited) return result;
+                if (paymentError && paymentError.cancelled) {
+                    clearPendingRechargeOrder(createdOrder.orderId);
+                    throw paymentError;
+                }
+                if (result && (Number(result.status) === 6 || Number(result.status) === 8)) {
+                    const terminalError = new Error('充值订单已关闭或退款，请先核对微信账单。订单号：' + createdOrder.orderId);
+                    terminalError.paymentTerminal = true;
+                    throw terminalError;
+                }
+                throw createPendingRechargeError(createdOrder.orderId, paymentError || result);
+            });
         })
-        .then(function (res) {
-            if (!res || !res.credited) {
-                throw new Error('充值结果确认中，请稍后刷新余额');
+        .catch(function (error) {
+            if (!createdOrder || (error && (error.paymentPending || error.paymentTerminal || error.cancelled))) {
+                throw error;
             }
-            return res;
+            throw createPendingRechargeError(createdOrder.orderId, error);
         });
+}
+
+function supportsIosVirtualPayment() {
+    const systemInfo = wx.getSystemInfoSync();
+    if (systemInfo.platform !== 'ios') return true;
+
+    const version = String(systemInfo.version || '').split('.').map(Number);
+    const minimumVersion = [8, 0, 68];
+    let supported = true;
+    for (let index = 0; index < minimumVersion.length; index += 1) {
+        const currentPart = version[index] || 0;
+        if (currentPart > minimumVersion[index]) return true;
+        if (currentPart < minimumVersion[index]) {
+            supported = false;
+            break;
+        }
+    }
+    if (supported) return true;
+    wx.showModal({
+        title: '提示',
+        content: '请将微信更新至最新版后再进行支付',
+        showCancel: false,
+    });
+    return false;
+}
+
+function recharge(packId) {
+    const pendingOrderId = getPendingRechargeOrderId();
+    if (pendingOrderId) {
+        return confirmRechargeOrder(pendingOrderId, 6).then(function (result) {
+            if (result && result.credited) return result;
+            if (result && (Number(result.status) === 6 || Number(result.status) === 8)) {
+                return createRechargeOrder(packId);
+            }
+            throw createPendingRechargeError(pendingOrderId, result);
+        });
+    }
+    if (typeof wx.requestVirtualPayment !== 'function') {
+        return Promise.reject(new Error('当前微信版本不支持星币充值，请升级微信'));
+    }
+    if (!supportsIosVirtualPayment()) {
+        const error = new Error('请将微信更新至最新版后再进行支付');
+        error.cancelled = true;
+        return Promise.reject(error);
+    }
+    return createRechargeOrder(packId);
 }
 
 function promptInsufficientCoins(info) {
