@@ -10,7 +10,7 @@ const scanProjects = require('../../utils/scan-projects');
 const reconvert = require('../../utils/reconvert');
 const filesStore = require('../../utils/files');
 
-const { formatDate, fileOrders, localSourceOrder } = require('../../utils/file-list');
+const { formatDate, fileOrders } = require('../../utils/file-list');
 
 function computeSkeletonRows() {
     let windowHeight = 760;
@@ -142,11 +142,6 @@ Page({
                 await auth.signOut();
                 wx.showToast({ title: '登录状态已过期，请重新登录', icon: 'none' });
                 loginFlow.redirectToLogin({ type: 'tab', url: '/pages/files/files' });
-                return;
-            }
-            const localOrder = localSourceOrder();
-            if (localOrder) {
-                this.setOrders([localOrder]);
                 return;
             }
             this.setData({ state: 'error', errorText: error && error.message || '文件加载失败，请稍后重试' });

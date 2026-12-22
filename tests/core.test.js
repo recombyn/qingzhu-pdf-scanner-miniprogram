@@ -46,11 +46,120 @@ test('PDF editor checks local text and local watermarks before creating them', (
     assert.match(script.slice(watermarkStart, watermarkEnd), /await profileApi\.checkText\(text\)/);
 });
 
+test('PDF file list hides saved source files while retaining them for reconversion', async t => {
+    const previous = { wx: global.wx, getApp: global.getApp };
+    t.after(() => Object.assign(global, previous));
+    const filesStore = require('../utils/files');
+    const originalReadFiles = filesStore.readFiles;
+    const sourceFile = {
+        id: 'source-1',
+        name: 'all_to_doc_tx.docx',
+        filePath: 'wxfile://source.docx',
+        size: 2048,
+        category: 'Word转PDF',
+        isSource: true,
+    };
+    filesStore.readFiles = () => [sourceFile];
+    try {
+        const result = require('../utils/file-list').fileOrders({
+            orders: [{
+                id: 'order-1',
+                title: 'Word转PDF',
+                category: 'Word转PDF',
+                files: [{ id: 'output-1', filename: 'all_to_doc_tx.pdf', url: '/file/output' }],
+            }],
+        });
+        assert.deepEqual(result.flatMap(order => order.files.map(file => file.id)), ['output-1']);
+        assert.equal(filesStore.readFiles()[0].id, 'source-1');
+
+        const app = { globalData: {} };
+        const navigated = [];
+        global.getApp = () => app;
+        global.wx = { navigateTo(options) { navigated.push(options.url); } };
+        await require('../utils/reconvert').openWithFile('word-pdf', {
+            name: 'all_to_doc_tx.pdf',
+            category: 'Word转PDF',
+        });
+        assert.equal(app.globalData.pendingPdfFile.name, sourceFile.name);
+        assert.equal(app.globalData.pendingPdfFile.path, sourceFile.filePath);
+        assert.deepEqual(navigated, ['/pages/pdf/pdf?mode=word-pdf&prefilled=1']);
+    } finally {
+        filesStore.readFiles = originalReadFiles;
+    }
+});
+
+test('PDF file deletion retries through CloudRun after a transport failure', async t => {
+    const previous = { wx: global.wx, getApp: global.getApp };
+    t.after(() => Object.assign(global, previous));
+    let attempts = 0;
+    global.wx = {
+        getStorageSync(key) {
+            return key === 'qingzhu_pdf_wechat_login_v3'
+                ? { loggedIn: true, authToken: 'auth-token', profile: { userId: '1001' } }
+                : undefined;
+        },
+        request() { assert.fail('delete must not fall back to HTTP'); },
+    };
+    global.getApp = () => ({
+        async callCloudContainer(input) {
+            attempts += 1;
+            assert.equal(input.path, '/api/v1/pdf/files/delete');
+            if (attempts === 1) throw new Error('transient cloud transport failure');
+            return { statusCode: 200, data: { ok: true, deleted: 1 } };
+        },
+    });
+
+    const result = await require('../utils/order-api').deleteFiles(['file-id']);
+
+    assert.deepEqual(result, { ok: true, deleted: 1 });
+    assert.equal(attempts, 2);
+});
+
+test('PDF file deletion confirms an ambiguous cloud result from the file listing', async t => {
+    const previous = { wx: global.wx, getApp: global.getApp };
+    t.after(() => Object.assign(global, previous));
+    let deleteAttempts = 0;
+    global.wx = {
+        getStorageSync(key) {
+            return key === 'qingzhu_pdf_wechat_login_v3'
+                ? { loggedIn: true, authToken: 'auth-token', profile: { userId: '1001' } }
+                : undefined;
+        },
+        request() { assert.fail('verification must use CloudRun'); },
+    };
+    global.getApp = () => ({
+        async callCloudContainer(input) {
+            if (input.method === 'GET') {
+                return { statusCode: 200, data: { ok: true, orders: [] } };
+            }
+            deleteAttempts += 1;
+            throw new Error('cloud response lost after delete');
+        },
+    });
+
+    const result = await require('../utils/order-api').deleteFiles(['file-id']);
+
+    assert.deepEqual(result, { deleted: 1 });
+    assert.equal(deleteAttempts, 2);
+});
+
 test('custom back arrows align with the 24rpx content inset', () => {
     for (const relativePath of ['pages/editor/editor.wxss', 'pages/recharge/recharge.wxss']) {
         const styles = read(relativePath);
         assert.match(styles, /\.nav-back\s*\{[^}]*justify-content:\s*flex-start;[^}]*padding-left:\s*12rpx;/);
     }
+});
+
+test('recharge balance hero does not show paid or gift balance text', () => {
+    const markup = read('pages/recharge/recharge.wxml');
+    assert.doesNotMatch(markup, /balance-note|充值余额|赠送余额/);
+});
+
+test('PDF conversion buttons truncate long labels with an ellipsis', () => {
+    const markup = read('pages/pdf/pdf.wxml');
+    const styles = read('pages/pdf/pdf.wxss');
+    assert.equal((markup.match(/class="action-label">\{\{actionLabel\}\}<\/text>/g) || []).length, 2);
+    assert.match(styles, /\.action-label\s*\{[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;[^}]*white-space:\s*nowrap;/);
 });
 
 test('all declared mini program pages and Qingzhu tabbar icons exist', () => {

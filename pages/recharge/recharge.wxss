@@ -106,14 +106,6 @@
     font-size: 26rpx;
 }
 
-.balance-note {
-    display: block;
-    margin-top: 14rpx;
-    color: #61796B;
-    font-size: 22rpx;
-    line-height: 1.4;
-}
-
 .balance-visual {
     display: flex;
     flex: none;

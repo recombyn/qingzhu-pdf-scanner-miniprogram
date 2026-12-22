@@ -107,6 +107,8 @@ Component({
                     const result = await orderApi.listOrders();
                     if (version !== this.loadVersion) return;
                     orders = fileOrders(result);
+                    const local = localSourceOrder();
+                    if (local) orders.push(local);
                 } catch (error) {
                     const expired = error.statusCode === 401 || error.code === 'LOGIN_REQUIRED';
                     const local = !expired && localSourceOrder();

@@ -449,6 +449,16 @@
     white-space: nowrap;
 }
 
+.action-label {
+    display: block;
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .result-card + .result-card {
     margin-top: 20rpx;
 }

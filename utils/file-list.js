@@ -57,10 +57,7 @@ function localSourceOrder() {
 }
 
 function fileOrders(result) {
-    const orders = result.orders.map(decorate).filter(order => order.files.length);
-    const local = localSourceOrder();
-    if (local) orders.push(local);
-    return orders;
+    return result.orders.map(decorate).filter(order => order.files.length);
 }
 
 module.exports = { formatDate, fileOrders, localSourceOrder };

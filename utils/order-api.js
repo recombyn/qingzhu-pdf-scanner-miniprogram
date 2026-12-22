@@ -41,7 +41,11 @@ async function requestApi(method, path, data, token) {
                 timeout: 30000,
             });
         } catch (cloudError) {
-            if (method !== 'GET') throw new Error('连接中断，请刷新文件列表确认结果');
+            if (method !== 'GET') {
+                const error = new Error('连接中断，请刷新文件列表确认结果');
+                error.code = 'CLOUD_CONTAINER_REQUEST_FAILED';
+                throw error;
+            }
             result = await httpRequest(method, path, data, token);
         }
     } else {
@@ -122,7 +126,27 @@ module.exports = {
         return withSession(token => requestApi('POST', '/api/v1/pdf/files/rename', { fileId, name }, token));
     },
     deleteFiles(fileIds) {
-        return withSession(token => requestApi('POST', '/api/v1/pdf/files/delete', { fileIds }, token));
+        return withSession(async function (token) {
+            let firstError;
+            try {
+                return await requestApi('POST', '/api/v1/pdf/files/delete', { fileIds }, token);
+            } catch (error) {
+                if (!error || error.code !== 'CLOUD_CONTAINER_REQUEST_FAILED') throw error;
+                firstError = error;
+            }
+            try {
+                return await requestApi('POST', '/api/v1/pdf/files/delete', { fileIds }, token);
+            } catch (retryError) {
+                const listing = await requestApi('GET', '/api/v1/pdf/orders', {}, token);
+                const existingIds = new Set((listing.orders || []).flatMap(function (order) {
+                    return (order.files || []).map(function (file) { return file.id; });
+                }));
+                if (fileIds.length && fileIds.every(function (id) { return !existingIds.has(id); })) {
+                    return { deleted: fileIds.length };
+                }
+                throw retryError || firstError;
+            }
+        });
     },
     downloadFile,
     absoluteUrl,

@@ -246,7 +246,7 @@
                     hover-class="primary-button-hover"
                     disabled="{{busy}}"
                     bindtap="onRun"
-                >{{actionLabel}}</button>
+                ><text class="action-label">{{actionLabel}}</text></button>
             </view>
         </block>
     </block>
@@ -290,7 +290,7 @@
                     hover-class="primary-button-hover"
                     disabled="{{busy}}"
                     bindtap="onRun"
-                >{{actionLabel}}</button>
+                ><text class="action-label">{{actionLabel}}</text></button>
             </view>
         </block>
     </block>
