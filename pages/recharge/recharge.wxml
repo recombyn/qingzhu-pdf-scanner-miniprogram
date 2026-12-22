@@ -23,13 +23,6 @@
                     <text class="balance-unit">星币</text>
                 </view>
                 <text wx:if="{{giftBalance > 0}}" class="balance-note">充值余额 {{paidBalance}} · 赠送余额 {{giftBalance}}</text>
-                <button
-                    wx:if="{{canClaimWelcomeBonus}}"
-                    class="welcome-claim-btn {{claimingBonus ? 'welcome-claim-disabled' : ''}}"
-                    disabled="{{claimingBonus}}"
-                    open-type="share"
-                    data-share="promo"
-                >{{claimingBonus ? '自动领取中…' : ('分享好友领 ' + welcomeBonusCoins + ' 星币')}}</button>
             </view>
             <view class="balance-visual">
                 <image class="balance-hero-art" src="/assets/icons/star-coin-hero.svg" mode="aspectFit"></image>
