@@ -1973,13 +1973,17 @@ test('conversion failure uses the same status card with a matching failure icon'
     assert.doesNotMatch(failed, /#45BF8D|#16806B/);
 });
 
-test('closing the picked file exits the PDF tool page instead of showing the upload zone', () => {
+test('removing the last picked file keeps the page and warns to keep at least one file', () => {
     const pagePath = require.resolve('../pages/pdf/pdf');
     const originalModule = require.cache[pagePath];
     const original = { wx: global.wx, Page: global.Page };
     let page;
     const backs = [];
-    global.wx = { navigateBack() { backs.push(true); } };
+    const toasts = [];
+    global.wx = {
+        navigateBack() { backs.push(true); },
+        showToast(options) { toasts.push(options); },
+    };
     global.Page = definition => { page = definition; };
     delete require.cache[pagePath];
     require(pagePath);
@@ -1988,12 +1992,19 @@ test('closing the picked file exits the PDF tool page instead of showing the upl
         page.setData = patch => Object.assign(page.data, patch);
         page.onRemoveFile({ currentTarget: { dataset: { id: 'a' } } });
         assert.equal(backs.length, 0);
+        assert.equal(toasts.length, 0);
         assert.deepEqual(page.data.files, [{ id: 'b' }]);
         page.onRemoveFile({ currentTarget: { dataset: { id: 'b' } } });
-        assert.equal(backs.length, 1);
+        assert.equal(backs.length, 0);
+        assert.deepEqual(page.data.files, [{ id: 'b' }]);
         page.onClearSelectedFile();
-        assert.equal(backs.length, 2);
+        assert.equal(backs.length, 0);
         assert.deepEqual(page.data.selectedFile, { id: 'a' });
+        assert.equal(toasts.length, 2);
+        toasts.forEach(toast => {
+            assert.equal(toast.title, '至少保留一个文件');
+            assert.equal(toast.icon, 'none');
+        });
     } finally {
         global.wx = original.wx;
         global.Page = original.Page;

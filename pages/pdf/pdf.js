@@ -253,7 +253,7 @@ Page({
     onRemoveFile(event) {
         const id = event.currentTarget.dataset.id;
         const files = this.data.files.filter(function (file) { return file.id !== id; });
-        if (!files.length) return this.closePage();
+        if (!files.length) return this.keepAtLeastOneFile();
         this.setData({ files });
     },
 
@@ -269,13 +269,13 @@ Page({
         this.setData({ files });
     },
 
-    // 关闭按钮直接退出当前工具页，回到来源选择页，不再停留在空上传区。
-    closePage() {
-        wx.navigateBack();
+    // 至少保留一个文件，不退出工具页，也不回到空上传区。
+    keepAtLeastOneFile() {
+        wx.showToast({ title: '至少保留一个文件', icon: 'none' });
     },
 
     onClearSelectedFile() {
-        this.closePage();
+        this.keepAtLeastOneFile();
     },
 
     // 底部「更多」打开当前结果文件的补充操作面板。
