@@ -1914,7 +1914,8 @@ test('PDF conversion success shows four actions and can continue with the same s
     assert.match(markup, /class="workspace-card conversion-status-card">\s*<image class="conversion-status-icon" src="\/assets\/icons\/conversion-complete\.svg"/);
     assert.match(markup, /class="workspace-card conversion-status-card">\s*<image class="conversion-status-icon" src="\/assets\/icons\/conversion-progress\.svg"/);
     assert.doesNotMatch(markup, /原始文件|completedSourceFiles/);
-    assert.match(icon, /stroke="white" stroke-width="4"/);
+    assert.match(icon, /stroke="white" stroke-width="3\.4"/);
+    assert.match(icon, /d="m44 43 6 6 11-12"/);
     assert.match(styles, /\.workspace-card\s*\{[^}]*background:\s*#FFFFFF;/s);
     assert.match(styles, /\.conversion-status-card\s*\{[^}]*padding:\s*54rpx 32rpx 36rpx;/s);
     assert.match(styles, /\.conversion-status-icon\s*\{[^}]*width:\s*168rpx;[^}]*height:\s*140rpx;/s);
@@ -1967,7 +1968,13 @@ test('conversion failure uses the same status card with a matching failure icon'
         'M8 44q.8 5 6 6-5.2 1-6 6-1-5-6-6 5-1 6-6Z',
     ]) assert.ok(failed.includes(path) && complete.includes(path), path);
     assert.match(failed, /<svg[^>]*viewBox="0 0 96 80"/);
-    assert.match(failed, /stroke="white" stroke-width="4"/);
+    // 成功/失败主笔画同为收敛后的 3.4，勾与 × 都缩小并落在纸张视觉中心。
+    assert.match(failed, /stroke="white" stroke-width="3\.4"/);
+    assert.match(complete, /stroke="white" stroke-width="3\.4"/);
+    assert.match(complete, /d="m44 43 6 6 11-12"/);
+    assert.match(failed, /d="m46\.5 36\.5 11 11m0-11-11 11"/);
+    assert.doesNotMatch(complete, /m40 43 8 8 16-17/);
+    assert.doesNotMatch(failed, /m42 41 14 14/);
     assert.match(failed, /linearGradient id="paper"/);
     assert.match(failed, /#C94F4F/);
     assert.doesNotMatch(failed, /#45BF8D|#16806B/);
