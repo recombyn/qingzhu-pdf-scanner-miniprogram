@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const scan = require('../utils/scan-pages');
-const gestures = require('../utils/sheet-gestures');
+const scan = require('../utils/files/scan-pages');
+const gestures = require('../utils/editor/sheet-gestures');
 
 const photo = id => ({ id, width: 860, height: 540, sourcePath: id + '.jpg', filter: 'original' });
 const point = (clientX, clientY) => ({ clientX, clientY });
@@ -197,10 +197,10 @@ test('export draws only the target sheet overlay, keeps a zero coordinate and cr
 
 test('adding a local watermark and deleting the preceding sheet keeps the watermark in the PDF', async t => {
     const editor = editorPage(t);
-    const auth = require('../utils/auth');
-    const client = require('../utils/pdf-client');
-    const files = require('../utils/files');
-    const profileApi = require('../utils/profile');
+    const auth = require('../utils/core/auth');
+    const client = require('../utils/pdf/pdf-client');
+    const files = require('../utils/files/files');
+    const profileApi = require('../utils/core/profile');
     t.mock.method(auth, 'requireLogin', async () => {});
     t.mock.method(files, 'addFile', async () => {});
     t.mock.method(profileApi, 'checkText', async text => {
@@ -244,9 +244,9 @@ async function waitFor(condition) {
 
 test('PDF sharing always calls shareFileMessage in a tap gesture and reuses a valid cached PDF', async t => {
     const editor = editorPage(t);
-    const auth = require('../utils/auth');
-    const client = require('../utils/pdf-client');
-    const files = require('../utils/files');
+    const auth = require('../utils/core/auth');
+    const client = require('../utils/pdf/pdf-client');
+    const files = require('../utils/files/files');
     t.mock.method(auth, 'requireLogin', async () => {});
     t.mock.method(files, 'addFile', async () => {});
     t.mock.method(scan, 'processPages', async () => [{ path: 'rendered.jpg' }]);
@@ -294,10 +294,10 @@ test('PDF sharing always calls shareFileMessage in a tap gesture and reuses a va
 
 test('every generated scan PDF keeps an editable project', async t => {
     const editor = editorPage(t);
-    const auth = require('../utils/auth');
-    const client = require('../utils/pdf-client');
-    const files = require('../utils/files');
-    const scanProjects = require('../utils/scan-projects');
+    const auth = require('../utils/core/auth');
+    const client = require('../utils/pdf/pdf-client');
+    const files = require('../utils/files/files');
+    const scanProjects = require('../utils/files/scan-projects');
     const saved = [];
     t.mock.method(auth, 'requireLogin', async () => {});
     t.mock.method(files, 'addFile', async () => {});

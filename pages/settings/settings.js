@@ -1,4 +1,4 @@
-const preferences = require('../../utils/preferences');
+const preferences = require('../../utils/core/preferences');
 
 Page({
     data: {

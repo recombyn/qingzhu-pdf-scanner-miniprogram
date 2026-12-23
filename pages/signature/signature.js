@@ -1,4 +1,4 @@
-const stampStore = require('../../utils/stamp-store');
+const stampStore = require('../../utils/editor/stamp-store');
 
 Page({
     data: {

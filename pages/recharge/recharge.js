@@ -1,8 +1,9 @@
-const auth = require('../../utils/auth');
-const wallet = require('../../utils/wallet');
-const loginFlow = require('../../utils/login-flow');
+const auth = require('../../utils/core/auth');
+const wallet = require('../../utils/wallet/wallet');
+const loginFlow = require('../../utils/core/login-flow');
 
-const { openMiniApp } = require('../../utils/mini-apps');
+const { openMiniApp } = require('../../utils/core/mini-apps');
+const { pad, formatTime } = require('../../utils/core/format');
 
 const FALLBACK_PACKS = [
     { id: 'pack_1', buyQuantity: 1, baseCoins: 10, bonusCoins: 0, totalCoins: 10, priceCents: 100, priceText: '¥1', tag: '' },
@@ -19,17 +20,6 @@ function needsLogin(error) {
         'LOGIN_REQUIRED', 'PROFILE_LOGIN_REQUIRED', 'PROFILE_LOGIN_INVALID',
         'PROFILE_LOGIN_EXPIRED', 'PROFILE_IDENTITY_INVALID', 'PROFILE_NOT_FOUND',
     ].includes(error.code);
-}
-
-function pad(n) {
-    return String(n).padStart(2, '0');
-}
-
-function formatTime(ms) {
-    const d = new Date(Number(ms || 0));
-    if (Number.isNaN(d.getTime())) return '';
-    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
-        + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
 }
 
 Page({

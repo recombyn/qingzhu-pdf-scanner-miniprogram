@@ -1,24 +1,18 @@
-const previewFile = require('../../utils/file-preview');
-const auth = require('../../utils/auth');
-const convertQueue = require('../../utils/convert-queue');
-const pdfInput = require('../../utils/pdf-input');
-const pdfClient = require('../../utils/pdf-client');
-const pdfTools = require('../../utils/pdf-tool-registry');
-const toolOptions = require('../../utils/pdf-tool-options');
-const wallet = require('../../utils/wallet');
-const fileFilter = require('../../utils/file-filter');
-const filesStore = require('../../utils/files');
-const downloadToLocalFile = require('../../utils/file-download');
-const orderApi = require('../../utils/order-api');
+const previewFile = require('../../utils/files/file-preview');
+const auth = require('../../utils/core/auth');
+const convertQueue = require('../../utils/files/convert-queue');
+const pdfInput = require('../../utils/pdf/pdf-input');
+const pdfClient = require('../../utils/pdf/pdf-client');
+const pdfTools = require('../../utils/pdf/pdf-tool-registry');
+const toolOptions = require('../../utils/pdf/pdf-tool-options');
+const wallet = require('../../utils/wallet/wallet');
+const fileFilter = require('../../utils/files/file-filter');
+const filesStore = require('../../utils/files/files');
+const downloadToLocalFile = require('../../utils/files/file-download');
+const orderApi = require('../../utils/wallet/order-api');
+const { formatSize } = require('../../utils/core/format');
 
 // 将文件大小格式化为列表中的可读文案。
-function formatSize(bytes) {
-    const value = Number(bytes || 0);
-    if (value >= 1024 * 1024) return (value / 1024 / 1024).toFixed(1) + ' MB';
-    if (value >= 1024) return Math.round(value / 1024) + ' KB';
-    return Math.max(1, value) + ' B';
-}
-
 // 整理转换结果和原文件的展示字段。
 function mapCompletedFile(file, index) {
     const name = file.name || file.filename || '转换结果';

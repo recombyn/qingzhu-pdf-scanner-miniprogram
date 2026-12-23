@@ -1,5 +1,5 @@
 const documentScan = require('./document-scan');
-const pdfClient = require('./pdf-client');
+const pdfClient = require('../pdf/pdf-client');
 const MAX_SIDE = 2200;
 const PAPER = { width: 210, height: 297 };
 const DEFAULT_MARGINS = { top: 0, bottom: 0, left: 0, right: 0 };

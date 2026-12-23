@@ -1,6 +1,6 @@
-const auth = require('../../utils/auth');
-const wallet = require('../../utils/wallet');
-const loginFlow = require('../../utils/login-flow');
+const auth = require('../../utils/core/auth');
+const wallet = require('../../utils/wallet/wallet');
+const loginFlow = require('../../utils/core/login-flow');
 
 Component({
     properties: {

@@ -1,5 +1,6 @@
-const auth = require('../../utils/auth');
-const wallet = require('../../utils/wallet');
+const auth = require('../../utils/core/auth');
+const wallet = require('../../utils/wallet/wallet');
+const { pad, formatTime } = require('../../utils/core/format');
 
 const FILTER_TABS = [
     { key: 'all', label: '全部' },
@@ -19,17 +20,6 @@ function skeletonRows(size) {
     const available = (windowHeight - bottom) * 750 / windowWidth - 154;
     const count = Math.max(1, Math.round(available / 105));
     return Array.from({ length: count }, (_, index) => index);
-}
-
-function pad(n) {
-    return String(n).padStart(2, '0');
-}
-
-function formatTime(ms) {
-    const d = new Date(Number(ms || 0));
-    if (Number.isNaN(d.getTime())) return '';
-    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
-        + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
 }
 
 function formatRow(item) {

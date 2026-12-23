@@ -16,6 +16,7 @@ const BANNER_AD_UNIT_ID = '';
 const CONVERT_NOTIFY_TEMPLATE_ID = 'cXrkboGQw3ex3x4Jpzt2nbt1u-q5j0P7j-aS-SHu_fg';
 
 module.exports = {
+    apiBase,
     WECHAT_APPID,
     PDF_API_BASE,
     CLOUD_RUN_RESOURCE_APPID,
@@ -27,3 +28,10 @@ module.exports = {
     FREE_ACCESS_MODE: !REWARDED_AD_UNIT_ID,
     MAX_SCAN_PAGES: 30,
 };
+
+// 统一解析服务地址：去掉首尾空白与末尾斜杠，供各 API 模块共用。
+function apiBase() {
+    // 读取 module.exports 上的字段，便于测试或运行时覆盖配置。
+    return String(module.exports.PDF_API_BASE || '').trim().replace(/\/+$/, '');
+}
+

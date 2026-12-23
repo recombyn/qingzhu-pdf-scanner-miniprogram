@@ -1,7 +1,7 @@
 const fileFilter = require('./file-filter');
 const filesStore = require('./files');
-const orderApi = require('./order-api');
-const pdfTools = require('./pdf-tool-registry');
+const orderApi = require('../wallet/order-api');
+const pdfTools = require('../pdf/pdf-tool-registry');
 const convertQueue = require('./convert-queue');
 
 function withoutExtension(name) {

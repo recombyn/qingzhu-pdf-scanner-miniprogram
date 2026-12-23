@@ -1,4 +1,5 @@
-const fileFilter = require('./file-filter');
+const fileFilter = require('../files/file-filter');
+const { formatSize } = require('../core/format');
 
 function inputSettings(tool) {
     const mode = tool.key;
@@ -153,13 +154,6 @@ function formatExtensions(extensions) {
         return '图片 / PDF';
     }
     return formats.map(function (item) { return item.toUpperCase(); }).join(' / ');
-}
-
-function formatSize(bytes) {
-    const value = Number(bytes || 0);
-    if (value >= 1024 * 1024) return (value / 1024 / 1024).toFixed(1) + ' MB';
-    if (value >= 1024) return Math.round(value / 1024) + ' KB';
-    return Math.max(0, value) + ' B';
 }
 
 module.exports = { inputSettings, picker };

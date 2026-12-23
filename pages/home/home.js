@@ -1,36 +1,19 @@
-const previewFile = require('../../utils/file-preview');
-const pdfTools = require('../../utils/pdf-tool-registry');
-const toolSourceSheet = require('../../utils/tool-source-sheet');
-const auth = require('../../utils/auth');
-const loginFlow = require('../../utils/login-flow');
-const orderApi = require('../../utils/order-api');
-const filesStore = require('../../utils/files');
-const downloadToLocalFile = require('../../utils/file-download');
-const fileFilter = require('../../utils/file-filter');
-const convertQueue = require('../../utils/convert-queue');
-const reconvert = require('../../utils/reconvert');
-const scanProjects = require('../../utils/scan-projects');
-const fileEditor = require('../../utils/file-editor');
+const previewFile = require('../../utils/files/file-preview');
+const pdfTools = require('../../utils/pdf/pdf-tool-registry');
+const toolSourceSheet = require('../../utils/pdf/tool-source-sheet');
+const auth = require('../../utils/core/auth');
+const loginFlow = require('../../utils/core/login-flow');
+const orderApi = require('../../utils/wallet/order-api');
+const filesStore = require('../../utils/files/files');
+const downloadToLocalFile = require('../../utils/files/file-download');
+const fileFilter = require('../../utils/files/file-filter');
+const convertQueue = require('../../utils/files/convert-queue');
+const reconvert = require('../../utils/files/reconvert');
+const scanProjects = require('../../utils/files/scan-projects');
+const fileEditor = require('../../utils/files/file-editor');
+const { pad, formatDate, formatSize } = require('../../utils/core/format');
 
 const RECENT_LIMIT = 10;
-
-function pad(value) {
-    return String(value).padStart(2, '0');
-}
-
-function formatDate(value) {
-    const date = new Date(typeof value === 'number' ? value : Date.parse(value || ''));
-    if (Number.isNaN(date.getTime())) return '';
-    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
-        + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
-}
-
-function formatSize(bytes) {
-    const value = Number(bytes || 0);
-    if (value >= 1024 * 1024) return (value / 1024 / 1024).toFixed(1) + 'MB';
-    if (value >= 1024) return Math.round(value / 1024) + 'KB';
-    return Math.max(1, value) + 'B';
-}
 
 function buildHotTools() {
     const keys = [

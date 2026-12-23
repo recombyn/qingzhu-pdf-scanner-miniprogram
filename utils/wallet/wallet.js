@@ -1,5 +1,6 @@
-const auth = require('./auth');
-const config = require('./config');
+const auth = require('../core/auth');
+const config = require('../core/config');
+const apiBase = config.apiBase;
 
 // 微信虚拟支付在拉起支付/查单前就会拒绝的明确错误，不会产生扣款，直接按配置失败处理。
 const PRE_PAYMENT_ERROR_CODES = new Set([
@@ -41,10 +42,6 @@ const PDF_OPERATION_COINS = {
     'pdf-ocr': 5,
     'pdf-cad': 5,
 };
-
-function apiBase() {
-    return String(config.PDF_API_BASE || '').trim().replace(/\/+$/, '');
-}
 
 function classifyPdfMode(mode, duhuiOptions) {
     const key = String(mode || '');
@@ -288,8 +285,16 @@ function createRechargeOrder(packId) {
                         if (!cancelled && /PRODUCT_ID_NOT_PUBLISH/i.test(msg)) {
                             let account = {};
                             let params = {};
-                            try { account = wx.getAccountInfoSync().miniProgram || {}; } catch (_) {}
-                            try { params = JSON.parse(order.signData) || {}; } catch (_) {}
+                            try {
+                                account = wx.getAccountInfoSync().miniProgram || {};
+                            } catch (accountError) {
+                                // 取不到账号信息时使用默认 AppID，仅影响诊断日志
+                            }
+                            try {
+                                params = JSON.parse(order.signData) || {};
+                            } catch (parseError) {
+                                // 支付签名不是 JSON 时留空，仅影响诊断日志
+                            }
                             // 仅取公开配置，写入控制台供排查，正式版不把技术细节展示给普通用户。
                             const details = [
                                 'PRODUCT_ID_NOT_PUBLISH',

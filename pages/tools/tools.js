@@ -1,7 +1,7 @@
-const pdfTools = require('../../utils/pdf-tool-registry');
-const toolSourceSheet = require('../../utils/tool-source-sheet');
-const { openMiniApp } = require('../../utils/mini-apps');
-const recentTools = require('../../utils/recent-tools');
+const pdfTools = require('../../utils/pdf/pdf-tool-registry');
+const toolSourceSheet = require('../../utils/pdf/tool-source-sheet');
+const { openMiniApp } = require('../../utils/core/mini-apps');
+const recentTools = require('../../utils/core/recent-tools');
 
 const photoGroup = {
     key: 'id-photo',

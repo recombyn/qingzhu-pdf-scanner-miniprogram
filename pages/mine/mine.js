@@ -1,6 +1,6 @@
-const auth = require('../../utils/auth');
-const loginFlow = require('../../utils/login-flow');
-const wallet = require('../../utils/wallet');
+const auth = require('../../utils/core/auth');
+const loginFlow = require('../../utils/core/login-flow');
+const wallet = require('../../utils/wallet/wallet');
 const DEFAULT_AVATAR = '/assets/images/default-avatar.png';
 
 function defaultUserName(user) {

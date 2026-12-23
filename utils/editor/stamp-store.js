@@ -12,7 +12,9 @@ function readStamps() {
 function writeStamps(list) {
     try {
         wx.setStorageSync(STORAGE_KEY, Array.isArray(list) ? list : []);
-    } catch (error) {}
+    } catch (error) {
+        // 存储空间不足或写入受限时放弃本次保存，保留已有印章
+    }
 }
 
 function addStamp(record) {

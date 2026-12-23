@@ -1,5 +1,5 @@
-const auth = require('./auth');
-const config = require('./config');
+const auth = require('../core/auth');
+const config = require('../core/config');
 
 // Legacy records have no owner. Never assign them to the next account to sign in.
 function currentOwner() {

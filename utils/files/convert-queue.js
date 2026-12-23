@@ -1,6 +1,7 @@
-const config = require('./config');
+const config = require('../core/config');
 const filesStore = require('./files');
 const fileFilter = require('./file-filter');
+const { pad, formatTime } = require('../core/format');
 
 const MAX_HISTORY = 20;
 const REMOTE_TASK_TIMEOUT_MS = 240000;
@@ -8,16 +9,6 @@ const REMOTE_TASK_POLL_INTERVAL_MS = 2500;
 
 let tasks = [];
 let listeners = [];
-
-function pad(value) {
-    return String(value).padStart(2, '0');
-}
-
-function formatTime(timestamp) {
-    const date = new Date(Number(timestamp || Date.now()));
-    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
-        + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
-}
 
 function emit(event) {
     const snapshot = {
@@ -137,7 +128,7 @@ function remoteOrderMatches(task, order) {
 }
 
 async function waitForRemoteResult(task, remoteTaskId) {
-    const orderApi = require('./order-api');
+    const orderApi = require('../wallet/order-api');
     const deadline = Date.now() + REMOTE_TASK_TIMEOUT_MS;
     let missingTaskChecks = 0;
     while (Date.now() < deadline) {
@@ -332,7 +323,7 @@ function enqueue(spec) {
             emit({ type: 'error', taskId: task.id });
             if (task.owner !== filesStore.currentOwner()) return task;
             if (error && error.code === 'INSUFFICIENT_STAR_COINS') {
-                const prompt = spec.onInsufficientCoins || require('./wallet').promptInsufficientCoins;
+                const prompt = spec.onInsufficientCoins || require('../wallet/wallet').promptInsufficientCoins;
                 prompt(error);
             } else {
                 notifyTaskFailed(task, error);

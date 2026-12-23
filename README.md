@@ -20,7 +20,7 @@
 
 1. 用微信开发者工具导入当前目录。
 2. 在 `project.config.json` 中把 `touristappid` 换成自己的小程序 AppID。
-3. 在 `utils/config.js` 配置广告位和服务地址。
+3. 在 `utils/core/config.js` 配置广告位和服务地址。
 4. 扫描功能使用青竹证件照项目的共享云托管服务。部署该项目的新版 Docker 镜像后，确保小程序的 request 合法域名包含 `PDF_API_BASE`。共享服务提供 `/api/v1/pdf/scan/correct`、`/api/v1/pdf/scan/long-image` 及支持 `options.scanSheets` 的 `/api/v1/pdf/convert`。
 
 仅调试度慧转换时可运行本项目内的独立服务。
@@ -39,6 +39,22 @@ npm start
 - 将正式 PDF 服务域名加入 `request` 合法域名。
 - 在“流量主 → 广告位管理”填写激励广告和 banner 广告 ID。
 - 用正式 AppID 替换 `project.config.json` 中的 `touristappid`。
+
+## 目录结构
+
+```
+app.js / app.json / app.wxss      小程序入口与全局配置
+pages/                            页面（home、tools、files、mine、settings、capture、editor、pdf、recharge、ledger、signature）
+components/                       公共组件（文件操作面板、来源选择面板、广告、欢迎弹窗等）
+utils/
+  core/                           配置、登录、会话、个人资料、偏好、格式化等基础能力
+  files/                          本地文件库、文件列表/预览/下载、扫描工程与转换队列
+  pdf/                            PDF 服务客户端、工具注册表、转换参数与选项
+  editor/                         编辑器手势换算与自定义印章存储
+  wallet/                         星币钱包与订单接口
+server/                           本地独立调试用的 PDF 转换服务（正式环境走共享云托管）
+tests/                            Node 原生测试（node --test tests/*.test.js）
+```
 
 ## 隐私与限制
 

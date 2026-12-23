@@ -1,5 +1,5 @@
 const filesStore = require('./files');
-const orderApi = require('./order-api');
+const orderApi = require('../wallet/order-api');
 
 // 下载云端文件并将本地路径登记到当前账号的文件记录。
 async function downloadToLocalFile(file, category) {

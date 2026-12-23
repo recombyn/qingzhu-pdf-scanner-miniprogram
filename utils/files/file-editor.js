@@ -1,4 +1,4 @@
-const orderApi = require('./order-api');
+const orderApi = require('../wallet/order-api');
 const fileFilter = require('./file-filter');
 const scanProjects = require('./scan-projects');
 

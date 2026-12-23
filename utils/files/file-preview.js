@@ -1,5 +1,5 @@
 const fileFilter = require('./file-filter');
-const orderApi = require('./order-api');
+const orderApi = require('../wallet/order-api');
 
 async function previewFile(page, file, busyKey = 'busy') {
     if (!file || page.data[busyKey]) return;

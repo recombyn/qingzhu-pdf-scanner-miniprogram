@@ -1,6 +1,6 @@
-const filesStore = require('../../utils/files');
-const { fileOrders, localSourceOrder } = require('../../utils/file-list');
-const orderApi = require('../../utils/order-api');
+const filesStore = require('../../utils/files/files');
+const { fileOrders, localSourceOrder } = require('../../utils/files/file-list');
+const orderApi = require('../../utils/wallet/order-api');
 
 const OPTION_PRESETS = {
     image: [

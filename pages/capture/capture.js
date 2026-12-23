@@ -1,5 +1,5 @@
-const fileFilter = require('../../utils/file-filter');
-const { MAX_SCAN_PAGES } = require('../../utils/config');
+const fileFilter = require('../../utils/files/file-filter');
+const { MAX_SCAN_PAGES } = require('../../utils/core/config');
 
 Page({
     data: {

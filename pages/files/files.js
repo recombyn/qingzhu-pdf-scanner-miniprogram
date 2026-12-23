@@ -1,17 +1,17 @@
-const previewFile = require('../../utils/file-preview');
-const orderApi = require('../../utils/order-api');
-const fileFilter = require('../../utils/file-filter');
-const auth = require('../../utils/auth');
-const loginFlow = require('../../utils/login-flow');
-const convertQueue = require('../../utils/convert-queue');
-const pdfTools = require('../../utils/pdf-tool-registry');
-const fileEditor = require('../../utils/file-editor');
-const scanProjects = require('../../utils/scan-projects');
-const reconvert = require('../../utils/reconvert');
-const filesStore = require('../../utils/files');
-const downloadToLocalFile = require('../../utils/file-download');
+const previewFile = require('../../utils/files/file-preview');
+const orderApi = require('../../utils/wallet/order-api');
+const fileFilter = require('../../utils/files/file-filter');
+const auth = require('../../utils/core/auth');
+const loginFlow = require('../../utils/core/login-flow');
+const convertQueue = require('../../utils/files/convert-queue');
+const pdfTools = require('../../utils/pdf/pdf-tool-registry');
+const fileEditor = require('../../utils/files/file-editor');
+const scanProjects = require('../../utils/files/scan-projects');
+const reconvert = require('../../utils/files/reconvert');
+const filesStore = require('../../utils/files/files');
+const downloadToLocalFile = require('../../utils/files/file-download');
 
-const { formatDate, fileOrders } = require('../../utils/file-list');
+const { formatDate, fileOrders } = require('../../utils/files/file-list');
 
 function computeSkeletonRows() {
     let windowHeight = 760;

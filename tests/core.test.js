@@ -4,8 +4,8 @@ const path = require('node:path');
 const { test } = require('node:test');
 
 const root = path.resolve(__dirname, '..');
-const profileApi = require('../utils/profile');
-const pdfConfig = require('../utils/config');
+const profileApi = require('../utils/core/profile');
+const pdfConfig = require('../utils/core/config');
 
 function read(relativePath) {
     return fs.readFileSync(path.join(root, relativePath), 'utf8');
@@ -49,7 +49,7 @@ test('PDF editor checks local text and local watermarks before creating them', (
 test('PDF file list hides saved source files while retaining them for reconversion', async t => {
     const previous = { wx: global.wx, getApp: global.getApp };
     t.after(() => Object.assign(global, previous));
-    const filesStore = require('../utils/files');
+    const filesStore = require('../utils/files/files');
     const originalReadFiles = filesStore.readFiles;
     const sourceFile = {
         id: 'source-1',
@@ -61,7 +61,7 @@ test('PDF file list hides saved source files while retaining them for reconversi
     };
     filesStore.readFiles = () => [sourceFile];
     try {
-        const result = require('../utils/file-list').fileOrders({
+        const result = require('../utils/files/file-list').fileOrders({
             orders: [{
                 id: 'order-1',
                 title: 'Word转PDF',
@@ -76,7 +76,7 @@ test('PDF file list hides saved source files while retaining them for reconversi
         const navigated = [];
         global.getApp = () => app;
         global.wx = { navigateTo(options) { navigated.push(options.url); } };
-        await require('../utils/reconvert').openWithFile('word-pdf', {
+        await require('../utils/files/reconvert').openWithFile('word-pdf', {
             name: 'all_to_doc_tx.pdf',
             category: 'Word转PDF',
         });
@@ -109,7 +109,7 @@ test('PDF file deletion retries through CloudRun after a transport failure', asy
         },
     });
 
-    const result = await require('../utils/order-api').deleteFiles(['file-id']);
+    const result = await require('../utils/wallet/order-api').deleteFiles(['file-id']);
 
     assert.deepEqual(result, { ok: true, deleted: 1 });
     assert.equal(attempts, 2);
@@ -137,7 +137,7 @@ test('PDF file deletion confirms an ambiguous cloud result from the file listing
         },
     });
 
-    const result = await require('../utils/order-api').deleteFiles(['file-id']);
+    const result = await require('../utils/wallet/order-api').deleteFiles(['file-id']);
 
     assert.deepEqual(result, { deleted: 1 });
     assert.equal(deleteAttempts, 2);
@@ -191,7 +191,7 @@ test('home follows the full-bleed white brand hero + dual primary cards + 4x2 ho
     const styles = read('pages/home/home.wxss');
     const script = read('pages/home/home.js');
     const homeConfig = JSON.parse(read('pages/home/home.json'));
-    const toolRegistry = require('../utils/pdf-tool-registry');
+    const toolRegistry = require('../utils/pdf/pdf-tool-registry');
 
     assert.equal(homeConfig.navigationStyle, 'custom');
     assert.equal(homeConfig.enablePullDownRefresh, false);
@@ -239,7 +239,7 @@ test('home follows the full-bleed white brand hero + dual primary cards + 4x2 ho
     assert.match(script, /\/pages\/tools\/tools/);
     assert.doesNotMatch(script, /\/pages\/capture\/capture/);
     assert.match(script, /\.\.\.toolSourceSheet/);
-    assert.match(read('utils/tool-source-sheet.js'), /\/pages\/pdf\/pdf\?mode=/);
+    assert.match(read('utils/pdf/tool-source-sheet.js'), /\/pages\/pdf\/pdf\?mode=/);
 
     const featuredKeys = toolRegistry.featuredTools.map(function (item) { return item.key; });
     ['scan', 'pdf-word', 'word-pdf', 'pdf-excel', 'excel-pdf', 'compress', 'merge', 'image-pdf'].forEach(function (key) {
@@ -269,7 +269,7 @@ test('home follows the full-bleed white brand hero + dual primary cards + 4x2 ho
 test('home recent-file menu previews and shares PDFs without opening the editor', async t => {
     const homePath = require.resolve('../pages/home/home');
     const originalModule = require.cache[homePath];
-    const fileEditor = require('../utils/file-editor');
+    const fileEditor = require('../utils/files/file-editor');
     const original = {
         Page: global.Page,
         wx: global.wx,
@@ -334,7 +334,7 @@ test('scanned files in recent and file lists can be reopened in the editor', asy
         homeModule: require.cache[homePath],
         filesModule: require.cache[filesPath],
     };
-    const scanProjects = require('../utils/scan-projects');
+    const scanProjects = require('../utils/files/scan-projects');
     const originalFind = scanProjects.findProject;
     const app = { globalData: { pendingPages: [] } };
     const navigations = [];
@@ -398,9 +398,9 @@ test('scanned files in recent and file lists can be reopened in the editor', asy
 });
 
 test('scan projects persist with saveFile fallback and match cloud filenames by alias or category', async t => {
-    const scanProjects = require('../utils/scan-projects');
-    const fileEditor = require('../utils/file-editor');
-    const orderApi = require('../utils/order-api');
+    const scanProjects = require('../utils/files/scan-projects');
+    const fileEditor = require('../utils/files/file-editor');
+    const orderApi = require('../utils/wallet/order-api');
     const previous = {
         wx: global.wx,
         getApp: global.getApp,
@@ -539,8 +539,8 @@ test('home refresh dots stay inside the pulled header region', t => {
 });
 
 test('reconvert opens the chosen tool with the selected local or downloaded file', async t => {
-    const reconvert = require('../utils/reconvert');
-    const orderApi = require('../utils/order-api');
+    const reconvert = require('../utils/files/reconvert');
+    const orderApi = require('../utils/wallet/order-api');
     const original = {
         wx: global.wx,
         getApp: global.getApp,
@@ -688,9 +688,9 @@ test('toolbox uses four-column sections, recent tools, white pages and the Qingz
         ['image-pdf', 'pdf-word', 'id-photo', 'compress']);
     assert.deepEqual(page.data.toolGroups.map(group => group.label),
         ['最近使用', '文档扫描 & OCR', 'PDF转换', 'PDF操作', '证件照']);
-    require('../utils/recent-tools').record('ocr');
-    require('../utils/recent-tools').record('pdf-word');
-    require('../utils/recent-tools').record('ocr');
+    require('../utils/core/recent-tools').record('ocr');
+    require('../utils/core/recent-tools').record('pdf-word');
+    require('../utils/core/recent-tools').record('ocr');
     page.onShow();
     assert.deepEqual(page.data.toolGroups[0].items.map(item => item.key),
         ['ocr', 'pdf-word', 'image-pdf', 'id-photo']);
@@ -955,7 +955,7 @@ test('capture sends one photo directly to the single-page editor', (t) => {
 });
 
 test('scanner album allows multi-select in both camera modes and preserves page order', (t) => {
-    const { MAX_SCAN_PAGES } = require('../utils/config');
+    const { MAX_SCAN_PAGES } = require('../utils/core/config');
     const { Page, getApp, wx } = global;
     const moduleId = require.resolve('../pages/capture/capture');
     t.after(() => {
@@ -1015,7 +1015,7 @@ test('editor provides document preview, dark 8-handle crop editor, 5 filters and
     assert.doesNotMatch(markup, /onPrintDocument|blank-page-hint|collage-dock-tip/);
     assert.match(markup, /class="edit-swiper"/);
     assert.match(markup, /wx:for="{{editImages}}"/);
-    assert.equal(require('../utils/pdf-tool-registry').getTool('print'), null);
+    assert.equal(require('../utils/pdf/pdf-tool-registry').getTool('print'), null);
     for (const handler of ['onOpenCollageSheet', 'onOpenStampSheet', 'onEnterMoreImageEdit',
         'onOpenTextEditMode', 'onAddText', 'onTextFontTap', 'onTextColorTap', 'onTextSizeTap',
         'onDeleteSelectedText', 'onFinishTextEdit', 'onOpenLayoutSheet', 'onOpenConvertSheet', 'onOpenMoreSheet',
@@ -1040,7 +1040,7 @@ test('editor provides document preview, dark 8-handle crop editor, 5 filters and
     assert.match(script, /addTextOverlay/);
     assert.doesNotMatch(markup, /collage-dock-bar|collage-dock-done/);
     assert.match(styles, /\.collage-dock\s*\{[^}]*position:\s*absolute;[^}]*background:\s*rgba\(0, 0, 0, 0\.8\);/);
-    assert.deepEqual(require('../utils/scan-pages').LAYOUT_MODES.map(m => m.key), ['source', 'a4', 'a3', 'a5']);
+    assert.deepEqual(require('../utils/files/scan-pages').LAYOUT_MODES.map(m => m.key), ['source', 'a4', 'a3', 'a5']);
     assert.match(markup, /切换预览方式/);
     assert.match(markup, /微信默认预览/);
     assert.match(markup, /bindscroll="onPaperScroll"/);
@@ -1152,10 +1152,10 @@ test('continuous preview tracks the visible sheet and supports scan additions an
     global.wx.showLoading = () => {};
     global.wx.hideLoading = () => {};
     global.wx.getImageInfo = ({ success }) => success({ width: 860, height: 540 });
-    const scan = require('../utils/scan-pages');
+    const scan = require('../utils/files/scan-pages');
     const detect = scan.detectDocument;
     t.after(() => { scan.detectDocument = detect; });
-    scan.detectDocument = async () => require('../utils/document-scan').FULL;
+    scan.detectDocument = async () => require('../utils/files/document-scan').FULL;
     editor.syncPages([{ sourcePath: 'front', width: 860, height: 540 }], 0);
     editor.onAddSourceSelect({ detail: { source: 'album' } });
     assert.equal(picker.count, 20);
@@ -1197,7 +1197,7 @@ test('continuous preview tracks the visible sheet and supports scan additions an
 });
 
 test('A4 layout defaults to zero margins, fits exact heights, and respects edits', () => {
-    const { layoutPages, DEFAULT_MARGINS } = require('../utils/scan-pages');
+    const { layoutPages, DEFAULT_MARGINS } = require('../utils/files/scan-pages');
     assert.deepEqual(DEFAULT_MARGINS, { top: 0, bottom: 0, left: 0, right: 0 });
     const a = { width: 210, height: 100 };
     const b = { width: 210, height: 197 };
@@ -1229,7 +1229,7 @@ test('A4 layout defaults to zero margins, fits exact heights, and respects edits
 });
 
 test('PDF sheets and JPG share the portrait layout without padding the intermediate crop', async (t) => {
-    const scan = require('../utils/scan-pages');
+    const scan = require('../utils/files/scan-pages');
     const originalWx = global.wx;
     t.after(() => { global.wx = originalWx; });
     const draws = [];
@@ -1265,7 +1265,7 @@ test('PDF sheets and JPG share the portrait layout without padding the intermedi
 });
 
 test('automatic document corners follow a slanted edge and reject a flat background', () => {
-    const { detectCorners, validQuad, moveHandle } = require('../utils/document-scan');
+    const { detectCorners, validQuad, moveHandle } = require('../utils/files/document-scan');
     const image = { width: 160, height: 100, data: new Uint8Array(160 * 100 * 4) };
     assert.equal(detectCorners(image), null);
     for (let y = 10; y < 90; y++) {
@@ -1297,8 +1297,8 @@ test('scan client sends ordered pages and corners to the shared service and surf
             options.success({ statusCode: 200, data: { ok: true, width: 20, height: 80, data: 'YQ==' } });
         },
     };
-    const client = require('../utils/pdf-client');
-    const corners = require('../utils/document-scan').FULL;
+    const client = require('../utils/pdf/pdf-client');
+    const corners = require('../utils/files/document-scan').FULL;
     await client.correctImage('source', corners);
     assert.match(calls[0].url, /\/pdf\/scan\/correct$/);
     assert.deepEqual(calls[0].data, { data: 'source', corners });
@@ -1311,7 +1311,7 @@ test('scan client sends ordered pages and corners to the shared service and surf
 });
 
 test('scan filters transform pixels locally for gray, bw, enhance and brighten', () => {
-    const { enhancePixels } = require('../utils/scan-pages');
+    const { enhancePixels } = require('../utils/files/scan-pages');
     const grayData = Uint8Array.from([100, 150, 200, 255]);
     enhancePixels({ getImageData() { return { data: grayData }; }, putImageData() {} }, 1, 1, 'gray');
     assert.equal(grayData[0], grayData[1]);
@@ -1323,7 +1323,7 @@ test('scan filters transform pixels locally for gray, bw, enhance and brighten',
 });
 
 test('rewarded ad access is free until an ad unit is configured', async () => {
-    const ad = require('../utils/ad');
+    const ad = require('../utils/core/ad');
     const reward = await ad.requestReward('test');
     assert.equal(reward.completed, true);
     assert.equal(reward.free, true);
@@ -1410,8 +1410,8 @@ test('file action sheet serves all three pages and emits the selected action or 
 });
 
 test('file download helper saves cloud files locally and reuses a saved local record', async t => {
-    const orderApi = require('../utils/order-api');
-    const filesStore = require('../utils/files');
+    const orderApi = require('../utils/wallet/order-api');
+    const filesStore = require('../utils/files/files');
     const original = {
         downloadFile: orderApi.downloadFile,
         readFiles: filesStore.readFiles,
@@ -1441,7 +1441,7 @@ test('file download helper saves cloud files locally and reuses a saved local re
         return record;
     };
 
-    const downloadToLocalFile = require('../utils/file-download');
+    const downloadToLocalFile = require('../utils/files/file-download');
     const downloaded = await downloadToLocalFile({
         name: 'result.pdf',
         extension: 'pdf',
@@ -1462,8 +1462,8 @@ test('file download helper saves cloud files locally and reuses a saved local re
 });
 
 test('file cards open documents and share files from the more sheet using WeChat', async t => {
-    const orderApi = require('../utils/order-api');
-    const filesStore = require('../utils/files');
+    const orderApi = require('../utils/wallet/order-api');
+    const filesStore = require('../utils/files/files');
     const original = {
         wx: global.wx,
         Page: global.Page,
@@ -1530,7 +1530,7 @@ test('file cards open documents and share files from the more sheet using WeChat
 });
 
 test('files page selects across orders, renames without changing extensions and deletes only after confirmation', async t => {
-    const orderApi = require('../utils/order-api');
+    const orderApi = require('../utils/wallet/order-api');
     const fileIds = ['a', 'b', 'c'].map(value => value.repeat(32));
     let backing = [
         { id: 'order-1', title: '报告.pdf', category: 'PDF转换', files: [
@@ -1543,7 +1543,7 @@ test('files page selects across orders, renames without changing extensions and 
     ];
     const clone = value => JSON.parse(JSON.stringify(value));
     const original = {
-        wx: global.wx, Page: global.Page, auth: require('../utils/auth'), queue: require('../utils/convert-queue'),
+        wx: global.wx, Page: global.Page, auth: require('../utils/core/auth'), queue: require('../utils/files/convert-queue'),
         list: orderApi.listOrders, rename: orderApi.renameFile, remove: orderApi.deleteFiles,
     };
     let page, sheet, modal, renameCalls = [], deleteCalls = [], notices = [], rejectDelete = false;
@@ -1673,7 +1673,7 @@ test('local file records persist metadata and clean the saved file', async (t) =
             };
         },
     };
-    const filesStore = require('../utils/files');
+    const filesStore = require('../utils/files/files');
     const record = await filesStore.addFile({
         filePath: 'wxfile://generated.pdf',
         name: '扫描结果.pdf',
@@ -1709,7 +1709,7 @@ test('original conversion inputs are copied into persistent local storage', asyn
             };
         },
     };
-    const filesStore = require('../utils/files');
+    const filesStore = require('../utils/files/files');
 
     const record = await filesStore.addSourceFile({
         filePath: 'wxfile://picked-contract.pdf',
@@ -1730,7 +1730,7 @@ test('Mine and Settings pages match Qingzhu ID photo login, profile setup sheet 
     const mineStyles = read('pages/mine/mine.wxss');
     const mineScript = read('pages/mine/mine.js');
     const settingsMarkup = read('pages/settings/settings.wxml');
-    const appConfig = require('../utils/config');
+    const appConfig = require('../utils/core/config');
 
     assert.match(mineMarkup, /点击登录/);
     assert.doesNotMatch(mineMarkup, /getPhoneNumber|onGetPhoneNumber|短信验证码|onSendSmsCode|onSmsLogin/);
@@ -1747,7 +1747,7 @@ test('Mine and Settings pages match Qingzhu ID photo login, profile setup sheet 
     assert.doesNotMatch(mineScript, /青竹用户1000/);
     assert.match(mineScript, /function defaultUserName\(user\)/);
     assert.match(mineScript, /slice\(-4\)/);
-    assert.match(read('utils/profile.js'), /function openSession\(code\)/);
+    assert.match(read('utils/core/profile.js'), /function openSession\(code\)/);
     assert.doesNotMatch(mineScript, /loginWithPhone|loginWithSmsCode|sendSmsCode|onGetPhoneNumber/);
     assert.match(mineScript, /auth\.updateProfile/);
     assert.match(mineScript, /onLogout/);
@@ -1761,7 +1761,7 @@ test('Mine and Settings pages match Qingzhu ID photo login, profile setup sheet 
 test('PDF tools page routes all conversion and PDF operations exclusively through Duhui 23731 without top intro card', () => {
     const markup = read('pages/pdf/pdf.wxml');
     const script = read('pages/pdf/pdf.js');
-    const optionSchema = read('utils/pdf-tool-options.js');
+    const optionSchema = read('utils/pdf/pdf-tool-options.js');
     assert.doesNotMatch(markup, /class="tool-intro"/);
     assert.match(markup, /选择多张图片/);
     assert.match(markup, /template is="optionSection"/);
@@ -1770,7 +1770,7 @@ test('PDF tools page routes all conversion and PDF operations exclusively throug
     assert.match(script, /toolOptions\.buildConvertParams/);
     assert.match(script, /pdfClient\.convert/);
     assert.match(script, /pdfClient\.convertMany/);
-    assert.match(read('utils/pdf-input.js'), /fileFilter\.filterPickedFiles/);
+    assert.match(read('utils/pdf/pdf-input.js'), /fileFilter\.filterPickedFiles/);
     assert.match(optionSchema, /pdfUserPassword/);
     assert.match(optionSchema, /watermarkText/);
     assert.match(optionSchema, /pageRanges/);
@@ -1834,7 +1834,7 @@ test('pre-filled PDF tool shows the chosen file and leaves conversion for the us
 test('PDF result menu previews converted documents using the WeChat document viewer', async t => {
     const pagePath = require.resolve('../pages/pdf/pdf');
     const originalModule = require.cache[pagePath];
-    const orderApi = require('../utils/order-api');
+    const orderApi = require('../utils/wallet/order-api');
     const original = {
         Page: global.Page,
         wx: global.wx,
@@ -1931,8 +1931,8 @@ test('PDF conversion success shows four actions and can continue with the same s
 test('PDF result download stores a local record and updates the result item', async t => {
     const pagePath = require.resolve('../pages/pdf/pdf');
     const originalModule = require.cache[pagePath];
-    const orderApi = require('../utils/order-api');
-    const filesStore = require('../utils/files');
+    const orderApi = require('../utils/wallet/order-api');
+    const filesStore = require('../utils/files/files');
     const original = {
         Page: global.Page,
         wx: global.wx,
@@ -1988,9 +1988,9 @@ test('PDF result download stores a local record and updates the result item', as
 });
 
 test('insufficient coins keep conversion settings visible before and during the balance prompt', async t => {
-    const auth = require('../utils/auth');
-    const queue = require('../utils/convert-queue');
-    const pdfClient = require('../utils/pdf-client');
+    const auth = require('../utils/core/auth');
+    const queue = require('../utils/files/convert-queue');
+    const pdfClient = require('../utils/pdf/pdf-client');
     const pagePath = require.resolve('../pages/pdf/pdf');
     const originalModule = require.cache[pagePath];
     const original = { Page: global.Page, wx: global.wx, getApp: global.getApp };
@@ -2049,11 +2049,11 @@ test('insufficient coins keep conversion settings visible before and during the 
 });
 
 test('PDF tool submits once immediately and shows cloud progress and results in place', async t => {
-    const auth = require('../utils/auth');
-    const wallet = require('../utils/wallet');
-    const pdfClient = require('../utils/pdf-client');
-    const orderApi = require('../utils/order-api');
-    const queue = require('../utils/convert-queue');
+    const auth = require('../utils/core/auth');
+    const wallet = require('../utils/wallet/wallet');
+    const pdfClient = require('../utils/pdf/pdf-client');
+    const orderApi = require('../utils/wallet/order-api');
+    const queue = require('../utils/files/convert-queue');
     const pagePath = require.resolve('../pages/pdf/pdf');
     const originalModule = require.cache[pagePath];
     const original = { wx: global.wx, Page: global.Page };
@@ -2144,8 +2144,8 @@ test('PDF tool submits once immediately and shows cloud progress and results in 
 });
 
 test('background conversion completion shows a message without navigating away', async (t) => {
-    const convertQueue = require('../utils/convert-queue');
-    const filesStore = require('../utils/files');
+    const convertQueue = require('../utils/files/convert-queue');
+    const filesStore = require('../utils/files/files');
     const originalWx = global.wx;
     const originalAddFile = filesStore.addFile;
     t.after(() => {
@@ -2201,9 +2201,9 @@ test('background conversion completion shows a message without navigating away',
 });
 
 test('accepted cloud conversions wait for the saved order without changing tabs', async t => {
-    const convertQueue = require('../utils/convert-queue');
-    const filesStore = require('../utils/files');
-    const orderApi = require('../utils/order-api');
+    const convertQueue = require('../utils/files/convert-queue');
+    const filesStore = require('../utils/files/files');
+    const orderApi = require('../utils/wallet/order-api');
     const original = {
         wx: global.wx,
         getCurrentPages: global.getCurrentPages,
@@ -2257,8 +2257,8 @@ test('accepted cloud conversions wait for the saved order without changing tabs'
 });
 
 test('failed background conversions reopen the same tool with the previous source and options', async t => {
-    const convertQueue = require('../utils/convert-queue');
-    const filesStore = require('../utils/files');
+    const convertQueue = require('../utils/files/convert-queue');
+    const filesStore = require('../utils/files/files');
     const originalWx = global.wx;
     const originalPages = global.getCurrentPages;
     const originalAddFile = filesStore.addFile;
@@ -2304,7 +2304,7 @@ test('failed background conversions reopen the same tool with the previous sourc
 });
 
 test('file filter strictly rejects mismatched extensions and oversized files', () => {
-    const fileFilter = require('../utils/file-filter');
+    const fileFilter = require('../utils/files/file-filter');
     const checked = fileFilter.filterPickedFiles([
         { name: '合同.PDF', path: '/tmp/1.pdf', size: 1024 },
         { name: 'WPS Office.lnk', path: '/tmp/2.lnk', size: 512 },
@@ -2341,8 +2341,8 @@ test('file filter strictly rejects mismatched extensions and oversized files', (
 });
 
 test('pdf tool option schemas build verified Duhui options and validate inputs across all modes', () => {
-    const toolOptions = require('../utils/pdf-tool-options');
-    const registry = require('../utils/pdf-tool-registry');
+    const toolOptions = require('../utils/pdf/pdf-tool-options');
+    const registry = require('../utils/pdf/pdf-tool-registry');
     const { normalizeDuhuiOptions } = require('../server/duhui-convert');
 
     assert.equal(registry.getTool('pdf-long-image').icon, registry.getTool('pdf-image').icon);
@@ -2488,7 +2488,7 @@ test('pdf tool option schemas build verified Duhui options and validate inputs a
     assert.deepEqual(normalizedDewarp, { dewarp: true, deskew: true, splitSpreadPages: true });
 
     // 星币阶梯定价与充值入口检查
-    const wallet = require('../utils/wallet');
+    const wallet = require('../utils/wallet/wallet');
     assert.equal(wallet.classifyPdfMode('merge', {}).coins, 0);
     assert.equal(wallet.classifyPdfMode('scan', {}).coins, 0);
     assert.equal(wallet.classifyPdfMode('compress', {}).coins, 2);
@@ -2512,7 +2512,7 @@ test('editor text colors support custom hex input and page eyedropper sampling',
     const editorJs = read('pages/editor/editor.js');
     const editorWxml = read('pages/editor/editor.wxml');
     const editorWxss = read('pages/editor/editor.wxss');
-    const scanPages = read('utils/scan-pages.js');
+    const scanPages = read('utils/files/scan-pages.js');
 
     assert.match(editorJs, /function normalizeHexColor\(value\)/);
     assert.match(editorJs, /editable:\s*true/);
@@ -2568,9 +2568,9 @@ test('editor delete controls remove the selected text object', (t) => {
 });
 
 test('editor AI auto dewarp asks for star coin confirmation before running', async (t) => {
-    const auth = require('../utils/auth');
-    const wallet = require('../utils/wallet');
-    const pdfClient = require('../utils/pdf-client');
+    const auth = require('../utils/core/auth');
+    const wallet = require('../utils/wallet/wallet');
+    const pdfClient = require('../utils/pdf/pdf-client');
     const original = {
         wx: global.wx,
         requireLogin: auth.requireLogin,
@@ -2698,18 +2698,22 @@ test('local picker isolates accounts, ignores unowned records and refreshes miss
             access: opts => available ? opts.success() : opts.fail(),
         }),
     };
-    const store = require('../utils/files');
+    const store = require('../utils/files/files');
     const file = { name: 'a.pdf', filePath: 'wxfile://a.pdf' };
     login('1001');
     assert.deepEqual(store.readFiles(), []);
-    const api = require('../utils/order-api');
+    const api = require('../utils/wallet/order-api');
     let orders = [];
     t.mock.method(api, 'listOrders', async () => ({ orders }));
     await store.addFile(file);
     const a = await store.addFile({ ...file, isSource: true });
     let sheet;
     require('node:vm').runInNewContext(read('components/source-sheet/index.js'), {
-        require: id => require('../utils/' + path.basename(id)),
+        require: id => require({
+            files: '../utils/files/files',
+            'file-list': '../utils/files/file-list',
+            'order-api': '../utils/wallet/order-api',
+        }[path.basename(id)]),
         wx: global.wx,
         Component(def) {
             sheet = { ...def.methods, data: { ...def.data, extensions: ['pdf'] },

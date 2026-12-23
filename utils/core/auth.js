@@ -33,7 +33,11 @@ function updateWalletCache(patch) {
     if (patch.starCoins !== undefined) session.profile.starCoins = Number(patch.starCoins || 0);
     if (patch.canClaimWelcomeBonus !== undefined) session.profile.canClaimWelcomeBonus = Boolean(patch.canClaimWelcomeBonus);
     if (patch.welcomeBonusCoins !== undefined) session.profile.welcomeBonusCoins = Number(patch.welcomeBonusCoins || 10);
-    try { wx.setStorageSync(SESSION_KEY, session); } catch (error) {}
+    try {
+        wx.setStorageSync(SESSION_KEY, session);
+    } catch (error) {
+        // 本地缓存写入失败不影响主流程，下次启动会重新拉取资料
+    }
 }
 
 async function getSession() {

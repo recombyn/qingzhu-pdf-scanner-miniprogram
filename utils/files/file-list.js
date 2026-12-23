@@ -1,23 +1,6 @@
 const filesStore = require('./files');
 const fileFilter = require('./file-filter');
-
-function pad(value) {
-    return String(value).padStart(2, '0');
-}
-
-function formatDate(value) {
-    const date = new Date(Number(value || 0));
-    if (Number.isNaN(date.getTime())) return '';
-    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
-        + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
-}
-
-function formatSize(bytes) {
-    const value = Number(bytes || 0);
-    if (value >= 1024 * 1024) return (value / 1024 / 1024).toFixed(1) + ' MB';
-    if (value >= 1024) return Math.round(value / 1024) + ' KB';
-    return Math.max(1, value) + ' B';
-}
+const { pad, formatDate, formatSize } = require('../core/format');
 
 function decorate(order) {
     const files = (Array.isArray(order.files) ? order.files : []).map(function (file) {

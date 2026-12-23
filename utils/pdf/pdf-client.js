@@ -1,5 +1,5 @@
-const config = require('./config');
-const auth = require('./auth');
+const config = require('../core/config');
+const auth = require('../core/auth');
 
 function createUserPath(extension) {
     const safeExt = String(extension || 'pdf').replace(/[^a-z0-9]/gi, '').toLowerCase() || 'pdf';

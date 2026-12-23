@@ -1,9 +1,6 @@
-const config = require('./config');
-const auth = require('./auth');
-
-function apiBase() {
-    return String(config.PDF_API_BASE || '').trim().replace(/\/+$/, '');
-}
+const config = require('../core/config');
+const apiBase = config.apiBase;
+const auth = require('../core/auth');
 
 function absoluteUrl(url) {
     const value = String(url || '');

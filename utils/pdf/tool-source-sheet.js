@@ -1,7 +1,7 @@
-const fileFilter = require('./file-filter');
+const fileFilter = require('../files/file-filter');
 const pdfTools = require('./pdf-tool-registry');
 const pdfInput = require('./pdf-input');
-const recentTools = require('./recent-tools');
+const recentTools = require('../core/recent-tools');
 
 module.exports = {
     ...pdfInput.picker,

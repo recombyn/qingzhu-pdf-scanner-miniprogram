@@ -17,7 +17,7 @@ function mockWallet(t, confirmResponse, systemInfo, paymentBehavior, refundRespo
     let confirmCalls = 0;
     let refundCalls = 0;
     const modalCalls = [];
-    const modulePath = require.resolve('../utils/wallet');
+    const modulePath = require.resolve('../utils/wallet/wallet');
 
     global.getApp = undefined;
     global.wx = {
@@ -104,7 +104,7 @@ function mockWallet(t, confirmResponse, systemInfo, paymentBehavior, refundRespo
         },
     };
     delete require.cache[modulePath];
-    const wallet = require('../utils/wallet');
+    const wallet = require('../utils/wallet/wallet');
     t.after(function () {
         delete require.cache[modulePath];
         if (previousWx === undefined) delete global.wx;
