@@ -1947,6 +1947,32 @@ test('PDF conversion success shows four actions and can continue with the same s
     }
 });
 
+test('conversion failure uses the same status card with a matching failure icon', () => {
+    const markup = read('pages/pdf/pdf.wxml');
+    const styles = read('pages/pdf/pdf.wxss');
+    const failed = read('assets/icons/conversion-failed.svg');
+    const complete = read('assets/icons/conversion-complete.svg');
+    assert.match(markup, /conversion-failed\.svg/);
+    assert.match(markup, /wx:elif="\{\{conversionError\}\}"/);
+    assert.match(markup, />转换失败</);
+    assert.match(markup, /bindtap="onContinueConvert">返回修改/);
+    assert.match(markup, /step-failed/);
+    assert.match(styles, /\.step-failed \.step-dot\s*\{[^}]*background:\s*#C94F4F;/s);
+    assert.match(styles, /\.conversion-failed-description/);
+    // 与成功图标同构图：同画布、同纸张/折角/闪光路径、同白色主笔画粗细。
+    for (const path of [
+        'M33 8h28l17 17v39a8 8 0 0 1-8 8H33a8 8 0 0 1-8-8V16a8 8 0 0 1 8-8Z',
+        'M61 9.5V19a6 6 0 0 0 6 6h9.5Z',
+        'M85 4q.9 7 8 8-7.1 1-8 8-1-7-8-8 7-1 8-8Z',
+        'M8 44q.8 5 6 6-5.2 1-6 6-1-5-6-6 5-1 6-6Z',
+    ]) assert.ok(failed.includes(path) && complete.includes(path), path);
+    assert.match(failed, /<svg[^>]*viewBox="0 0 96 80"/);
+    assert.match(failed, /stroke="white" stroke-width="4"/);
+    assert.match(failed, /linearGradient id="paper"/);
+    assert.match(failed, /#C94F4F/);
+    assert.doesNotMatch(failed, /#45BF8D|#16806B/);
+});
+
 test('PDF result download stores a local record and updates the result item', async t => {
     const pagePath = require.resolve('../pages/pdf/pdf');
     const originalModule = require.cache[pagePath];
@@ -2143,6 +2169,9 @@ test('PDF tool submits once immediately and shows cloud progress and results in 
     pdfClient.convert.mock.mockImplementationOnce(async () => { throw new Error('提交失败'); });
     await page.onRun();
     assert.deepEqual(failures, ['提交失败']);
+    assert.equal(page.data.conversionError, '提交失败');
+    page.onContinueConvert();
+    assert.equal(page.data.conversionError, '');
     assert.equal(page.data.busy, false);
     assert.equal(page.data.conversionStep, 0);
     assert.equal(page.data.selectedFile.name, '合同.pdf');

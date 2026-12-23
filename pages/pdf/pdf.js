@@ -54,6 +54,7 @@ Page({
         advancedExpanded: false,
         conversionStep: 0,
         conversionSteps: ['提交文件', '文件转换', '生成结果'],
+        conversionError: '',
         completedFiles: [],
         completedSheetVisible: false,
         activeCompletedFileId: '',
@@ -354,10 +355,10 @@ Page({
         return this.shareCompletedFile(this.data.completedFiles[0]);
     },
 
-    // 清除结果并返回当前转换工具，保留已选文件和参数。
+    // 清除结果或失败状态并返回当前转换工具，保留已选文件和参数。
     onContinueConvert() {
         if (this.data.busy) return;
-        this.setData({ completedFiles: [] });
+        this.setData({ completedFiles: [], conversionError: '' });
         if (typeof wx.pageScrollTo === 'function') wx.pageScrollTo({ scrollTop: 0, duration: 0 });
     },
 
@@ -514,7 +515,7 @@ Page({
         }
 
         const { files, selectedFile, optionValues } = this.data;
-        this.setData({ busy: true });
+        this.setData({ busy: true, conversionError: '' });
         try {
             await auth.requireLogin({ type: 'page', url: '/pages/pdf/pdf?mode=' + mode });
             const costInfo = wallet.classifyPdfMode(mode, builtParams.duhuiOptions);
@@ -534,14 +535,22 @@ Page({
                 }
             });
             const completed = await queued.promise;
-            if (this.unloaded || completed.status !== 'done') return;
+            if (this.unloaded || completed.status !== 'done') {
+                if (!this.unloaded && completed.status === 'error') {
+                    this.setData({ conversionError: completed.error || '转换失败，请稍后重试' });
+                }
+                return;
+            }
             this.setData({
+                conversionError: '',
                 completedFiles: (completed.files || []).map((file, index) =>
                     mapCompletedFile(file, index)),
             });
         } catch (error) {
             if (!this.unloaded && !error.redirected) {
-                wx.showToast({ title: error.message || '提交失败，请稍后重试', icon: 'none' });
+                const message = error.message || '提交失败，请稍后重试';
+                this.setData({ conversionError: message });
+                wx.showToast({ title: message, icon: 'none' });
             }
         } finally {
             if (this.unsubscribeConversion) this.unsubscribeConversion();

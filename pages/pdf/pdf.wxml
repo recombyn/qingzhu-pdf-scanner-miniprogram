@@ -123,14 +123,14 @@
 </template>
 
 <view wx:if="{{!awaitingFiles}}" class="page-shell pdf-page {{completedFiles.length ? 'pdf-page-result' : ''}}">
-    <view wx:if="{{conversionStep || completedFiles.length}}" class="conversion-steps">
+    <view wx:if="{{conversionStep || conversionError || completedFiles.length}}" class="conversion-steps">
         <view
             wx:for="{{conversionSteps}}"
             wx:key="*this"
-            class="conversion-step {{completedFiles.length || conversionStep > index + 1 ? 'step-done' : conversionStep === index + 1 ? 'step-current' : ''}}"
+            class="conversion-step {{completedFiles.length || conversionStep > index + 1 || (conversionError && index < 2) ? 'step-done' : conversionStep === index + 1 ? 'step-current' : (conversionError && index === 2) ? 'step-failed' : ''}}"
         >
             <view class="step-dot">
-                <image wx:if="{{completedFiles.length || conversionStep > index + 1}}" class="step-check" src="/assets/icons/capture-done.svg" mode="aspectFit" aria-label="已完成"></image>
+                <image wx:if="{{completedFiles.length || conversionStep > index + 1 || (conversionError && index < 2)}}" class="step-check" src="/assets/icons/capture-done.svg" mode="aspectFit" aria-label="已完成"></image>
                 <text wx:else>{{index + 1}}</text>
             </view>
             <text>{{item}}</text>
@@ -150,6 +150,22 @@
                 </view>
             </view>
         </view>
+    </view>
+
+    <view wx:elif="{{conversionError}}" class="workspace-card conversion-status-card">
+        <image class="conversion-status-icon" src="/assets/icons/conversion-failed.svg" mode="aspectFit" aria-label="转换失败"></image>
+        <text class="conversion-status-title">转换失败</text>
+        <text class="conversion-status-description conversion-failed-description">{{conversionError}}</text>
+        <view class="conversion-files">
+            <view class="conversion-file" wx:for="{{multiFile ? files : [selectedFile]}}" wx:key="id">
+                <image class="file-type-icon" src="{{item.icon}}" mode="aspectFit"></image>
+                <view class="file-copy">
+                    <text class="file-name">{{item.name}}</text>
+                    <text class="file-meta">转换失败</text>
+                </view>
+            </view>
+        </view>
+        <button class="primary-button conversion-retry-button" hover-class="primary-button-hover" bindtap="onContinueConvert">返回修改</button>
     </view>
 
     <view wx:elif="{{conversionStep}}" class="workspace-card conversion-status-card">

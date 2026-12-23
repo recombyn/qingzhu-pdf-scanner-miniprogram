@@ -584,6 +584,16 @@
     box-shadow: 0 0 0 7rpx #D5EBE2;
 }
 
+.step-failed {
+    color: #C94F4F;
+    font-weight: 600;
+}
+
+.step-failed .step-dot {
+    background: #C94F4F;
+    color: #FFFFFF;
+}
+
 .conversion-status-card {
     display: flex;
     align-items: center;
@@ -607,6 +617,16 @@
     margin-top: 10rpx;
     color: #617469;
     font-size: 24rpx;
+}
+
+.conversion-failed-description {
+    color: #C94F4F;
+    text-align: center;
+}
+
+.conversion-retry-button {
+    width: 100%;
+    margin-top: 36rpx;
 }
 
 @supports (-webkit-background-clip: text) or (background-clip: text) {
