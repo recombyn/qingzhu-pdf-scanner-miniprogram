@@ -39,7 +39,6 @@ Page({
         rechargeAvailable: true,
         packs: FALLBACK_PACKS,
         selectedPackId: 'pack_10',
-        selectedPackPrice: '¥10',
         ledger: [],
     },
 
@@ -191,7 +190,6 @@ Page({
                 rechargeAvailable: !!info.rechargeAvailable,
                 packs,
                 selectedPackId: current.id,
-                selectedPackPrice: current.priceText,
                 ledger,
             });
             this.animateBalance(nextBalance, startVal);
@@ -254,7 +252,6 @@ Page({
         if (!pack) return;
         this.setData({
             selectedPackId: pack.id,
-            selectedPackPrice: pack.priceText,
         });
     },
 

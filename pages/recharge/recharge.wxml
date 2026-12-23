@@ -58,7 +58,7 @@
                 class="recharge-submit {{recharging ? 'recharge-submit-disabled' : ''}}"
                 disabled="{{recharging || loading}}"
                 bindtap="onRecharge"
-            >{{recharging ? '正在支付…' : ('立即充值 ' + selectedPackPrice)}}</button>
+            >{{recharging ? '正在支付…' : '立即充值'}}</button>
 
         </view>
 
