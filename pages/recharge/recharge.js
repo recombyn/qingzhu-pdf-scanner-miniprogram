@@ -286,9 +286,12 @@ Page({
 
     async handleRechargeFailure(error) {
         if (error && error.paymentFailed) {
+            const displayNo = typeof wallet.officialOrderNo === 'function'
+                ? wallet.officialOrderNo(error, error.orderId)
+                : error.orderId;
             const content = error.refundInitiated
                 ? error.message
-                : '充值失败，星币未到账，可点击「一键退款」申请退款，或联系客服处理。订单号：' + error.orderId;
+                : '充值失败，星币未到账，可点击「一键退款」申请退款，或联系客服处理。订单号：' + displayNo;
             wx.showModal({
                 title: '充值失败',
                 content,
@@ -307,16 +310,37 @@ Page({
                     try {
                         const refund = await wallet.requestRefund(error.orderId);
                         wx.hideLoading();
+                        const refundNo = typeof wallet.officialOrderNo === 'function'
+                            ? wallet.officialOrderNo(refund, displayNo)
+                            : displayNo;
+                        if (refund && refund.credited) {
+                            await this.loadWallet();
+                            wx.showModal({
+                                title: '充值已到账',
+                                content: '星币已补发到账，无需退款。',
+                                showCancel: false,
+                            });
+                            return;
+                        }
+                        const refunded = Boolean(refund && (refund.refunded || refund.refunding));
                         wx.showModal({
-                            title: refund && refund.refunded ? '退款已发起' : '退款申请失败',
-                            content: refund && refund.refunded
-                                ? '已发起退款，款项将原路退回。订单号：' + error.orderId
-                                : '请联系客服处理退款。订单号：' + error.orderId,
+                            title: refunded ? '退款已发起' : '退款申请失败',
+                            content: refunded
+                                ? '已发起退款，款项将原路退回。订单号：' + refundNo
+                                : '请联系客服处理退款。订单号：' + refundNo,
                             showCancel: false,
                         });
                     } catch (e) {
                         wx.hideLoading();
-                        wx.showToast({ title: '退款申请失败，请联系客服', icon: 'none' });
+                        const failNo = typeof wallet.officialOrderNo === 'function'
+                            ? wallet.officialOrderNo(e, displayNo)
+                            : displayNo;
+                        wx.showModal({
+                            title: '退款申请失败',
+                            content: (e && e.message ? e.message + '。' : '')
+                                + '请联系客服处理退款。订单号：' + failNo,
+                            showCancel: false,
+                        });
                     }
                 },
             });

@@ -80,6 +80,10 @@ function httpRequest(method, path, data, header) {
                 err.requiredCoins = payload.requiredCoins;
                 err.balance = payload.balance;
                 err.shortfall = payload.shortfall;
+                err.orderId = payload.orderId || '';
+                err.wxOrderId = payload.wxOrderId || '';
+                err.wxpayOrderId = payload.wxpayOrderId || '';
+                err.channelOrderId = payload.channelOrderId || '';
                 reject(err);
             },
             fail() {
@@ -120,6 +124,10 @@ function request(method, path, data, requireAuth) {
             err.requiredCoins = payload.requiredCoins;
             err.balance = payload.balance;
             err.shortfall = payload.shortfall;
+            err.orderId = payload.orderId || '';
+            err.wxOrderId = payload.wxOrderId || '';
+            err.wxpayOrderId = payload.wxpayOrderId || '';
+            err.channelOrderId = payload.channelOrderId || '';
             throw err;
         }).catch(function (cloudError) {
             if (cloudError && cloudError.statusCode) throw cloudError;
@@ -219,38 +227,49 @@ function confirmRechargeWithRetry(orderId, attempts) {
 }
 
 // 虚拟支付退款必须走服务端 /xpay/refund_order（需 access_token 与 pay_sig），
-// 客户端仅调用自有后端的退款接口；若后端尚未部署该接口，仍按充值失败提示用户联系客服。
+// 客户端仅调用自有后端的退款接口；失败时把服务端原因与官方单号带回页面展示。
 function requestRefund(orderId) {
-    return request('POST', '/api/v1/wallet/recharges/' + encodeURIComponent(orderId) + '/refund', {}, true)
-        .catch(function (error) {
-            console.error('[wallet] auto refund request failed:', orderId, error);
-            return null;
-        });
+    return request('POST', '/api/v1/wallet/recharges/' + encodeURIComponent(orderId) + '/refund', {}, true);
+}
+
+// 客服核对优先使用微信支付交易单号（wxpayOrderId），其次商户单号，最后退回内部订单号。
+function officialOrderNo(source, fallback) {
+    const value = source && (source.wxpayOrderId || source.channelOrderId || source.officialOrderId);
+    return value ? String(value) : String(fallback || (source && source.orderId) || '');
 }
 
 function createRechargeFailureError(orderId, cause, refundResult) {
     const refundStarted = Boolean(refundResult && (
-        refundResult.refunded || refundResult.refunding || refundResult.ok || refundResult.refundOrderId
+        refundResult.refunded || refundResult.refunding || refundResult.refundOrderId
     ));
+    const displayNo = officialOrderNo(refundResult || cause, orderId);
     const message = refundStarted
-        ? '充值失败，星币未到账，已自动发起退款，款项将原路退回。订单号：' + orderId
-        : '充值失败，星币未到账，请联系客服处理退款。订单号：' + orderId;
+        ? '充值失败，星币未到账，已自动发起退款，款项将原路退回。订单号：' + displayNo
+        : '充值失败，星币未到账，请联系客服处理退款。订单号：' + displayNo;
     const error = new Error(message);
     error.paymentFailed = true;
     error.refundInitiated = refundStarted;
     error.orderId = orderId;
+    error.officialOrderId = displayNo;
+    ['wxOrderId', 'wxpayOrderId', 'channelOrderId'].forEach(function (field) {
+        const value = (refundResult && refundResult[field]) || (cause && cause[field]);
+        if (value) error[field] = value;
+    });
     if (cause && cause.message) error.causeMessage = cause.message;
     return error;
 }
 
 function confirmRechargeOrder(orderId, attempts) {
-    // 此处已走过 wx.requestVirtualPayment，即使后端查单报 pay_sig 等配置错误，
+    // 已走过 wx.requestVirtualPayment，即使后端查单报 pay_sig 等配置错误，
     // 用户也可能已实际扣款，因此一律按「未到账」交由上层发起退款。
     return confirmRechargeWithRetry(orderId, attempts).then(function (result) {
         if (result && result.credited) return result;
         const error = new Error('星币未到账');
         error.status = result && result.status;
         error.paid = Boolean(result && result.paid);
+        error.wxOrderId = result && result.wxOrderId;
+        error.wxpayOrderId = result && result.wxpayOrderId;
+        error.channelOrderId = result && result.channelOrderId;
         throw error;
     });
 }
@@ -328,9 +347,16 @@ function createRechargeOrder(packId) {
             if (!createdOrder) throw error;
             if (error && error.paymentConfigError) throw error;
             if (paymentError && paymentError.cancelled) throw paymentError;
-            return requestRefund(createdOrder.orderId).then(function (refundResult) {
-                throw createRechargeFailureError(createdOrder.orderId, error, refundResult);
-            });
+            return requestRefund(createdOrder.orderId)
+                .catch(function (refundError) {
+                    console.error('[wallet] auto refund request failed:', createdOrder.orderId, refundError);
+                    return null;
+                })
+                .then(function (refundResult) {
+                    // 通知补发等场景下订单可能已实际到账，此时直接按充值成功处理。
+                    if (refundResult && refundResult.credited) return refundResult;
+                    throw createRechargeFailureError(createdOrder.orderId, error, refundResult);
+                });
         });
 }
 
@@ -437,6 +463,7 @@ module.exports = {
     getQuote,
     recharge,
     requestRefund,
+    officialOrderNo,
     promptInsufficientCoins,
     ensureSufficientCoins,
 };
