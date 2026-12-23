@@ -7,6 +7,7 @@
                 refresher-triggered="{{refreshing}}" bindrefresherrefresh="onPullDownRefresh">
 <view class="page-shell home-page">
     <view class="hero-band">
+        <image class="hero-waves-bg" src="/assets/images/hero-waves-bg.png" mode="widthFix" aria-hidden="{{true}}"></image>
         <view
             class="custom-nav"
             style="height: {{navigationHeight}}px; padding-top: {{statusBarHeight}}px;"

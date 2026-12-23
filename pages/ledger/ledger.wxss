@@ -5,7 +5,7 @@
     flex-direction: column;
     height: 100vh;
     box-sizing: border-box;
-    padding: 24rpx 24rpx 0;
+    padding: 0;
     background: #FFFFFF;
 }
 
@@ -120,13 +120,14 @@
     display: flex;
     align-items: center;
     gap: 16rpx;
+    padding: 0 24rpx;
     border-bottom: 1rpx solid #EEF3F0;
 }
 
 .ledger-scroll {
     flex: 1;
     min-height: 0;
-    padding-bottom: calc(40rpx + env(safe-area-inset-bottom));
+    padding: 0 24rpx calc(40rpx + env(safe-area-inset-bottom));
     box-sizing: border-box;
 }
 

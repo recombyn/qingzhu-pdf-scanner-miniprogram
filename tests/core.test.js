@@ -733,7 +733,9 @@ test('toolbox uses four-column sections, recent tools, white pages and the Qingz
     assert.match(read('pages/editor/editor.wxss'), /\.preview-header\s*\{[^}]*background:\s*#20866E;/s);
     assert.match(read('pages/editor/editor.wxss'), /\.dark-header\s*\{[^}]*background:\s*#0D1114;/s);
     const ledgerStyles = read('pages/ledger/ledger.wxss');
-    assert.match(ledgerStyles, /\.ledger-page\s*\{[^}]*padding:\s*24rpx 24rpx/s);
+    assert.match(ledgerStyles, /\.ledger-page\s*\{[^}]*padding:\s*0;/s);
+    assert.match(ledgerStyles, /\.ledger-toolbar\s*\{[^}]*padding:\s*0 24rpx;/s);
+    assert.match(ledgerStyles, /\.ledger-scroll\s*\{[^}]*padding:\s*0 24rpx calc\(40rpx \+ env\(safe-area-inset-bottom\)\);/s);
     assert.match(ledgerStyles, /\.list-card\s*\{[^}]*padding:\s*0;/s);
     assert.match(ledgerStyles, /\.list-card\s*\{[^}]*border-radius:\s*0;/s);
     assert.match(ledgerStyles, /\.export-icon-btn\s*\{[^}]*width:\s*36rpx;/s);
@@ -2042,6 +2044,7 @@ test('ledger filter uses text tabs with an active underline instead of capsule p
 
 test('home promo banner uses the hand-drawn SVG star coin illustration', () => {
     const markup = read('pages/home/home.wxml');
+    const styles = read('pages/home/home.wxss');
     assert.match(markup, /class="hero-illustration" src="\/assets\/images\/hero-star-coin-promo\.svg"/);
     assert.doesNotMatch(markup, /hero-star-coin-promo\.png/);
     assert.ok(fs.existsSync(path.join(root, 'assets/images/hero-star-coin-promo.svg')));
@@ -2049,6 +2052,12 @@ test('home promo banner uses the hand-drawn SVG star coin illustration', () => {
     const svg = read('assets/images/hero-star-coin-promo.svg');
     assert.match(svg, /<svg[^>]*viewBox="0 0 360 320"/);
     assert.match(svg, /linearGradient id="coin"/);
+    // banner 底部铺波浪背景图，内容在背景之上
+    assert.match(markup, /<view class="hero-band">\s*<image class="hero-waves-bg" src="\/assets\/images\/hero-waves-bg\.png"/);
+    assert.ok(fs.existsSync(path.join(root, 'assets/images/hero-waves-bg.png')));
+    assert.match(styles, /\.hero-band\s*\{[^}]*position:\s*relative;[^}]*overflow:\s*hidden;/s);
+    assert.match(styles, /\.hero-waves-bg\s*\{[^}]*position:\s*absolute;[^}]*bottom:\s*0;[^}]*z-index:\s*0;[^}]*width:\s*100%;/s);
+    assert.match(styles, /\.custom-nav,\s*\.hero-slide\s*\{[^}]*position:\s*relative;[^}]*z-index:\s*1;/s);
 });
 
 test('exported statement prints the official order number under each ledger row', () => {
