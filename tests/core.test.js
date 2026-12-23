@@ -199,7 +199,14 @@ test('home follows the full-bleed white brand hero + dual primary cards + 4x2 ho
     assert.ok(markup.includes('refresher-enabled="{{!sourceSheetVisible}}"'));
     assert.ok(markup.indexOf('</scroll-view>') < markup.indexOf('<source-sheet'));
     assert.ok(read('components/source-sheet/index.wxml').includes('class="refresh-dots"'));
-    assert.ok(markup.includes('class="refresh-dots"'));
+    assert.match(markup, /refresher-default-style="none"/);
+    assert.match(markup, /bindrefresherpulling="onHomeRefreshPulling"/);
+    assert.match(markup, /wx:if="\{\{!sourceSheetVisible && showRefreshDots && \(pulling \|\| refreshing\)\}\}"/);
+    assert.match(markup, /class="refresh-dots home-refresh-dots" style="top: \{\{refreshIndicatorTop\}\}px;"/);
+    assert.match(script, /event\.detail && event\.detail\.dy/);
+    assert.match(script, /statusBarHeight \+ indicatorHeight/);
+    assert.match(read('pages/home/home.wxss'), /@import "\.\.\/\.\.\/components\/refresh-dots\.wxss";/);
+    assert.match(read('components/refresh-dots.wxss'), /@keyframes refresh-pulse/);
     assert.equal(homeConfig.navigationBarTextStyle, 'black');
     assert.doesNotMatch(markup, /class="free-bar"|class="hero-swiper"|class="hot-swiper"|&gt;|class="recent-btn"|brand-mark|更多文件/);
     assert.match(markup, /class="hero-band"/);
@@ -315,6 +322,220 @@ test('home recent-file menu previews and shares PDFs without opening the editor'
 
     assert.deepEqual(calls, [['wxfile://contract.pdf', '合同.pdf']]);
     assert.equal(page.data.openingRecent, false);
+});
+
+test('scanned files in recent and file lists can be reopened in the editor', async t => {
+    const homePath = require.resolve('../pages/home/home');
+    const filesPath = require.resolve('../pages/files/files');
+    const original = {
+        Page: global.Page,
+        wx: global.wx,
+        getApp: global.getApp,
+        homeModule: require.cache[homePath],
+        filesModule: require.cache[filesPath],
+    };
+    const scanProjects = require('../utils/scan-projects');
+    const originalFind = scanProjects.findProject;
+    const app = { globalData: { pendingPages: [] } };
+    const navigations = [];
+    t.after(() => {
+        global.Page = original.Page;
+        global.wx = original.wx;
+        global.getApp = original.getApp;
+        scanProjects.findProject = originalFind;
+        if (original.homeModule) require.cache[homePath] = original.homeModule;
+        else delete require.cache[homePath];
+        if (original.filesModule) require.cache[filesPath] = original.filesModule;
+        else delete require.cache[filesPath];
+    });
+    scanProjects.findProject = name => name === '扫描件.pdf'
+        ? { name, docTitle: '扫描件', pages: [{ path: 'p1.jpg' }, { path: 'p2.jpg' }] }
+        : null;
+    global.getApp = () => app;
+    global.wx = {
+        hideTabBar(opts) { if (opts && opts.complete) opts.complete(); },
+        showTabBar() {},
+        navigateTo(opts) { navigations.push(opts.url); },
+        showToast() {},
+    };
+
+    let home;
+    global.Page = definition => { home = definition; };
+    delete require.cache[homePath];
+    require(homePath);
+    home.data = {
+        activeRecentFile: {
+            name: '扫描件.pdf', extension: 'pdf', localPath: 'wxfile://scan.pdf',
+            isLocal: true, canEdit: true,
+        },
+        openingRecent: false,
+        recentSheetVisible: true,
+    };
+    home.setData = patch => Object.assign(home.data, patch);
+    await home.onRecentMenuAction({ detail: { action: 'edit' } });
+    assert.deepEqual(navigations, ['/pages/editor/editor?mode=project&title=' + encodeURIComponent('扫描件')]);
+    assert.deepEqual(app.globalData.pendingPages, ['p1.jpg', 'p2.jpg']);
+
+    let filesPage;
+    global.Page = definition => { filesPage = definition; };
+    delete require.cache[filesPath];
+    require(filesPath);
+    filesPage.data = {
+        orders: [{ id: 'order-1', files: [{ id: 'f1', filename: '扫描件.pdf', category: '文档扫描' }] }],
+        busy: false,
+        fileMenuVisible: false,
+        fileMenuFileId: '',
+        fileMenuName: '',
+        fileMenuToolKey: '',
+    };
+    filesPage.setData = patch => Object.assign(filesPage.data, patch);
+    filesPage.onFileMenu({ currentTarget: { dataset: { fileId: 'f1' } } });
+    assert.equal(filesPage.data.fileMenuCanEdit, true);
+    filesPage.onFileMenuAction({ detail: { action: 'edit' } });
+    assert.equal(navigations.length, 2);
+    assert.equal(navigations[1], navigations[0]);
+    assert.equal(filesPage.data.fileMenuCanEdit, false);
+});
+
+test('scan projects persist with saveFile fallback and match cloud filenames by alias or category', async t => {
+    const scanProjects = require('../utils/scan-projects');
+    const fileEditor = require('../utils/file-editor');
+    const orderApi = require('../utils/order-api');
+    const previous = {
+        wx: global.wx,
+        getApp: global.getApp,
+        listOrders: orderApi.listOrders,
+        homeModule: require.cache[require.resolve('../pages/home/home')],
+        filesModule: require.cache[require.resolve('../pages/files/files')],
+    };
+    const storage = new Map();
+    const saved = [];
+    let copyFail = true;
+    const app = { globalData: { pendingPages: [], pendingPdf: null } };
+    let home, filesPage;
+    const navigations = [];
+    t.after(() => {
+        Object.assign(global, { wx: previous.wx, getApp: previous.getApp });
+        orderApi.listOrders = previous.listOrders;
+        if (previous.homeModule) require.cache[require.resolve('../pages/home/home')] = previous.homeModule;
+        else delete require.cache[require.resolve('../pages/home/home')];
+        if (previous.filesModule) require.cache[require.resolve('../pages/files/files')] = previous.filesModule;
+        else delete require.cache[require.resolve('../pages/files/files')];
+    });
+    global.getApp = () => app;
+    global.wx = {
+        env: { USER_DATA_PATH: 'wxfile://usr' },
+        getStorageSync(key) { return storage.has(key) ? storage.get(key) : ''; },
+        setStorageSync(key, value) { storage.set(key, value); },
+        getFileSystemManager() {
+            return {
+                copyFile(opts) {
+                    if (copyFail) return opts.fail && opts.fail({ errMsg: 'copyFile:fail' });
+                    saved.push(['copy', opts.srcPath, opts.destPath]);
+                    if (opts.success) opts.success();
+                },
+                saveFile(opts) {
+                    saved.push(['save', opts.tempFilePath, opts.filePath]);
+                    if (opts.success) opts.success({ savedFilePath: opts.filePath });
+                },
+                unlink() {},
+            };
+        },
+        hideTabBar(opts) { if (opts && opts.complete) opts.complete(); },
+        showTabBar() {},
+        downloadFile(opts) {
+            if (opts.success) opts.success({ statusCode: 200, filePath: opts.filePath });
+        },
+        navigateTo(opts) { navigations.push(opts.url); },
+        showLoading() {},
+        hideLoading() {},
+        showToast() {},
+    };
+
+    const record = await scanProjects.saveProject('本地扫描.pdf', {
+        docTitle: '本地扫描',
+        fileId: 'local-file-1',
+        aliases: ['云端扫描件.pdf', '本地扫描'],
+        pages: [{ path: 'wxfile://tmp_canvas.jpg', width: 800, height: 1200 }],
+    });
+    assert.ok(record);
+    assert.equal(saved.length, 1, 'copyFile 失败后应回退 saveFile');
+    assert.equal(saved[0][0], 'save');
+    assert.equal(record.pages[0].path, 'wxfile://usr/qz-scan-project-' + record.updatedAt + '-0.jpg');
+    assert.equal(scanProjects.findProject('本地扫描').name, '本地扫描.pdf');
+    assert.equal(scanProjects.findProject('云端扫描件.PDF').name, '本地扫描.pdf');
+    assert.equal(scanProjects.findProject('local-file-1').name, '本地扫描.pdf');
+
+    // 云端文件名与本地工程名不一致时，首页与文件页仍应显示「编辑」。
+    orderApi.listOrders = async () => ({
+        runningTasks: [], retentionDays: 5,
+        orders: [{ id: 'order-9', title: '文档扫描 · 新扫描', category: '文档扫描', createdAt: Date.now(), files: [
+            { id: 'cloud-file-9', filename: '新扫描_20261223.pdf', url: 'cloud.pdf', size: 100 },
+        ] }],
+    });
+    global.Page = definition => { home = definition; };
+    delete require.cache[require.resolve('../pages/home/home')];
+    require('../pages/home/home');
+    home.data = { openingRecent: false, recentSheetVisible: true, activeRecentFile: null };
+    home.setData = patch => Object.assign(home.data, patch);
+    storage.set('qingzhu_pdf_wechat_login_v3', {
+        loggedIn: true, authToken: 'test-token', profile: { userId: 'test-user' },
+    });
+    await home.loadRecentFiles();
+    assert.equal(home.data.recentFiles.length, 1);
+    assert.equal(home.data.recentFiles[0].canEdit, true);
+    home.data.activeRecentFile = home.data.recentFiles[0];
+    await home.onRecentActionEdit();
+    assert.match(navigations[0], /^\/pages\/editor\/editor\?mode=pdf/);
+
+    global.Page = definition => { filesPage = definition; };
+    delete require.cache[require.resolve('../pages/files/files')];
+    require('../pages/files/files');
+    filesPage.data = {
+        orders: [{ id: 'order-9', title: '文档扫描 · 新扫描', category: '文档扫描', files: [
+            { id: 'cloud-file-9', filename: '新扫描_20261223.pdf', url: 'cloud.pdf', size: 100 },
+        ] }],
+        busy: false, fileMenuVisible: false, fileMenuFileId: '', fileMenuName: '', fileMenuToolKey: '',
+    };
+    filesPage.setData = patch => Object.assign(filesPage.data, patch);
+    filesPage.onFileMenu({ currentTarget: { dataset: { fileId: 'cloud-file-9' } } });
+    assert.equal(filesPage.data.fileMenuCanEdit, true);
+    assert.equal(await fileEditor.openScannedFile(filesPage.findFile('cloud-file-9')), true);
+    assert.match(navigations[1], /^\/pages\/editor\/editor\?mode=pdf/);
+});
+
+test('home refresh dots stay inside the pulled header region', t => {
+    const homePath = require.resolve('../pages/home/home');
+    const originalModule = require.cache[homePath];
+    const originalPage = global.Page;
+    let page;
+    t.after(() => {
+        global.Page = originalPage;
+        if (originalModule) require.cache[homePath] = originalModule;
+        else delete require.cache[homePath];
+    });
+    global.Page = definition => { page = definition; };
+    delete require.cache[homePath];
+    require(homePath);
+    page.data = { statusBarHeight: 24, refreshing: false };
+    page.setData = patch => Object.assign(page.data, patch);
+
+    page.onHomeRefreshPulling({ detail: { dy: 50 } });
+    assert.equal(page.data.showRefreshDots, false);
+
+    page.onHomeRefreshPulling({ detail: { dy: 100 } });
+    assert.equal(page.data.showRefreshDots, true);
+    assert.equal(page.data.refreshIndicatorTop, 40);
+    assert.ok(page.data.refreshIndicatorTop >= page.data.statusBarHeight);
+    assert.ok(page.data.refreshIndicatorTop + 44 <= 100);
+
+    page.data.refreshing = true;
+    page.onHomeRefreshEnd();
+    assert.equal(page.data.pulling, false);
+    assert.equal(page.data.showRefreshDots, true);
+    page.data.refreshing = false;
+    page.onHomeRefreshEnd();
+    assert.equal(page.data.showRefreshDots, false);
 });
 
 test('reconvert opens the chosen tool with the selected local or downloaded file', async t => {
@@ -1163,18 +1384,22 @@ test('file action sheet serves all three pages and emits the selected action or 
     assert.match(markup, />更多操作</);
     assert.match(markup, /bindtap="onClose"[^>]+aria-label="关闭"/);
     assert.doesNotMatch(markup, /scroll-x|>取消</);
-    assert.match(read(dir + 'index.wxss'), /\.item image\s*\{[^}]*width: 42rpx;[^}]*height: 42rpx;/);
-    assert.match(read(dir + 'index.wxss'), /\.item\s*\{[^}]*width: 33\.3333%;[^}]*flex-direction: column;/s);
+    assert.match(read(dir + 'index.wxss'), /\.item image\s*\{[^}]*width: 36rpx;[^}]*height: 36rpx;/);
+    assert.match(read(dir + 'index.wxss'), /\.item\s*\{[^}]*height: 108rpx;[^}]*padding: 0 36rpx;/s);
+    assert.match(read('pages/editor/editor.wxss'), /\.editor-menu-row\s*\{[^}]*height: 108rpx;/s);
+    assert.match(read(dir + 'index.wxss'), /\.item image\s*\{[^}]*margin-right: 24rpx;/s);
     const events = [];
     const instance = { triggerEvent: (name, detail) => events.push([name, detail]) };
-    assert.deepEqual(sheet.data.actions.map(item => item.label), ['预览', '下载', '分享', '重试', '重命名', '删除']);
+    assert.deepEqual(sheet.data.actions.map(item => item.label), ['预览', '编辑', '下载', '分享', '重试', '重命名', '删除']);
     assert.deepEqual(sheet.data.actions.map(item => item.key), [
-        'preview', 'download', 'share', 'reconvert', 'rename', 'delete',
+        'preview', 'edit', 'download', 'share', 'reconvert', 'rename', 'delete',
     ]);
     for (const { key, icon } of sheet.data.actions) {
         const svg = read('assets/icons/' + icon + '.svg');
-        assert.match(svg, /viewBox="0 0 48 48" fill="none"/);
-        assert.match(svg, /stroke-width="[34]"/);
+        const iconAttributes = svg.match(/viewBox="([^"]+)"[^>]*stroke-width="([\d.]+)"/);
+        assert.ok(iconAttributes, key);
+        const viewBox = iconAttributes[1].split(' ').map(Number);
+        assert.equal(Number(iconAttributes[2]) / viewBox[2], 3 / 48);
         assert.match(svg, /stroke="#[0-9A-Fa-f]{6}"/);
         if (key === 'delete') assert.ok(svg.includes('#D94848'));
         sheet.methods.onSelect.call(instance, { currentTarget: { dataset: { action: key } } });
@@ -1661,10 +1886,19 @@ test('PDF result menu previews converted documents using the WeChat document vie
 test('PDF conversion success shows four actions and can continue with the same selection', () => {
     const markup = read('pages/pdf/pdf.wxml');
     const styles = read('pages/pdf/pdf.wxss');
+    const icon = read('assets/icons/conversion-complete.svg');
     const actions = ['onPreviewResult', 'onDownloadResult', 'onShareResult', 'onContinueConvert'];
     for (const action of actions) assert.match(markup, new RegExp('bindtap="' + action + '"'));
     assert.match(markup, /pdf-page-result/);
     assert.match(markup, /转换成功/);
+    assert.match(markup, /conversion-complete\.svg/);
+    assert.match(markup, /class="workspace-card conversion-status-card">\s*<image class="conversion-status-icon" src="\/assets\/icons\/conversion-complete\.svg"/);
+    assert.match(markup, /class="workspace-card conversion-status-card">\s*<image class="conversion-status-icon" src="\/assets\/icons\/conversion-progress\.svg"/);
+    assert.doesNotMatch(markup, /原始文件|completedSourceFiles/);
+    assert.match(icon, /stroke="white" stroke-width="4"/);
+    assert.match(styles, /\.workspace-card\s*\{[^}]*background:\s*#FFFFFF;/s);
+    assert.match(styles, /\.conversion-status-card\s*\{[^}]*padding:\s*54rpx 32rpx 36rpx;/s);
+    assert.match(styles, /\.conversion-status-icon\s*\{[^}]*width:\s*168rpx;[^}]*height:\s*140rpx;/s);
     assert.match(styles, /\.result-toolbar\s*\{[^}]*position:\s*fixed;/);
 
     const pagePath = require.resolve('../pages/pdf/pdf');
@@ -1675,7 +1909,6 @@ test('PDF conversion success shows four actions and can continue with the same s
         page = { ...definition, data: {
             busy: false,
             completedFiles: [{ id: 'result-1' }],
-            completedSourceFiles: [{ id: 'source-1' }],
             files: [{ id: 'selected-1' }],
         } };
         page.setData = patch => Object.assign(page.data, patch);
@@ -1686,7 +1919,6 @@ test('PDF conversion success shows four actions and can continue with the same s
     try {
         page.onContinueConvert();
         assert.deepEqual(page.data.completedFiles, []);
-        assert.deepEqual(page.data.completedSourceFiles, []);
         assert.deepEqual(page.data.files, [{ id: 'selected-1' }]);
     } finally {
         global.Page = original.Page;
@@ -1887,7 +2119,6 @@ test('PDF tool submits once immediately and shows cloud progress and results in 
     assert.equal(page.data.conversionStep, 0);
     assert.equal(page.data.completedFiles[0].name, '合同.docx');
     assert.equal(page.data.completedFiles[0].fileId, 'cloud-output-1');
-    assert.equal(page.data.completedSourceFiles[0].name, '合同.pdf');
 
     page.onOpenCompletedMenu({ currentTarget: { dataset: { id: 'cloud-output-1', name: '合同.docx' } } });
     page.onCompletedMenuAction({ detail: { action: 'reconvert' } });
@@ -2334,6 +2565,82 @@ test('editor delete controls remove the selected text object', (t) => {
     assert.deepEqual(editor.data.placedTexts, []);
     assert.deepEqual(editor.data.placedTextsBySheet, []);
     assert.equal(editor.data.selectedTextUid, '');
+});
+
+test('editor AI auto dewarp asks for star coin confirmation before running', async (t) => {
+    const auth = require('../utils/auth');
+    const wallet = require('../utils/wallet');
+    const pdfClient = require('../utils/pdf-client');
+    const original = {
+        wx: global.wx,
+        requireLogin: auth.requireLogin,
+        ensureSufficientCoins: wallet.ensureSufficientCoins,
+        dewarpImage: pdfClient.dewarpImage,
+    };
+    const modals = [];
+    let confirmResult = false;
+    let coinChecks = 0;
+    let dewarpCalls = 0;
+    t.after(() => {
+        global.wx = original.wx;
+        auth.requireLogin = original.requireLogin;
+        wallet.ensureSufficientCoins = original.ensureSufficientCoins;
+        pdfClient.dewarpImage = original.dewarpImage;
+    });
+    global.wx = {
+        showModal(options) {
+            modals.push(options);
+            options.success({ confirm: confirmResult });
+        },
+        showToast() {},
+    };
+    auth.requireLogin = async () => ({});
+    wallet.ensureSufficientCoins = async () => { coinChecks += 1; return { ok: true, coins: 2 }; };
+    pdfClient.dewarpImage = async () => {
+        dewarpCalls += 1;
+        return { path: 'dewarped.jpg', width: 100, height: 200 };
+    };
+
+    const moduleId = require.resolve('../pages/editor/editor');
+    const cachedEditor = require.cache[moduleId];
+    const originalPage = global.Page;
+    let editor;
+    t.after(() => {
+        global.Page = originalPage;
+        if (cachedEditor) require.cache[moduleId] = cachedEditor;
+        else delete require.cache[moduleId];
+    });
+    global.Page = (definition) => { editor = definition; };
+    delete require.cache[moduleId];
+    require(moduleId);
+    editor.data = {
+        processing: false,
+        currentPage: { sourcePath: 'a.jpg' },
+        photoReady: true,
+        currentIndex: 0,
+        pages: [{ sourcePath: 'a.jpg' }],
+        editImages: [],
+        editIndex: 0,
+        draftFilter: '原图',
+    };
+    editor.setData = (patch) => Object.assign(editor.data, patch);
+    editor.startProcessing = () => {};
+    editor.stopProcessing = () => {};
+    editor.syncPages = () => {};
+    editor.onExitEditMode = () => {};
+
+    await editor.onAiAutoDewarp();
+    assert.equal(modals.length, 1);
+    assert.match(modals[0].content, /2 星币/);
+    assert.equal(modals[0].confirmText, '确认使用');
+    assert.equal(coinChecks, 0);
+    assert.equal(dewarpCalls, 0);
+
+    confirmResult = true;
+    await editor.onAiAutoDewarp();
+    assert.equal(modals.length, 2);
+    assert.equal(coinChecks, 1);
+    assert.equal(dewarpCalls, 1);
 });
 
 test('payment failures preserve login and returning users skip profile setup', async () => {

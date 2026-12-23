@@ -20,11 +20,11 @@ function formatSize(bytes) {
 }
 
 // 整理转换结果和原文件的展示字段。
-function mapCompletedFile(file, index, prefix) {
+function mapCompletedFile(file, index) {
     const name = file.name || file.filename || '转换结果';
     const extension = file.extension || fileFilter.getExtension(name, file.filePath || file.url);
     return Object.assign({}, file, {
-        id: file.localFileId || file.fileId || prefix + '-' + index,
+        id: file.localFileId || file.fileId || 'output-' + index,
         name,
         extension,
         icon: fileFilter.getFileIcon(name, extension),
@@ -61,7 +61,6 @@ Page({
         conversionStep: 0,
         conversionSteps: ['提交文件', '文件转换', '生成结果'],
         completedFiles: [],
-        completedSourceFiles: [],
         completedSheetVisible: false,
         activeCompletedFileId: '',
         activeCompletedFileName: '',
@@ -297,8 +296,7 @@ Page({
 
     // 从当前页的结果列表中查找选中文件。
     findCompletedFile(id) {
-        return this.data.completedFiles.concat(this.data.completedSourceFiles)
-            .find(file => file.id === id) || null;
+        return this.data.completedFiles.find(file => file.id === id) || null;
     },
 
     // 执行当前结果文件对应的操作。
@@ -308,7 +306,7 @@ Page({
         this.onCloseCompletedMenu();
         if (!file) return;
         if (action === 'reconvert') {
-            this.setData({ completedFiles: [], completedSourceFiles: [] });
+            this.setData({ completedFiles: [] });
             return;
         }
         if (action === 'preview') return this.previewCompletedFile(file);
@@ -368,7 +366,7 @@ Page({
     // 清除结果并返回当前转换工具，保留已选文件和参数。
     onContinueConvert() {
         if (this.data.busy) return;
-        this.setData({ completedFiles: [], completedSourceFiles: [] });
+        this.setData({ completedFiles: [] });
         if (typeof wx.pageScrollTo === 'function') wx.pageScrollTo({ scrollTop: 0, duration: 0 });
     },
 
@@ -407,7 +405,6 @@ Page({
                         : item);
                     this.setData({
                         completedFiles: update(this.data.completedFiles),
-                        completedSourceFiles: update(this.data.completedSourceFiles),
                     });
                     wx.showToast({ title: '已重命名', icon: 'none' });
                 } catch (error) {
@@ -476,24 +473,9 @@ Page({
                     } else {
                         throw new Error('文件信息不完整，无法删除');
                     }
-                    const remove = files => files.filter(item => item.id !== file.id);
-                    const patch = {
-                        completedFiles: remove(this.data.completedFiles),
-                        completedSourceFiles: remove(this.data.completedSourceFiles),
-                    };
-                    if (file.isSource) {
-                        const sourcePath = file.sourcePath || file.filePath;
-                        if (this.data.selectedFile && (
-                            this.data.selectedFile.path === sourcePath
-                            || this.data.selectedFile.name === file.name
-                        )) {
-                            patch.selectedFile = null;
-                        }
-                        patch.files = this.data.files.filter(item =>
-                            item.path !== sourcePath && item.name !== file.name
-                        );
-                    }
-                    this.setData(patch);
+                    this.setData({
+                        completedFiles: this.data.completedFiles.filter(item => item.id !== file.id),
+                    });
                     wx.showToast({ title: '已删除', icon: 'none' });
                 } catch (error) {
                     wx.showToast({ title: error.message || '删除失败，请稍后重试', icon: 'none' });
@@ -564,9 +546,7 @@ Page({
             if (this.unloaded || completed.status !== 'done') return;
             this.setData({
                 completedFiles: (completed.files || []).map((file, index) =>
-                    mapCompletedFile(file, index, 'output')),
-                completedSourceFiles: (completed.sourceFiles || []).map((file, index) =>
-                    mapCompletedFile(file, index, 'source')),
+                    mapCompletedFile(file, index)),
             });
         } catch (error) {
             if (!this.unloaded && !error.redirected) {

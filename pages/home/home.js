@@ -9,6 +9,8 @@ const downloadToLocalFile = require('../../utils/file-download');
 const fileFilter = require('../../utils/file-filter');
 const convertQueue = require('../../utils/convert-queue');
 const reconvert = require('../../utils/reconvert');
+const scanProjects = require('../../utils/scan-projects');
+const fileEditor = require('../../utils/file-editor');
 
 const RECENT_LIMIT = 10;
 
@@ -81,8 +83,10 @@ Page({
         promoCtaText: '立即领取',
         promoModalVisible: false,
         sourceSheetVisible: false,
-        pulling: false,
         refreshing: false,
+        pulling: false,
+        showRefreshDots: false,
+        refreshIndicatorTop: 20,
         files: [],
         hotTools: buildHotTools(),
         hotToolPages: buildHotToolPages(),
@@ -141,18 +145,37 @@ Page({
         }
     },
 
-    onPullStart() {
-        if (!this.data.pulling) this.setData({ pulling: true });
-    },
-
-    onPullEnd() {
-        if (this.data.pulling) this.setData({ pulling: false });
-    },
-
     onPullDownRefresh() {
         if (this.data.sourceSheetVisible || this.data.refreshing) return;
         this.setData({ refreshing: true });
-        return this.loadRecentFiles().finally(() => this.setData({ refreshing: false, pulling: false }));
+        return this.loadRecentFiles().finally(() => this.setData({
+            refreshing: false,
+            pulling: false,
+            showRefreshDots: false,
+        }));
+    },
+
+    onHomeRefreshPulling(event) {
+        const pullDistance = Number(event.detail && event.detail.dy);
+        if (!Number.isFinite(pullDistance)) return;
+        const statusBarHeight = this.data.statusBarHeight;
+        const indicatorHeight = 44;
+        const visiblePullDistance = Math.max(0, pullDistance);
+        const showRefreshDots = visiblePullDistance >= statusBarHeight + indicatorHeight;
+        this.setData({
+            pulling: true,
+            showRefreshDots,
+            refreshIndicatorTop: showRefreshDots
+                ? Math.max(statusBarHeight, (statusBarHeight + visiblePullDistance - indicatorHeight) / 2)
+                : statusBarHeight,
+        });
+    },
+
+    onHomeRefreshEnd() {
+        this.setData({
+            pulling: false,
+            showRefreshDots: this.data.refreshing && this.data.showRefreshDots,
+        });
     },
 
     syncPromoState() {
@@ -207,6 +230,7 @@ Page({
                 isLocal: true,
                 category: item.category || '',
                 toolKey: tool && item.category !== '文档扫描' ? tool.key : '',
+                canEdit: scanProjects.isScanFile(item.name, item.category),
             };
         });
         const localHasMore = localRecords.length > localRows.length;
@@ -224,20 +248,24 @@ Page({
                 const ext = fileFilter.getExtension(first.filename, 'pdf');
                 const sizeText = formatSize(first.size);
                 const dateText = formatDate(order.createdAt);
-                const tool = pdfTools.getToolByCategory(order.category || '');
+                const filename = first.filename || order.title;
+                const category = first.category || order.category || '';
+                const scanTool = pdfTools.getToolByCategory(category);
                 cloudRows.push({
                     id: order.id + '-' + first.id,
-                    name: first.filename || order.title,
+                    name: filename,
                     extension: ext || 'pdf',
-                    icon: fileFilter.getFileIcon(first.filename || order.title, ext),
+                    icon: fileFilter.getFileIcon(filename, ext),
                     size: first.size,
                     metaText: [sizeText, dateText].filter(Boolean).join('  '),
                     localPath: '',
                     url: first.url,
                     fileId: first.id,
+                    orderId: order.id,
                     isLocal: false,
-                    category: order.category || '',
-                    toolKey: tool && order.category !== '文档扫描' ? tool.key : '',
+                    category,
+                    toolKey: scanTool && category !== '文档扫描' ? scanTool.key : '',
+                    canEdit: scanProjects.isScanFile(filename, category, order.title),
                 });
             });
             this.setData({
@@ -265,6 +293,7 @@ Page({
 
     onRecentMenuAction({ detail: { action } }) {
         if (action === 'preview') return this.onRecentActionPreview();
+        if (action === 'edit') return this.onRecentActionEdit();
         if (action === 'download') return this.onRecentActionDownload();
         if (action === 'share') return this.onRecentActionShare();
         if (action === 'reconvert') return this.onRecentActionReconvert();
@@ -324,6 +353,13 @@ Page({
         const file = this.data.activeRecentFile;
         this.onCloseRecentSheet();
         return previewFile(this, file, 'openingRecent');
+    },
+
+    onRecentActionEdit() {
+        const file = this.data.activeRecentFile;
+        this.onCloseRecentSheet();
+        if (!file || this.data.openingRecent) return false;
+        return fileEditor.openScannedFile(file);
     },
 
     // 下载当前最近文件并登记本地副本。

@@ -222,18 +222,10 @@ Page({
             });
             this.animateBalance(fallbackBalance, fromZero ? 0 : Number(this.data.displayBalance || 0));
             const isNotDeployed = error && (error.statusCode === 404 || /^not found$/i.test(String(error.message || '').trim()));
-            if (error && error.paymentPending) {
-                wx.showModal({
-                    title: '支付结果待核实',
-                    content: error.paymentDetails || error.message,
-                    showCancel: false,
-                });
-            } else {
-                wx.showToast({
-                    title: isNotDeployed ? '星币服务尚未更新，请先部署后端' : (error && error.message || '星币加载失败'),
-                    icon: 'none',
-                });
-            }
+            wx.showToast({
+                title: isNotDeployed ? '星币服务尚未更新，请先部署后端' : (error && error.message || '星币加载失败'),
+                icon: 'none',
+            });
         }
     },
 
@@ -296,19 +288,53 @@ Page({
                 loginFlow.redirectToLogin({ type: 'page', url: '/pages/recharge/recharge' });
                 return;
             }
-            if (error && error.paymentPending) {
-                wx.showModal({
-                    title: '支付结果待核实',
-                    content: error.paymentDetails || error.message,
-                    showCancel: false,
-                });
-            } else if (error && error.paymentDetails) {
-                wx.showModal({ title: '充值失败', content: error.paymentDetails, showCancel: false });
-            } else if (!error || !error.cancelled) {
-                wx.showToast({ title: error && error.message || '充值失败，请重试', icon: 'none' });
-            }
+            await this.handleRechargeFailure(error);
         } finally {
             this.setData({ recharging: false });
+        }
+    },
+
+    async handleRechargeFailure(error) {
+        if (error && error.paymentFailed) {
+            const content = error.refundInitiated
+                ? error.message
+                : '充值失败，星币未到账，可点击「一键退款」申请退款，或联系客服处理。订单号：' + error.orderId;
+            wx.showModal({
+                title: '充值失败',
+                content,
+                confirmText: error.refundInitiated ? '重新充值' : '一键退款',
+                cancelText: error.refundInitiated ? '知道了' : '重新充值',
+                success: async (res) => {
+                    if (!res.confirm) {
+                        if (!error.refundInitiated) this.onRecharge();
+                        return;
+                    }
+                    if (error.refundInitiated) {
+                        this.onRecharge();
+                        return;
+                    }
+                    wx.showLoading({ title: '正在申请退款', mask: true });
+                    try {
+                        const refund = await wallet.requestRefund(error.orderId);
+                        wx.hideLoading();
+                        wx.showModal({
+                            title: refund && refund.refunded ? '退款已发起' : '退款申请失败',
+                            content: refund && refund.refunded
+                                ? '已发起退款，款项将原路退回。订单号：' + error.orderId
+                                : '请联系客服处理退款。订单号：' + error.orderId,
+                            showCancel: false,
+                        });
+                    } catch (e) {
+                        wx.hideLoading();
+                        wx.showToast({ title: '退款申请失败，请联系客服', icon: 'none' });
+                    }
+                },
+            });
+            await this.loadWallet();
+        } else if (error && error.paymentDetails) {
+            wx.showModal({ title: '充值失败', content: error.paymentDetails, showCancel: false });
+        } else if (!error || !error.cancelled) {
+            wx.showToast({ title: error && error.message || '充值失败，请重试', icon: 'none' });
         }
     },
 

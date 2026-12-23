@@ -50,6 +50,7 @@ Page({
         fileMenuFileId: '',
         fileMenuName: '',
         fileMenuToolKey: '',
+        fileMenuCanEdit: false,
     },
 
     onLoad() {
@@ -153,6 +154,7 @@ Page({
         const fileRows = orders.flatMap(order => order.files.map(file => ({
             ...file,
             orderId: order.id,
+            orderTitle: order.title || '',
             category: file.category || order.category || '',
             createdText: order.createdText,
         })));
@@ -203,6 +205,7 @@ Page({
                 fileMenuFileId: fileId,
                 fileMenuName: file.filename,
                 fileMenuToolKey: tool && category !== '文档扫描' ? tool.key : '',
+                fileMenuCanEdit: scanProjects.isScanFile(file.filename, category, file.orderTitle),
             });
         };
         if (typeof wx.hideTabBar === 'function') {
@@ -214,7 +217,13 @@ Page({
 
     onCloseFileMenu() {
         if (!this.data.fileMenuVisible && !this.data.fileMenuFileId) return;
-        this.setData({ fileMenuVisible: false, fileMenuFileId: '', fileMenuName: '', fileMenuToolKey: '' });
+        this.setData({
+            fileMenuVisible: false,
+            fileMenuFileId: '',
+            fileMenuName: '',
+            fileMenuToolKey: '',
+            fileMenuCanEdit: false,
+        });
         if (typeof wx.showTabBar === 'function') wx.showTabBar({ animation: false });
     },
 
@@ -225,6 +234,7 @@ Page({
         this.onCloseFileMenu();
         if (!fileId) return;
         if (action === 'preview') return previewFile(this, this.findFile(fileId));
+        if (action === 'edit') return fileEditor.openScannedFile(this.findFile(fileId));
         if (action === 'download') return this.downloadFile(fileId);
         if (action === 'reconvert') return this.reconvertFile(toolKey, this.findFile(fileId));
         if (action === 'rename') return this.renameFile(fileId);
@@ -239,7 +249,14 @@ Page({
     findFile(id) {
         for (const order of this.data.orders) {
             const file = order.files.find(item => item.id === id);
-            if (file) return { ...file, category: file.category || order.category || '' };
+            if (file) {
+                return {
+                    ...file,
+                    orderId: order.id,
+                    orderTitle: order.title || '',
+                    category: file.category || order.category || '',
+                };
+            }
         }
         return null;
     },

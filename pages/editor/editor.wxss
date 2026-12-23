@@ -103,6 +103,11 @@
     padding: 12rpx 24rpx;
 }
 
+/* 拼页模板栏覆盖在滚动区底部，额外留出滚动距离让末页能上滚到模板栏上方 */
+.paper-list-collage {
+    padding-bottom: 200rpx;
+}
+
 .doc-sheet-card + .doc-sheet-card {
     margin-top: 16rpx;
 }
@@ -1529,10 +1534,14 @@
 }
 
 .preview-dock-bar {
+    display: flex;
+    height: calc(125rpx + env(safe-area-inset-bottom));
+    box-sizing: border-box;
     flex: none;
+    align-items: center;
     background: #FFFFFF;
     border-top: 1rpx solid #EBF0ED;
-    padding: 16rpx 0 calc(16rpx + env(safe-area-inset-bottom));
+    padding: 0 0 env(safe-area-inset-bottom);
 }
 
 .preview-dock-scroll {

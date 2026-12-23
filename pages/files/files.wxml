@@ -94,6 +94,7 @@
         wx:if="{{fileMenuVisible}}"
         filename="{{fileMenuName}}"
         can-reconvert="{{!!fileMenuToolKey}}"
+        can-edit="{{!!fileMenuCanEdit}}"
         bind:select="onFileMenuAction"
         bind:close="onCloseFileMenu"
     ></file-action-sheet>

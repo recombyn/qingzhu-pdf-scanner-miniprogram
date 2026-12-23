@@ -54,7 +54,7 @@
         <!-- 普通预览 -->
         <scroll-view wx:elif="{{previewMode === 'single'}}" class="preview-stage" scroll-y
             scroll-into-view="{{scrollTarget}}" scroll-top="{{dragScrollTop}}" bindscroll="onPaperScroll">
-            <view class="paper-list">
+            <view class="paper-list {{collageSheetVisible ? 'paper-list-collage' : ''}}">
                 <view
                     wx:for="{{sheets}}"
                     wx:key="first"

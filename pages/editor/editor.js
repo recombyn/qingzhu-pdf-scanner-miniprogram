@@ -79,6 +79,33 @@ const FILTERS = [
     { key: 'gray', label: '灰度', style: 'grayscale(1) contrast(1.08)' },
 ];
 
+function buildPdfCacheKey(data) {
+    try {
+        return JSON.stringify([
+            data.docTitle,
+            data.pages,
+            data.sheets,
+            data.placedStampsBySheet,
+            data.placedTextsBySheet,
+        ]);
+    } catch (error) {
+        return '';
+    }
+}
+
+function safeShareFileName(name) {
+    const base = String(name || '').trim() || '青竹扫描文档.pdf';
+    return /\.pdf$/i.test(base) ? base : base + '.pdf';
+}
+
+function shareFailureMessage(error) {
+    const msg = String(error && error.errMsg || '');
+    if (/cancel/i.test(msg)) return '';
+    if (/user TAP gesture/i.test(msg)) return '请点击「发送给好友」完成分享';
+    if (/filePath is illegal|invalid path/i.test(msg)) return '文件路径异常，请重新生成后分享';
+    return '文件分享失败';
+}
+
 
 Page({
     data: {
@@ -1141,6 +1168,20 @@ Page({
         } catch (error) {
             return;
         }
+        const coins = Number(wallet.PDF_OPERATION_COINS['pdf-dewarp'] || 0);
+        const confirmed = await new Promise(function (resolve) {
+            wx.showModal({
+                title: 'AI 自动矫正',
+                content: coins > 0
+                    ? ('AI 自动矫正需消耗 ' + coins + ' 星币，确认后开始处理。')
+                    : '确认使用 AI 自动矫正？',
+                confirmText: '确认使用',
+                cancelText: '取消',
+                success(res) { resolve(!!(res && res.confirm)); },
+                fail() { resolve(false); },
+            });
+        });
+        if (!confirmed) return;
         const coinCheck = await wallet.ensureSufficientCoins('pdf-dewarp');
         if (!coinCheck.ok) return;
         this.cancelRequested = false;
@@ -1365,23 +1406,43 @@ Page({
         });
         const first = converted.files[0];
         if (!first) throw new Error('云端未返回 PDF 文件');
-        await filesStore.addFile({
+        const localRecord = await filesStore.addFile({
             name: first.name,
             filePath: first.filePath,
             type: 'pdf',
             pages: processed.length,
             category: '文档扫描',
         }, owner);
+        const projectPages = processed.map(function (page) {
+            return { path: page.path, width: page.width, height: page.height };
+        });
+        const baseName = safeDocBaseName(this.data.docTitle);
+        // 云端订单文件名可能与本地生成名不同，保存多个别名以便列表精确识别可编辑工程。
+        const aliases = [baseName, baseName + '.pdf', first.name, localRecord && localRecord.name]
+            .filter(Boolean);
+        const savedProject = await scanProjects.saveProject(first.name, {
+            docTitle: this.data.docTitle,
+            fileId: localRecord && localRecord.id || '',
+            aliases,
+            pages: projectPages,
+        });
+        if (!savedProject) {
+            console.error('[scan-projects] 扫描原图工程保存失败，文件可能无法再次编辑:', first.name);
+        }
         this.setData({ processingPercent: 100 });
         this.stopProcessing();
-        return {
+        const output = {
             filePath: first.filePath,
             name: first.name,
             pages: processed.length,
-            projectPages: processed.map(function (page) {
-                return { path: page.path, width: page.width, height: page.height };
-            }),
+            projectPages,
         };
+        this.cachedPdf = {
+            key: buildPdfCacheKey(this.data),
+            filePath: output.filePath,
+            name: output.name,
+        };
+        return output;
     },
 
     onDownloadTap() {
@@ -1469,17 +1530,23 @@ Page({
         });
     },
 
+    invokeShareFile(filePath, fileName) {
+        wx.shareFileMessage({
+            filePath,
+            fileName: safeShareFileName(fileName),
+            fail(error) {
+                const msg = String(error && error.errMsg || '');
+                console.warn('[editor] shareFileMessage fail:', msg);
+                const title = shareFailureMessage(error);
+                if (title) wx.showToast({ title, icon: 'none' });
+            },
+        });
+    },
+
     onShareExternalPdf() {
         const external = this.data.externalPdf;
         if (!external || !external.path) return;
-        wx.shareFileMessage({
-            filePath: external.path,
-            fileName: external.name || (this.data.docTitle + '.pdf'),
-            fail(error) {
-                if (error && /cancel/i.test(error.errMsg || '')) return;
-                wx.showToast({ title: '文件分享失败', icon: 'none' });
-            },
-        });
+        this.invokeShareFile(external.path, external.name || (this.data.docTitle + '.pdf'));
     },
 
     onExportSheetAction(event) {
@@ -1500,10 +1567,6 @@ Page({
         try {
             await this.requestExportAccess();
             const output = await this.buildCurrentPdf();
-            await scanProjects.saveProject(output.name, {
-                docTitle: this.data.docTitle,
-                pages: output.projectPages || [],
-            });
             wx.showModal({
                 title: 'PDF 已保存',
                 content: '共 ' + output.pages + ' 页，已保存到“文件”。',
@@ -1524,16 +1587,27 @@ Page({
 
 
 
-    async onShareDocument() {
+    onShareDocument() {
         if (this.data.processing || !this.data.pages.length) return;
+        const cached = this.cachedPdf;
+        if (cached && cached.key && cached.key === buildPdfCacheKey(this.data)) {
+            this.invokeShareFile(cached.filePath, cached.name);
+            return;
+        }
+        this.prepareShareDocument();
+    },
+
+    async prepareShareDocument() {
         try {
             const output = await this.buildCurrentPdf();
-            wx.shareFileMessage({
-                filePath: output.filePath,
-                fileName: output.name,
-                fail(error) {
-                    if (error && /cancel/i.test(error.errMsg || '')) return;
-                    wx.showToast({ title: '文件分享失败', icon: 'none' });
+            // wx.shareFileMessage 要求点击态，异步生成 PDF 后由弹窗确认重新获取点击态。
+            wx.showModal({
+                title: 'PDF 已生成',
+                content: '点击下方「发送给好友」，即可把 PDF 分享到微信聊天。',
+                confirmText: '发送给好友',
+                cancelText: '稍后再说',
+                success: (result) => {
+                    if (result.confirm) this.invokeShareFile(output.filePath, output.name);
                 },
             });
         } catch (error) {

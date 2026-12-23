@@ -138,37 +138,10 @@
     </view>
 
     <block wx:if="{{completedFiles.length}}">
-        <view class="result-success">
-            <view class="result-success-icon">
-                <image src="/assets/icons/capture-done.svg" mode="aspectFit" aria-label="转换成功"></image>
-            </view>
-            <text class="result-success-title">转换成功</text>
-            <text class="result-success-description">文件已转换完成，请及时下载。</text>
-        </view>
-
-        <view wx:if="{{completedSourceFiles.length}}" class="workspace-card result-card">
-            <view class="card-heading">
-                <text>原始文件</text>
-                <text>{{completedSourceFiles.length}} 个</text>
-            </view>
-            <view class="file-list">
-                <view
-                    class="result-file-row"
-                    wx:for="{{completedSourceFiles}}"
-                    wx:key="id"
-                    data-id="{{item.id}}"
-                    data-name="{{item.name}}"
-                    bindtap="onOpenCompletedMenu"
-                    hover-class="result-file-row-hover"
-                >
-                    <image class="result-file-icon" src="{{item.icon}}" mode="aspectFit"></image>
-                    <view class="file-copy">
-                        <text class="file-name">{{item.name}}</text>
-                        <text class="file-meta">{{item.sizeText}}</text>
-                    </view>
-                    <view class="file-row-arrow"></view>
-                </view>
-            </view>
+        <view class="workspace-card conversion-status-card">
+            <image class="conversion-status-icon" src="/assets/icons/conversion-complete.svg" mode="aspectFit" aria-label="转换成功"></image>
+            <text class="conversion-status-title">转换成功</text>
+            <text class="conversion-status-description">文件已转换完成，请及时下载。</text>
         </view>
 
         <view class="workspace-card result-card">
@@ -197,10 +170,10 @@
         </view>
     </block>
 
-    <view wx:elif="{{conversionStep}}" class="workspace-card conversion-pending">
-        <image class="conversion-pending-icon" src="/assets/icons/conversion-progress.svg" mode="aspectFit"></image>
-        <text class="conversion-pending-title">{{conversionStep === 1 ? '提交中' : '转换中'}}</text>
-        <text class="conversion-pending-description">{{conversionStep === 1 ? '正在提交文件，请稍候。' : '正在解析并转换文件内容。'}}</text>
+    <view wx:elif="{{conversionStep}}" class="workspace-card conversion-status-card">
+        <image class="conversion-status-icon" src="/assets/icons/conversion-progress.svg" mode="aspectFit"></image>
+        <text class="conversion-status-title">{{conversionStep === 1 ? '提交中' : '转换中'}}</text>
+        <text class="conversion-status-description conversion-pending-description">{{conversionStep === 1 ? '正在提交文件，请稍候。' : '正在解析并转换文件内容。'}}</text>
         <view class="conversion-files">
             <view class="conversion-file" wx:for="{{multiFile ? files : [selectedFile]}}" wx:key="id">
                 <image class="file-type-icon" src="{{item.icon}}" mode="aspectFit"></image>

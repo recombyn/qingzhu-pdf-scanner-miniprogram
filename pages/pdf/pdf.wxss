@@ -467,43 +467,6 @@
     margin-top: 20rpx;
 }
 
-.result-success {
-    display: flex;
-    align-items: center;
-    flex-direction: column;
-    margin: 8rpx 0 28rpx;
-}
-
-.result-success-icon {
-    display: flex;
-    width: 92rpx;
-    height: 92rpx;
-    align-items: center;
-    justify-content: center;
-    border: 8rpx solid #CDE9D8;
-    border-radius: 50%;
-    background: #13834E;
-    box-shadow: 0 8rpx 20rpx rgba(19, 131, 78, 0.2);
-}
-
-.result-success-icon image {
-    width: 54rpx;
-    height: 54rpx;
-}
-
-.result-success-title {
-    margin-top: 14rpx;
-    color: #26362D;
-    font-size: 30rpx;
-    font-weight: 700;
-}
-
-.result-success-description {
-    margin-top: 8rpx;
-    color: #728078;
-    font-size: 22rpx;
-}
-
 .result-toolbar {
     position: fixed;
     z-index: 20;
@@ -661,26 +624,30 @@
     box-shadow: 0 0 0 7rpx #D5EBE2;
 }
 
-.conversion-pending {
+.conversion-status-card {
     display: flex;
     align-items: center;
     flex-direction: column;
     padding: 54rpx 32rpx 36rpx;
 }
 
-.conversion-pending-icon {
+.conversion-status-card + .result-card {
+    margin-top: 20rpx;
+}
+
+.conversion-status-icon {
     width: 168rpx;
     height: 140rpx;
 }
 
-.conversion-pending-title {
+.conversion-status-title {
     margin-top: 18rpx;
     color: #26362D;
     font-size: 34rpx;
     font-weight: 650;
 }
 
-.conversion-pending-description {
+.conversion-status-description {
     margin-top: 10rpx;
     color: #617469;
     font-size: 24rpx;

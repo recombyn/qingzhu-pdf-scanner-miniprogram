@@ -237,3 +237,82 @@ test('adding a local watermark and deleting the preceding sheet keeps the waterm
     const output = await editor.buildCurrentPdf();
     assert.equal(output.pages, 1);
 });
+
+async function waitFor(condition) {
+    for (let i = 0; i < 30 && !condition(); i += 1) await Promise.resolve();
+}
+
+test('PDF sharing always calls shareFileMessage in a tap gesture and reuses a valid cached PDF', async t => {
+    const editor = editorPage(t);
+    const auth = require('../utils/auth');
+    const client = require('../utils/pdf-client');
+    const files = require('../utils/files');
+    t.mock.method(auth, 'requireLogin', async () => {});
+    t.mock.method(files, 'addFile', async () => {});
+    t.mock.method(scan, 'processPages', async () => [{ path: 'rendered.jpg' }]);
+    let conversions = 0;
+    t.mock.method(client, 'convertMany', async () => {
+        conversions += 1;
+        return { files: [{ name: 'scan-' + conversions, filePath: 'usr/scan-' + conversions + '.pdf' }] };
+    });
+    const shared = [];
+    const toasts = [];
+    let modal;
+    global.wx.showModal = opts => { modal = opts; };
+    global.wx.shareFileMessage = opts => {
+        shared.push([opts.filePath, opts.fileName]);
+        opts.fail({ errMsg: 'shareFileMessage:fail can only be invoked by user TAP gesture.' });
+    };
+    global.wx.showToast = opts => toasts.push(opts.title);
+
+    // 无缓存：先生成 PDF，再用弹窗确认按钮重新获取点击态。
+    editor.onShareDocument();
+    await waitFor(() => modal);
+    assert.equal(conversions, 1);
+    assert.equal(shared.length, 0);
+    assert.equal(modal.confirmText, '发送给好友');
+    modal.success({ confirm: false });
+    assert.equal(shared.length, 0);
+
+    // 已有同版本缓存：点击时同步调用分享接口，不再异步生成。
+    editor.onShareDocument();
+    assert.equal(conversions, 1);
+    assert.deepEqual(shared, [['usr/scan-1.pdf', 'scan-1.pdf']]);
+    assert.deepEqual(toasts, ['请点击「发送给好友」完成分享']);
+
+    // 文档改动后缓存失效，需重新生成并再次确认。
+    editor.setData({ docTitle: '改名后的文档' });
+    modal = null;
+    editor.onShareDocument();
+    await waitFor(() => modal);
+    assert.equal(conversions, 2);
+    assert.equal(shared.length, 1);
+    modal.success({ confirm: true });
+    assert.equal(shared.length, 2);
+    assert.deepEqual(shared[1], ['usr/scan-2.pdf', 'scan-2.pdf']);
+});
+
+test('every generated scan PDF keeps an editable project', async t => {
+    const editor = editorPage(t);
+    const auth = require('../utils/auth');
+    const client = require('../utils/pdf-client');
+    const files = require('../utils/files');
+    const scanProjects = require('../utils/scan-projects');
+    const saved = [];
+    t.mock.method(auth, 'requireLogin', async () => {});
+    t.mock.method(files, 'addFile', async () => {});
+    t.mock.method(scanProjects, 'saveProject', async (name, info) => {
+        saved.push([name, info]);
+        return { name };
+    });
+    t.mock.method(scan, 'processPages', async () => [{ path: 'page.jpg', width: 800, height: 1200 }]);
+    t.mock.method(client, 'convertMany', async () => ({
+        files: [{ name: '扫描件.pdf', filePath: 'usr/scan.pdf' }],
+    }));
+    editor.setData({ docTitle: '扫描件' });
+    await editor.buildCurrentPdf();
+    assert.equal(saved.length, 1);
+    assert.equal(saved[0][0], '扫描件.pdf');
+    assert.equal(saved[0][1].docTitle, '扫描件');
+    assert.deepEqual(saved[0][1].pages, [{ path: 'page.jpg', width: 800, height: 1200 }]);
+});

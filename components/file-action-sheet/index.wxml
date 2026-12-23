@@ -7,10 +7,10 @@
                 <image src="/assets/icons/sheet-close.svg" mode="aspectFit"></image>
             </view>
         </view>
-        <scroll-view class="actions" scroll-y>
+        <scroll-view class="actions actions-{{actionCount}}" scroll-y>
             <block wx:for="{{actions}}" wx:key="key">
                 <view
-                    wx:if="{{item.key !== 'reconvert' || canReconvert}}"
+                    wx:if="{{(item.key !== 'reconvert' || canReconvert) && (item.key !== 'edit' || canEdit)}}"
                     class="item {{item.key === 'delete' ? 'danger' : ''}}"
                     data-action="{{item.key}}"
                     hover-class="pressed"

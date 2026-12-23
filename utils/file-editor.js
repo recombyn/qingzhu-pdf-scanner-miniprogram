@@ -17,10 +17,16 @@ function openProject(paths, title) {
     return true;
 }
 
+function findProjectForFile(file, filename) {
+    return scanProjects.findProject(filename)
+        || (file && file.fileId ? scanProjects.findProject(file.fileId) : null)
+        || (file && file.orderId ? scanProjects.findProject(file.orderId) : null);
+}
+
 async function openScannedFile(file) {
     if (!file) return false;
     const filename = String(file.filename || file.name || '');
-    const project = scanProjects.findProject(filename);
+    const project = findProjectForFile(file, filename);
     if (project && Array.isArray(project.pages) && project.pages.length) {
         const title = project.docTitle || filename.replace(/\.[a-z0-9]+$/i, '');
         return openProject(project.pages.map(function (page) { return page.path; }), title);
@@ -42,6 +48,10 @@ async function openScannedFile(file) {
         if (!path) return false;
         return openProject([path], filename.replace(/\.[a-z0-9]+$/i, '') || '扫描图片');
     }
+    // 旧扫描件没有留存原图工程时，至少允许在编辑器中打开 PDF 继续查看/导出，而不是把入口点死。
+    if (extension === 'pdf' && (scanProjects.isScanCategory(file.category) || file.url || file.localPath)) {
+        return openPdfFile(file);
+    }
     wx.showToast({ title: '该扫描文档暂无可编辑的原图，请重新扫描', icon: 'none' });
     return false;
 }
@@ -49,7 +59,7 @@ async function openScannedFile(file) {
 async function openPdfFile(file) {
     if (!file) return false;
     const filename = String(file.filename || file.name || '');
-    const project = scanProjects.findProject(filename);
+    const project = findProjectForFile(file, filename);
     if (project && Array.isArray(project.pages) && project.pages.length) {
         const title = project.docTitle || filename.replace(/\.[a-z0-9]+$/i, '');
         return openProject(project.pages.map(function (page) { return page.path; }), title);

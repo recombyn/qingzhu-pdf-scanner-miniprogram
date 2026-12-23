@@ -1,7 +1,9 @@
-<view class="refresh-host">
+<view>
+    <view class="refresh-host home-refresh-host">
     <scroll-view class="home-scroll" scroll-y="{{!sourceSheetVisible}}" refresher-enabled="{{!sourceSheetVisible}}"
                 refresher-default-style="none" refresher-background="transparent"
-                bindrefresherpulling="onPullStart" bindrefresherrestore="onPullEnd" bindrefresherabort="onPullEnd"
+                bindrefresherpulling="onHomeRefreshPulling" bindrefresherrestore="onHomeRefreshEnd"
+                bindrefresherabort="onHomeRefreshEnd"
                 refresher-triggered="{{refreshing}}" bindrefresherrefresh="onPullDownRefresh">
 <view class="page-shell home-page">
     <view class="hero-band">
@@ -146,9 +148,11 @@
 
 </view>
     </scroll-view>
-    <view wx:if="{{!sourceSheetVisible && (pulling || refreshing)}}" class="refresh-dots" aria-hidden="true">
+        <view wx:if="{{!sourceSheetVisible && showRefreshDots && (pulling || refreshing)}}"
+            class="refresh-dots home-refresh-dots" style="top: {{refreshIndicatorTop}}px;" aria-hidden="true">
             <view class="refresh-dot"></view><view class="refresh-dot"></view><view class="refresh-dot"></view>
         </view>
+    </view>
     <source-sheet
         visible="{{sourceSheetVisible}}"
         mode="{{sourceSheetMode}}"
@@ -162,6 +166,7 @@
         wx:if="{{recentSheetVisible && activeRecentFile}}"
         filename="{{activeRecentFile.name}}"
         can-reconvert="{{!!activeRecentFile.toolKey}}"
+        can-edit="{{!!activeRecentFile.canEdit}}"
         bind:select="onRecentMenuAction"
         bind:close="onCloseRecentSheet"
     ></file-action-sheet>
