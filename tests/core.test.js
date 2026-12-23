@@ -2021,6 +2021,9 @@ test('ledger filter uses text tabs with an active underline instead of capsule p
     assert.match(styles, /\.filter-tab-active\s*\{[^}]*color:\s*#1B2520;/s);
     assert.match(styles, /\.filter-tab-active\s*\{[^}]*font-weight:\s*600;/s);
     assert.match(styles, /\.filter-tab-line\s*\{[^}]*background:\s*#1B2520;/s);
+    assert.match(styles, /\.filter-bar\s*\{[^}]*gap:\s*48rpx;/s);
+    assert.match(styles, /\.filter-tab\s*\{[^}]*flex:\s*none;/s);
+    assert.doesNotMatch(styles, /\.filter-tab\s*\{[^}]*flex:\s*1;/s);
     assert.doesNotMatch(styles, /\.filter-tab\s*\{[^}]*border-radius:\s*999rpx/s);
     assert.doesNotMatch(styles, /\.filter-tab-active\s*\{[^}]*background:/s);
 });
