@@ -170,6 +170,7 @@ Page({
                 return {
                     id: item.id,
                     rechargeOrderId: item.rechargeOrderId || '',
+                    orderNo: wallet.officialOrderNo(item, item.wxOrderId || item.rechargeOrderId || ''),
                     title: item.title || '星币变动',
                     timeText: formatTime(item.createdAt),
                     delta,

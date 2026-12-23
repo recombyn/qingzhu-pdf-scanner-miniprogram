@@ -2046,6 +2046,21 @@ test('home promo banner uses the hand-drawn SVG star coin illustration', () => {
     assert.match(svg, /linearGradient id="coin"/);
 });
 
+test('exported statement prints the official order number under each ledger row', () => {
+    const ledger = read('pages/ledger/ledger.js');
+    const markup = read('pages/ledger/ledger.wxml');
+    const rechargeMarkup = read('pages/recharge/recharge.wxml');
+    const rechargeScript = read('pages/recharge/recharge.js');
+    assert.match(ledger, /orderNo: wallet\.officialOrderNo\(item, item\.wxOrderId \|\| item\.rechargeOrderId \|\| ''\)/);
+    assert.match(ledger, /'单号：' \+ truncateText\(ctx, row\.orderNo, 1000\)/);
+    assert.match(ledger, /const rowH = 76;/);
+    assert.match(ledger, /const firstCap = 16;/);
+    assert.match(ledger, /EXPORT_ROWS_PER_PAGE = 18/);
+    assert.match(markup, /data-order-id="\{\{item\.orderNo\}\}"/);
+    assert.match(rechargeMarkup, /data-order-id="\{\{item\.orderNo\}\}"/);
+    assert.match(rechargeScript, /orderNo: wallet\.officialOrderNo/);
+});
+
 test('PDF result download stores a local record and updates the result item', async t => {
     const pagePath = require.resolve('../pages/pdf/pdf');
     const originalModule = require.cache[pagePath];

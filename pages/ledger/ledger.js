@@ -10,7 +10,7 @@ const FILTER_TABS = [
 ];
 
 const PAGE_SIZE = 30;
-const EXPORT_ROWS_PER_PAGE = 22;
+const EXPORT_ROWS_PER_PAGE = 18;
 
 function skeletonRows(size) {
     const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
@@ -36,6 +36,7 @@ function formatRow(item) {
     return {
         id: item.id,
         rechargeOrderId: item.rechargeOrderId || '',
+        orderNo: wallet.officialOrderNo(item, item.wxOrderId || item.rechargeOrderId || ''),
         type: item.type || '',
         title: item.title || '星币变动',
         appName: item.appName || '青竹工具集',
@@ -256,7 +257,7 @@ Page({
             ctx.fillText(col.title, tx, tableTop + headerH / 2);
         });
 
-        const rowH = 54;
+        const rowH = 76;
         rows.forEach(function (row, idx) {
             const ry = tableTop + headerH + idx * rowH;
             if (idx % 2 === 1) {
@@ -272,7 +273,7 @@ Page({
 
             ctx.font = '21px sans-serif';
             ctx.textBaseline = 'middle';
-            const cy = ry + rowH / 2;
+            const cy = ry + 26;
 
             ctx.fillStyle = '#6C7C73';
             ctx.textAlign = 'left';
@@ -296,6 +297,13 @@ Page({
             ctx.fillStyle = '#6C7C73';
             ctx.font = '21px sans-serif';
             ctx.fillText(String(row.balanceAfter), cols[5].x + cols[5].w - 10, cy);
+
+            if (row.orderNo) {
+                ctx.fillStyle = '#8C9A92';
+                ctx.font = '17px sans-serif';
+                ctx.textAlign = 'left';
+                ctx.fillText('单号：' + truncateText(ctx, row.orderNo, 1000), cols[0].x + 10, ry + 56);
+            }
         });
 
         // Diagonal watermark across entire page
@@ -356,7 +364,7 @@ Page({
             }
             const canvas = await this.getExportCanvas();
             const chunks = [];
-            const firstCap = 19;
+            const firstCap = 16;
             chunks.push(allRows.slice(0, firstCap));
             for (let offset = firstCap; offset < allRows.length; offset += EXPORT_ROWS_PER_PAGE) {
                 chunks.push(allRows.slice(offset, offset + EXPORT_ROWS_PER_PAGE));
