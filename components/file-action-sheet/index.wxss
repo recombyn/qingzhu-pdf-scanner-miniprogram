@@ -60,18 +60,6 @@
     max-height: calc(90vh - 126rpx - env(safe-area-inset-bottom));
 }
 
-.actions-five {
-    height: 540rpx;
-}
-
-.actions-six {
-    height: 648rpx;
-}
-
-.actions-seven {
-    height: 756rpx;
-}
-
 .item {
     display: flex;
     align-items: center;

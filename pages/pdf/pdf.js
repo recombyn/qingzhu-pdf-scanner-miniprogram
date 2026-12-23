@@ -58,6 +58,8 @@ Page({
         completedSheetVisible: false,
         activeCompletedFileId: '',
         activeCompletedFileName: '',
+        // 底部导航已有的操作不重复出现在「更多」弹窗里。
+        resultMenuExcludedActions: ['preview', 'download', 'share', 'reconvert'],
     },
 
     onLoad(options) {
@@ -270,11 +272,13 @@ Page({
         this.setData({ selectedFile: null });
     },
 
-    // 打开当前转换页内的文件操作面板。
-    onOpenCompletedMenu(event) {
+    // 底部「更多」打开当前结果文件的补充操作面板。
+    onOpenMoreMenu() {
+        const file = this.data.completedFiles[0];
+        if (!file) return;
         this.setData({
-            activeCompletedFileId: event.currentTarget.dataset.id,
-            activeCompletedFileName: event.currentTarget.dataset.name,
+            activeCompletedFileId: file.id,
+            activeCompletedFileName: file.name,
             completedSheetVisible: true,
         });
     },
@@ -299,14 +303,7 @@ Page({
         const file = this.findCompletedFile(this.data.activeCompletedFileId);
         this.onCloseCompletedMenu();
         if (!file) return;
-        if (action === 'reconvert') {
-            this.setData({ completedFiles: [] });
-            return;
-        }
-        if (action === 'preview') return this.previewCompletedFile(file);
-        if (action === 'download') return this.downloadCompletedFile(file);
         if (action === 'rename') return this.renameCompletedFile(file);
-        if (action === 'share') return this.shareCompletedFile(file);
         if (action === 'delete') return this.deleteCompletedFile(file);
     },
 

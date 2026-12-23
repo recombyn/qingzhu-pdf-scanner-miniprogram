@@ -137,38 +137,20 @@
         </view>
     </view>
 
-    <block wx:if="{{completedFiles.length}}">
-        <view class="workspace-card conversion-status-card">
-            <image class="conversion-status-icon" src="/assets/icons/conversion-complete.svg" mode="aspectFit" aria-label="转换成功"></image>
-            <text class="conversion-status-title">转换成功</text>
-            <text class="conversion-status-description">文件已转换完成，请及时下载。</text>
-        </view>
-
-        <view class="workspace-card result-card">
-            <view class="card-heading">
-                <text>转换结果</text>
-                <text>{{completedFiles.length}} 个</text>
-            </view>
-            <view class="file-list">
-                <view
-                    class="result-file-row"
-                    wx:for="{{completedFiles}}"
-                    wx:key="id"
-                    data-id="{{item.id}}"
-                    data-name="{{item.name}}"
-                    bindtap="onOpenCompletedMenu"
-                    hover-class="result-file-row-hover"
-                >
-                    <image class="result-file-icon" src="{{item.icon}}" mode="aspectFit"></image>
-                    <view class="file-copy">
-                        <text class="file-name">{{item.name}}</text>
-                        <text class="file-meta">{{item.sizeText}}</text>
-                    </view>
-                    <view class="file-row-arrow"></view>
+    <view wx:if="{{completedFiles.length}}" class="workspace-card conversion-status-card">
+        <image class="conversion-status-icon" src="/assets/icons/conversion-complete.svg" mode="aspectFit" aria-label="转换成功"></image>
+        <text class="conversion-status-title">转换成功</text>
+        <text class="conversion-status-description">文件已转换完成，请及时下载。</text>
+        <view class="conversion-files">
+            <view class="conversion-file" wx:for="{{completedFiles}}" wx:key="id">
+                <image class="file-type-icon" src="{{item.icon}}" mode="aspectFit"></image>
+                <view class="file-copy">
+                    <text class="file-name">{{item.name}}</text>
+                    <text class="file-meta">{{item.sizeText}}</text>
                 </view>
             </view>
         </view>
-    </block>
+    </view>
 
     <view wx:elif="{{conversionStep}}" class="workspace-card conversion-status-card">
         <image class="conversion-status-icon" src="/assets/icons/conversion-progress.svg" mode="aspectFit"></image>
@@ -329,12 +311,22 @@
             <image src="/assets/icons/menu-reconvert.svg" mode="aspectFit" aria-hidden="true"></image>
             <text>继续转换</text>
         </button>
+        <button
+            class="result-action"
+            hover-class="result-action-hover"
+            disabled="{{busy}}"
+            bindtap="onOpenMoreMenu"
+            aria-label="更多操作"
+        >
+            <image src="/assets/icons/editor-more.svg" mode="aspectFit" aria-hidden="true"></image>
+            <text>更多</text>
+        </button>
     </view>
 
     <file-action-sheet
         wx:if="{{completedSheetVisible}}"
         filename="{{activeCompletedFileName}}"
-        can-reconvert="{{true}}"
+        exclude-actions="{{resultMenuExcludedActions}}"
         bind:select="onCompletedMenuAction"
         bind:close="onCloseCompletedMenu"
     ></file-action-sheet>

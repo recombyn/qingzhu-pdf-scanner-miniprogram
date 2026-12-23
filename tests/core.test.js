@@ -1408,6 +1408,17 @@ test('file action sheet serves all three pages and emits the selected action or 
     }
     sheet.methods.onClose.call(instance);
     assert.equal(events.pop()[0], 'close');
+
+    // 导航里已有的操作由 excludeActions 去掉，弹窗只保留补充操作。
+    const filtered = { data: sheet.data, setData(patch) { Object.assign(this.data, patch); } };
+    sheet.observers['canEdit, canReconvert, excludeActions'].call(
+        filtered, false, true, ['preview', 'download', 'share', 'reconvert']
+    );
+    assert.deepEqual(filtered.data.visibleActions.map(item => item.key), ['rename', 'delete']);
+    assert.equal(filtered.data.actionsHeight, '216rpx');
+    const markupFiltered = read(dir + 'index.wxml');
+    assert.match(markupFiltered, /wx:for="\{\{visibleActions\}\}"/);
+    assert.match(markupFiltered, /style="height: \{\{actionsHeight\}\}"/);
 });
 
 test('file download helper saves cloud files locally and reuses a saved local record', async t => {
@@ -1890,10 +1901,15 @@ test('PDF conversion success shows four actions and can continue with the same s
     const markup = read('pages/pdf/pdf.wxml');
     const styles = read('pages/pdf/pdf.wxss');
     const icon = read('assets/icons/conversion-complete.svg');
-    const actions = ['onPreviewResult', 'onDownloadResult', 'onShareResult', 'onContinueConvert'];
+    const actions = ['onPreviewResult', 'onDownloadResult', 'onShareResult', 'onContinueConvert', 'onOpenMoreMenu'];
     for (const action of actions) assert.match(markup, new RegExp('bindtap="' + action + '"'));
     assert.match(markup, /pdf-page-result/);
     assert.match(markup, /转换成功/);
+    // 结果页与「转换中」共用一张状态卡，不再拆成两张卡，也不显示「转换结果」标题。
+    assert.match(markup, /class="conversion-files"[^>]*>\s*<view class="conversion-file" wx:for="\{\{completedFiles\}\}"/);
+    assert.doesNotMatch(markup, /转换结果|result-card|onOpenCompletedMenu/);
+    assert.match(markup, /exclude-actions="\{\{resultMenuExcludedActions\}\}"/);
+    assert.match(markup, /<text>更多<\/text>/);
     assert.match(markup, /conversion-complete\.svg/);
     assert.match(markup, /class="workspace-card conversion-status-card">\s*<image class="conversion-status-icon" src="\/assets\/icons\/conversion-complete\.svg"/);
     assert.match(markup, /class="workspace-card conversion-status-card">\s*<image class="conversion-status-icon" src="\/assets\/icons\/conversion-progress\.svg"/);
@@ -2123,8 +2139,7 @@ test('PDF tool submits once immediately and shows cloud progress and results in 
     assert.equal(page.data.completedFiles[0].name, '合同.docx');
     assert.equal(page.data.completedFiles[0].fileId, 'cloud-output-1');
 
-    page.onOpenCompletedMenu({ currentTarget: { dataset: { id: 'cloud-output-1', name: '合同.docx' } } });
-    page.onCompletedMenuAction({ detail: { action: 'reconvert' } });
+    page.onContinueConvert();
     pdfClient.convert.mock.mockImplementationOnce(async () => { throw new Error('提交失败'); });
     await page.onRun();
     assert.deepEqual(failures, ['提交失败']);

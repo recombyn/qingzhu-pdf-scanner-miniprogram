@@ -463,10 +463,6 @@
     white-space: nowrap;
 }
 
-.result-card + .result-card {
-    margin-top: 20rpx;
-}
-
 .result-toolbar {
     position: fixed;
     z-index: 20;
@@ -524,42 +520,6 @@
 
 .result-action-hover {
     opacity: 0.68;
-}
-
-.result-file-row {
-    display: flex;
-    min-height: 96rpx;
-    align-items: center;
-    padding: 12rpx 4rpx;
-    border-bottom: 1rpx solid #EEF3F0;
-}
-
-.result-file-row:last-child {
-    border-bottom: 0;
-}
-
-.result-file-row-hover {
-    opacity: 0.74;
-}
-
-.result-file-icon {
-    width: 48rpx;
-    height: 48rpx;
-    flex: none;
-}
-
-.result-file-row .file-copy {
-    margin-left: 18rpx;
-}
-
-.result-file-row .file-row-arrow {
-    width: 13rpx;
-    height: 13rpx;
-    flex: none;
-    margin: 0 8rpx 0 18rpx;
-    border-top: 2rpx solid #B0BBB4;
-    border-right: 2rpx solid #B0BBB4;
-    transform: rotate(45deg);
 }
 
 .conversion-steps {
@@ -629,10 +589,6 @@
     align-items: center;
     flex-direction: column;
     padding: 54rpx 32rpx 36rpx;
-}
-
-.conversion-status-card + .result-card {
-    margin-top: 20rpx;
 }
 
 .conversion-status-icon {
