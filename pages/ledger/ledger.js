@@ -4,10 +4,19 @@ const { pad, formatTime } = require('../../utils/core/format');
 
 const FILTER_TABS = [
     { key: 'all', label: '全部' },
-    { key: 'spend', label: '消费' },
     { key: 'recharge', label: '充值' },
+    { key: 'refund', label: '退款' },
     { key: 'bonus', label: '赠送' },
+    { key: 'spend', label: '使用' },
 ];
+
+// 明细类型：充值 / 退款 / 赠送 / 使用，一一对应服务端记录的 type 字段。
+const TYPE_META = {
+    recharge: { label: '充值', color: '#2F9E66' },
+    refund: { label: '退款', color: '#3E6FB0' },
+    bonus: { label: '赠送', color: '#D17A0E' },
+    spend: { label: '使用', color: '#5F7167' },
+};
 
 const PAGE_SIZE = 30;
 const EXPORT_ROWS_PER_PAGE = 18;
@@ -26,7 +35,9 @@ function formatRow(item) {
     const delta = Number(item.delta || 0);
     const giftDelta = Number(item.giftDelta || 0);
     const paidDelta = Number(item.paidDelta || 0);
-    const isGift = item.type === 'bonus' || giftDelta !== 0;
+    const type = item.type || '';
+    const meta = TYPE_META[type] || { label: '充值', color: '#5F7167' };
+    const isGift = type === 'bonus';
     let splitText = '';
     if (giftDelta !== 0 && paidDelta !== 0) {
         const gSign = giftDelta > 0 ? '+' : '';
@@ -37,7 +48,9 @@ function formatRow(item) {
         id: item.id,
         rechargeOrderId: item.rechargeOrderId || '',
         orderNo: wallet.officialOrderNo(item, item.wxOrderId || item.rechargeOrderId || ''),
-        type: item.type || '',
+        type,
+        typeLabel: meta.label,
+        typeColor: meta.color,
         title: item.title || '星币变动',
         appName: item.appName || '青竹工具集',
         timeText: formatTime(item.createdAt),
@@ -285,9 +298,9 @@ Page({
             ctx.fillStyle = '#22332A';
             ctx.fillText(truncateText(ctx, row.title, cols[2].w - 16), cols[2].x + 10, cy);
 
-            ctx.fillStyle = row.isGift ? '#D17A0E' : '#5F7167';
+            ctx.fillStyle = row.typeColor || '#5F7167';
             ctx.textAlign = 'center';
-            ctx.fillText(row.isGift ? '赠' : '充值', cols[3].x + cols[3].w / 2, cy);
+            ctx.fillText(row.typeLabel || '充值', cols[3].x + cols[3].w / 2, cy);
 
             ctx.fillStyle = row.delta > 0 ? '#2F9E66' : '#2C3D34';
             ctx.font = 'bold 22px sans-serif';

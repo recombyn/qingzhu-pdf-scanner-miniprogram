@@ -2899,3 +2899,29 @@ test('local picker isolates accounts, ignores unowned records and refreshes miss
     assert.deepEqual(store.readFiles(), []);
     await assert.rejects(store.addFile(file));
 });
+
+test('ledger types distinguish recharge, refund, bonus and spend, and drop the bracketed footer note', () => {
+    const ledger = read('pages/ledger/ledger.js');
+    const ledgerMarkup = read('pages/ledger/ledger.wxml');
+    const ledgerStyles = read('pages/ledger/ledger.wxss');
+    const rechargeMarkup = read('pages/recharge/recharge.wxml');
+    const rechargeScript = read('pages/recharge/recharge.js');
+    assert.match(ledger, /const FILTER_TABS = \[\s*\{ key: 'all', label: '全部' \},\s*\{ key: 'recharge', label: '充值' \},\s*\{ key: 'refund', label: '退款' \},\s*\{ key: 'bonus', label: '赠送' \},\s*\{ key: 'spend', label: '使用' \},/s);
+    assert.match(ledger, /recharge: \{ label: '充值'/);
+    assert.match(ledger, /refund: \{ label: '退款'/);
+    assert.match(ledger, /bonus: \{ label: '赠送'/);
+    assert.match(ledger, /spend: \{ label: '使用'/);
+    assert.match(ledger, /const isGift = type === 'bonus';/);
+    assert.match(ledger, /typeLabel: meta\.label/);
+    assert.match(ledger, /ctx\.fillStyle = row\.typeColor \|\| '#5F7167';[\s\S]*ctx\.fillText\(row\.typeLabel \|\| '充值'/);
+    assert.match(ledgerMarkup, /class="ledger-type-tag ledger-type-\{\{item\.type\}\}">\{\{item\.typeLabel\}\}<\/text>/);
+    assert.match(ledgerStyles, /\.ledger-type-recharge\s*\{/);
+    assert.match(ledgerStyles, /\.ledger-type-refund\s*\{/);
+    assert.match(ledgerStyles, /\.ledger-type-bonus\s*\{/);
+    assert.match(ledgerStyles, /\.ledger-type-spend\s*\{/);
+    assert.match(rechargeMarkup, /class="ledger-type-tag ledger-type-\{\{item\.type\}\}">\{\{item\.typeLabel\}\}<\/text>/);
+    assert.match(rechargeScript, /const typeLabel = \{ recharge: '充值', refund: '退款', bonus: '赠送', spend: '使用' \}\[type\]/);
+    assert.match(ledgerMarkup, /已显示全部 \{\{total\}\} 条记录<\/text>/);
+    assert.doesNotMatch(ledgerMarkup, /不含其他小程序赠送/);
+    assert.doesNotMatch(ledgerMarkup, /ledger-gift-tag/);
+});

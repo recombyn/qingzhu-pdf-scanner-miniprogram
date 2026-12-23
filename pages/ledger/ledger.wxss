@@ -229,16 +229,34 @@
     min-width: 0;
 }
 
-.ledger-gift-tag {
+.ledger-type-tag {
     flex: none;
     margin-right: 10rpx;
     padding: 2rpx 10rpx;
     border-radius: 6rpx;
-    background: #FDF1DC;
-    color: #D17A0E;
     font-size: 20rpx;
     font-weight: 600;
     line-height: 1.35;
+}
+
+.ledger-type-recharge {
+    background: #E4F5EC;
+    color: #1F7A4D;
+}
+
+.ledger-type-refund {
+    background: #E8F1FB;
+    color: #3E6FB0;
+}
+
+.ledger-type-bonus {
+    background: #FDF1DC;
+    color: #D17A0E;
+}
+
+.ledger-type-spend {
+    background: #EEF3F0;
+    color: #5F7167;
 }
 
 .ledger-title {

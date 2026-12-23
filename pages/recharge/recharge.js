@@ -160,7 +160,9 @@ Page({
                 const delta = Number(item.delta || 0);
                 const giftDelta = Number(item.giftDelta || 0);
                 const paidDelta = Number(item.paidDelta || 0);
-                const isGift = item.type === 'bonus' || giftDelta !== 0;
+                const type = item.type || '';
+                const typeLabel = { recharge: '充值', refund: '退款', bonus: '赠送', spend: '使用' }[type] || '';
+                const isGift = type === 'bonus';
                 let splitText = '';
                 if (giftDelta !== 0 && paidDelta !== 0) {
                     const gSign = giftDelta > 0 ? '+' : '';
@@ -171,6 +173,8 @@ Page({
                     id: item.id,
                     rechargeOrderId: item.rechargeOrderId || '',
                     orderNo: wallet.officialOrderNo(item, item.wxOrderId || item.rechargeOrderId || ''),
+                    type,
+                    typeLabel,
                     title: item.title || '星币变动',
                     timeText: formatTime(item.createdAt),
                     delta,

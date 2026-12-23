@@ -29,7 +29,7 @@
             <view class="ledger-row" wx:for="{{items}}" wx:key="id">
                 <view class="ledger-copy">
                     <view class="ledger-title-row">
-                        <text wx:if="{{item.isGift}}" class="ledger-gift-tag">赠</text>
+                        <text wx:if="{{item.typeLabel}}" class="ledger-type-tag ledger-type-{{item.type}}">{{item.typeLabel}}</text>
                         <text class="ledger-title">{{item.title}}</text>
                     </view>
                     <view class="ledger-meta-row">
@@ -53,7 +53,7 @@
 
     <view wx:if="{{items.length && !loading && !loadingMore}}" class="load-footer">
         <text wx:if="{{hasMore}}">上拉加载更多</text>
-        <text wx:else>已显示全部 {{total}} 条记录（不含其他小程序赠送）</text>
+        <text wx:else>已显示全部 {{total}} 条记录</text>
     </view>
 
     <canvas

@@ -75,7 +75,7 @@
                 <view class="ledger-row" wx:for="{{ledger}}" wx:key="id">
                     <view class="ledger-copy">
                         <view class="ledger-title-row">
-                            <text wx:if="{{item.isGift}}" class="ledger-gift-tag">赠</text>
+                            <text wx:if="{{item.typeLabel}}" class="ledger-type-tag ledger-type-{{item.type}}">{{item.typeLabel}}</text>
                             <text class="ledger-title">{{item.title}}</text>
                         </view>
                         <view class="ledger-meta-row">
