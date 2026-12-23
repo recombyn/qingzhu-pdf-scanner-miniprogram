@@ -255,18 +255,15 @@ Page({
         const stamp = Date.now();
         const sourcePages = Array.isArray(record.pages) ? record.pages : [];
         const pages = sourcePages.map(function (page, index) {
-            const hasSourceKey = Object.prototype.hasOwnProperty.call(page, 'sourcePath');
-            const sourcePath = page.sourcePath || page.path || '';
-            const processedPath = hasSourceKey ? (page.processedPath || '') : (page.path || '');
             return {
                 id: 'page-' + stamp + '-' + index,
                 width: Number(page.width) || 0,
                 height: Number(page.height) || 0,
-                sourcePath,
-                processedPath,
+                sourcePath: page.sourcePath || '',
+                processedPath: page.processedPath || '',
                 processedWidth: Number(page.processedWidth) || 0,
                 processedHeight: Number(page.processedHeight) || 0,
-                filter: hasSourceKey ? (page.filter || 'enhance') : 'original',
+                filter: page.filter || 'enhance',
                 rotation: Number(page.rotation) || 0,
                 corners: page.corners || null,
                 detectedCorners: page.detectedCorners || null,

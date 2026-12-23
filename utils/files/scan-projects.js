@@ -51,57 +51,9 @@ function copyFile(source, target) {
     });
 }
 
-function saveTempFile(source, target) {
-    return new Promise(function (resolve) {
-        try {
-            wx.getFileSystemManager().saveFile({
-                tempFilePath: source,
-                filePath: target,
-                success(result) { resolve(result && result.savedFilePath || target); },
-                fail() { resolve(''); },
-            });
-        } catch (error) {
-            resolve('');
-        }
-    });
-}
-
-function copyAsBase64(source, target) {
-    return new Promise(function (resolve) {
-        try {
-            const fs = wx.getFileSystemManager();
-            if (typeof fs.readFile !== 'function' || typeof fs.writeFile !== 'function') {
-                resolve('');
-                return;
-            }
-            fs.readFile({
-                filePath: source,
-                encoding: 'base64',
-                success(result) {
-                    const data = result && result.data;
-                    if (!data) { resolve(''); return; }
-                    fs.writeFile({
-                        filePath: target,
-                        data,
-                        encoding: 'base64',
-                        success() { resolve(target); },
-                        fail() { resolve(''); },
-                    });
-                },
-                fail() { resolve(''); },
-            });
-        } catch (error) {
-            resolve('');
-        }
-    });
-}
-
-// 将临时画布文件持久化到用户目录：优先 copyFile，其次 saveFile，最后 base64 读写兜底。
-async function persistPage(source, target) {
-    if (await copyFile(source, target)) return target;
-    const saved = await saveTempFile(source, target);
-    if (saved) return saved;
-    return copyAsBase64(source, target);
+// 将临时画布文件持久化到用户目录。
+function persistPage(source, target) {
+    return copyFile(source, target).then(function (ok) { return ok ? target : ''; });
 }
 
 function fileExtension(path, fallback) {
@@ -267,11 +219,8 @@ async function saveProject(name, info) {
             pages.push(Object.assign({ path: '', sourcePath: '', processedPath: '', isBlank: true }, geometry));
             continue;
         }
-        const hasSourceKey = Object.prototype.hasOwnProperty.call(page, 'sourcePath');
-        const legacy = !hasSourceKey && !Object.prototype.hasOwnProperty.call(page, 'processedPath');
-        let rawSource = String(page.sourcePath || page.path || '');
-        let rawProcessed = legacy ? '' : String(page.processedPath || '');
-        if (!rawSource && rawProcessed) rawSource = rawProcessed;
+        const rawSource = String(page.sourcePath || '');
+        const rawProcessed = String(page.processedPath || '');
         if (!rawSource) continue;
         const base = PROJECT_FILE_PREFIX + stamp + '-' + index;
         const source = await persistInto(rawSource, base, 'jpg', { compress: true });

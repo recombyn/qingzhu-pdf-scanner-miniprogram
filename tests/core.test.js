@@ -397,7 +397,7 @@ test('scanned files in recent and file lists can be reopened in the editor', asy
     assert.equal(filesPage.data.fileMenuCanEdit, false);
 });
 
-test('scan projects persist with saveFile fallback and match cloud filenames by alias or category', async t => {
+test('scan projects persist originals and match cloud filenames by alias or category', async t => {
     const scanProjects = require('../utils/files/scan-projects');
     const fileEditor = require('../utils/files/file-editor');
     const orderApi = require('../utils/wallet/order-api');
@@ -410,7 +410,7 @@ test('scan projects persist with saveFile fallback and match cloud filenames by 
     };
     const storage = new Map();
     const saved = [];
-    let copyFail = true;
+    let copyFail = false;
     const app = { globalData: { pendingPages: [], pendingPdf: null } };
     let home, filesPage;
     const navigations = [];
@@ -456,11 +456,11 @@ test('scan projects persist with saveFile fallback and match cloud filenames by 
         docTitle: '本地扫描',
         fileId: 'local-file-1',
         aliases: ['云端扫描件.pdf', '本地扫描'],
-        pages: [{ path: 'wxfile://tmp_canvas.jpg', width: 800, height: 1200 }],
+        pages: [{ sourcePath: 'wxfile://tmp_canvas.jpg', processedPath: '', width: 800, height: 1200 }],
     });
     assert.ok(record);
-    assert.equal(saved.length, 1, 'copyFile 失败后应回退 saveFile');
-    assert.equal(saved[0][0], 'save');
+    assert.equal(saved.length, 1);
+    assert.equal(saved[0][0], 'copy');
     assert.equal(record.pages[0].path, 'wxfile://usr/qz-scan-project-' + record.updatedAt + '-0.jpg');
     assert.equal(scanProjects.findProject('本地扫描').name, '本地扫描.pdf');
     assert.equal(scanProjects.findProject('云端扫描件.PDF').name, '本地扫描.pdf');
