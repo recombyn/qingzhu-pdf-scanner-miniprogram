@@ -9,7 +9,10 @@
                     class="filter-tab {{activeType === item.key ? 'filter-tab-active' : ''}}"
                     data-type="{{item.key}}"
                     bindtap="onSelectType"
-                >{{item.label}}</view>
+                >
+                    <text>{{item.label}}</text>
+                    <view wx:if="{{activeType === item.key}}" class="filter-tab-line"></view>
+                </view>
             </view>
             <view
                 class="export-icon-btn {{exporting || loading ? 'export-btn-disabled' : ''}}"

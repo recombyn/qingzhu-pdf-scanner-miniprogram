@@ -117,24 +117,24 @@
     display: flex;
     align-items: center;
     gap: 16rpx;
+    border-bottom: 1rpx solid #EEF3F0;
 }
 
 .filter-bar {
     display: flex;
     flex: 1;
     min-width: 0;
-    gap: 12rpx;
 }
 
 .filter-tab {
     flex: 1;
-    height: 64rpx;
-    line-height: 64rpx;
-    border-radius: 999rpx;
-    background: #F3F5F4;
-    color: #617068;
-    font-size: 25rpx;
-    text-align: center;
+    height: 76rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    color: #8A948E;
+    font-size: 27rpx;
 }
 
 .export-icon-btn {
@@ -161,9 +161,18 @@
 }
 
 .filter-tab-active {
-    background: #49A373;
-    color: #FFFFFF;
+    color: #1B2520;
+    font-size: 31rpx;
     font-weight: 600;
+}
+
+.filter-tab-line {
+    position: absolute;
+    bottom: 0;
+    width: 48rpx;
+    height: 6rpx;
+    border-radius: 3rpx;
+    background: #1B2520;
 }
 
 .list-card {

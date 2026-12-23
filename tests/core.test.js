@@ -2013,6 +2013,18 @@ test('removing the last picked file keeps the page and warns to keep at least on
     }
 });
 
+test('ledger filter uses text tabs with an active underline instead of capsule pills', () => {
+    const styles = read('pages/ledger/ledger.wxss');
+    const markup = read('pages/ledger/ledger.wxml');
+    assert.match(markup, /wx:if="\{\{activeType === item\.key\}\}" class="filter-tab-line"/);
+    assert.match(styles, /\.filter-tab\s*\{[^}]*color:\s*#8A948E;/s);
+    assert.match(styles, /\.filter-tab-active\s*\{[^}]*color:\s*#1B2520;/s);
+    assert.match(styles, /\.filter-tab-active\s*\{[^}]*font-weight:\s*600;/s);
+    assert.match(styles, /\.filter-tab-line\s*\{[^}]*background:\s*#1B2520;/s);
+    assert.doesNotMatch(styles, /\.filter-tab\s*\{[^}]*border-radius:\s*999rpx/s);
+    assert.doesNotMatch(styles, /\.filter-tab-active\s*\{[^}]*background:/s);
+});
+
 test('PDF result download stores a local record and updates the result item', async t => {
     const pagePath = require.resolve('../pages/pdf/pdf');
     const originalModule = require.cache[pagePath];
