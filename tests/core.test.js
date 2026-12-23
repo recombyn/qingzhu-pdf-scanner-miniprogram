@@ -273,14 +273,12 @@ test('home recent-file menu previews and shares PDFs without opening the editor'
     const original = {
         Page: global.Page,
         wx: global.wx,
-        openPdfFile: fileEditor.openPdfFile,
     };
     const calls = [];
     let page;
     t.after(() => {
         global.Page = original.Page;
         global.wx = original.wx;
-        fileEditor.openPdfFile = original.openPdfFile;
         if (originalModule) require.cache[homePath] = originalModule;
         else delete require.cache[homePath];
     });
@@ -297,7 +295,6 @@ test('home recent-file menu previews and shares PDFs without opening the editor'
         },
         showToast(options) { calls.push(['toast', options.title]); },
     };
-    fileEditor.openPdfFile = async () => { throw new Error('share must not open the editor'); };
     delete require.cache[homePath];
     require(homePath);
     page.data = {
@@ -410,8 +407,9 @@ test('scan projects persist originals and match cloud filenames by alias or cate
     };
     const storage = new Map();
     const saved = [];
+    const toasts = [];
     let copyFail = false;
-    const app = { globalData: { pendingPages: [], pendingPdf: null } };
+    const app = { globalData: { pendingPages: [] } };
     let home, filesPage;
     const navigations = [];
     t.after(() => {
@@ -449,7 +447,7 @@ test('scan projects persist originals and match cloud filenames by alias or cate
         navigateTo(opts) { navigations.push(opts.url); },
         showLoading() {},
         hideLoading() {},
-        showToast() {},
+        showToast(opts) { toasts.push(opts.title); },
     };
 
     const record = await scanProjects.saveProject('本地扫描.pdf', {
@@ -486,7 +484,8 @@ test('scan projects persist originals and match cloud filenames by alias or cate
     assert.equal(home.data.recentFiles[0].canEdit, true);
     home.data.activeRecentFile = home.data.recentFiles[0];
     await home.onRecentActionEdit();
-    assert.match(navigations[0], /^\/pages\/editor\/editor\?mode=pdf/);
+    assert.equal(navigations.length, 0);
+    assert.deepEqual(toasts, ['该文档暂无可编辑原图，请重新扫描']);
 
     global.Page = definition => { filesPage = definition; };
     delete require.cache[require.resolve('../pages/files/files')];
@@ -500,8 +499,9 @@ test('scan projects persist originals and match cloud filenames by alias or cate
     filesPage.setData = patch => Object.assign(filesPage.data, patch);
     filesPage.onFileMenu({ currentTarget: { dataset: { fileId: 'cloud-file-9' } } });
     assert.equal(filesPage.data.fileMenuCanEdit, true);
-    assert.equal(await fileEditor.openScannedFile(filesPage.findFile('cloud-file-9')), true);
-    assert.match(navigations[1], /^\/pages\/editor\/editor\?mode=pdf/);
+    assert.equal(await fileEditor.openScannedFile(filesPage.findFile('cloud-file-9')), false);
+    assert.equal(navigations.length, 0);
+    assert.equal(toasts.length, 2);
 });
 
 test('home refresh dots stay inside the pulled header region', t => {
@@ -1035,7 +1035,8 @@ test('editor provides document preview, dark 8-handle crop editor, 5 filters and
     assert.doesNotMatch(markup, /<scroll-view class="preview-dock-scroll" scroll-x/);
     assert.match(styles, /\.main-dock-row \.dock-tool-item\s*\{[^}]*flex:\s*1;/s);
     assert.match(markup, /sheet-text/);
-    assert.match(markup, /external-pdf-card/);
+    assert.doesNotMatch(markup, /external-pdf-card|externalPdf/);
+    assert.doesNotMatch(script, /externalPdf/);
     assert.match(script, /computePlacedTextsBySheet/);
     assert.match(script, /addTextOverlay/);
     assert.doesNotMatch(markup, /collage-dock-bar|collage-dock-done/);
@@ -1510,8 +1511,10 @@ test('file cards open documents and share files from the more sheet using WeChat
         files.push({ id: 'file-' + (i + 1), filename: i + '.jpg', url: i + '.jpg', extension: 'jpg' });
     }
     await page.handleFile(files[6], true);
-    assert.match(calls[0][1], /^\/pages\/editor\/editor\?mode=pdf/);
-    assert.deepEqual(calls.slice(1), [['file', '扫描.pdf'], ['image', '6.jpg']]);
+    assert.deepEqual(calls.slice(0, 3), [
+        ['toast', '该文档暂无可编辑原图，请重新扫描'],
+        ['file', '扫描.pdf'], ['image', '6.jpg'],
+    ]);
 
     files.push({ id: 'zip', filename: '压缩包.zip', extension: 'zip', url: 'test.zip' });
     for (const fileId of ['file-1', 'file-7', 'zip']) {

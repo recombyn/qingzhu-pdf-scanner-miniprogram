@@ -204,31 +204,15 @@ Page({
         processingText: '图片正在处理...',
         pendingConvertActive: false,
         rewardMode: !config.FREE_ACCESS_MODE,
-        externalPdf: null,
     },
 
     async onLoad(options = {}) {
         this.updateNavMetrics();
         const singleScan = options.mode === 'scan';
         const projectMode = options.mode === 'project';
-        const pdfMode = options.mode === 'pdf';
         let docTitle = '';
         if (options.title) {
             try { docTitle = decodeURIComponent(options.title); } catch (error) { docTitle = options.title; }
-        }
-        if (pdfMode) {
-            const app = getApp();
-            const pdf = app && app.globalData && app.globalData.pendingPdf;
-            if (pdf) {
-                if (app.globalData) app.globalData.pendingPdf = null;
-                this.setData({
-                    externalPdf: pdf,
-                    editMode: false,
-                    singleScan: false,
-                    docTitle: docTitle || String(pdf.name || 'PDF 文档').replace(/\.pdf$/i, ''),
-                });
-                return;
-            }
         }
         const app = getApp();
         if (projectMode && app && app.globalData) {
@@ -285,7 +269,6 @@ Page({
             docTitle: state.docTitle || record.docTitle || fallbackTitle || this.data.docTitle,
             editMode: false,
             singleScan: false,
-            externalPdf: null,
             customStamps: stampStore.listStamps(),
             layoutMode: preset.key,
             layoutModeLabel: state.layoutModeLabel || preset.label,
@@ -355,7 +338,7 @@ Page({
     },
 
     scheduleProjectSave() {
-        if (this.unloaded || this.restoringProject || this.data.externalPdf) return;
+        if (this.unloaded || this.restoringProject) return;
         if (!this.data.pages || !this.data.pages.length) return;
         if (!(typeof wx !== 'undefined' && wx.env && wx.env.USER_DATA_PATH)) return;
         // 单张扫描首次进入编辑态时还没确认裁切，暂不落盘避免生成空白工程。
@@ -374,7 +357,7 @@ Page({
             clearTimeout(this.projectSaveTimer);
             this.projectSaveTimer = null;
         }
-        if (this.unloaded || this.restoringProject || this.data.externalPdf) return Promise.resolve(null);
+        if (this.unloaded || this.restoringProject) return Promise.resolve(null);
         if (!this.data.pages || !this.data.pages.length || (this.data.singleScan && this.newScan)) return Promise.resolve(null);
         return this.saveCurrentProject().catch(function (error) {
             console.warn('[editor] scan project save failed:', error && error.message);
@@ -384,7 +367,7 @@ Page({
 
     // 把当前原图、页面/拼页设置与标注按顺序写入本地扫描工程；导出 PDF 时把工程名同步成云端文件名。
     saveCurrentProject(nameOverride, extra) {
-        if (this.data.externalPdf || !this.data.pages || !this.data.pages.length) return Promise.resolve(null);
+        if (!this.data.pages || !this.data.pages.length) return Promise.resolve(null);
         const run = async () => {
             const name = String(nameOverride || this.projectKey || this.data.docTitle || '扫描文档').trim();
             if (!name) return null;
@@ -1670,48 +1653,7 @@ Page({
     },
 
     onPreviewFullPdf() {
-        const external = this.data.externalPdf;
-        if (external && external.path) {
-            wx.openDocument({
-                filePath: external.path,
-                fileType: 'pdf',
-                showMenu: true,
-                fail() { wx.showToast({ title: '无法打开 PDF 预览', icon: 'none' }); },
-            });
-            return;
-        }
         this.onSelectPreviewMode({ currentTarget: { dataset: { mode: 'wechat' } } });
-    },
-
-    onOpenExternalConvert() {
-        const external = this.data.externalPdf;
-        if (!external || !external.path) return;
-        const items = [
-            { key: 'pdf-word', label: 'PDF 转 Word' },
-            { key: 'pdf-excel', label: 'PDF 转 Excel' },
-            { key: 'compress', label: 'PDF 压缩' },
-            { key: 'watermark', label: '添加水印' },
-            { key: 'pdf-encrypt', label: 'PDF 加密' },
-        ];
-        wx.showActionSheet({
-            itemList: items.map(function (item) { return item.label; }),
-            success: ({ tapIndex }) => {
-                const target = items[tapIndex];
-                if (!target) return;
-                const app = typeof getApp === 'function' ? getApp() : null;
-                if (app && app.globalData) {
-                    app.globalData.pendingPdfFile = {
-                        name: external.name || (this.data.docTitle + '.pdf'),
-                        path: external.path,
-                        size: Number(external.size || 0),
-                    };
-                }
-                wx.navigateTo({
-                    url: '/pages/pdf/pdf?mode=' + target.key + '&prefilled=1',
-                    fail() { wx.showToast({ title: '无法打开转换页面', icon: 'none' }); },
-                });
-            },
-        });
     },
 
     invokeShareFile(filePath, fileName) {
@@ -1725,12 +1667,6 @@ Page({
                 if (title) wx.showToast({ title, icon: 'none' });
             },
         });
-    },
-
-    onShareExternalPdf() {
-        const external = this.data.externalPdf;
-        if (!external || !external.path) return;
-        this.invokeShareFile(external.path, external.name || (this.data.docTitle + '.pdf'));
     },
 
     onExportSheetAction(event) {
@@ -2115,7 +2051,7 @@ Page({
     },
 
     onOpenTextEditMode() {
-        if (this.data.processing || this.data.externalPdf) return;
+        if (this.data.processing) return;
         this.setData({
             textEditMode: true,
             textOptionType: '',

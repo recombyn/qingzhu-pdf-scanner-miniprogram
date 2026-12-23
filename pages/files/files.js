@@ -398,7 +398,7 @@ Page({
         if (!share && ext === 'pdf') {
             this.setData({ busy: true });
             try {
-                await fileEditor.openPdfFile(Object.assign({}, file, {
+                await fileEditor.openScannedFile(Object.assign({}, file, {
                     localPath: file.localPath || file.filePath || '',
                 }));
             } finally {

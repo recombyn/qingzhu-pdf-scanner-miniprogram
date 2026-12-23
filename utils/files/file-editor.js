@@ -58,48 +58,8 @@ async function openScannedFile(file) {
         if (!path) return false;
         return openProject([path], filename.replace(/\.[a-z0-9]+$/i, '') || '扫描图片', null);
     }
-    // 旧扫描件没有留存原图工程时，至少允许在编辑器中打开 PDF 继续查看/导出，而不是把入口点死。
-    if (extension === 'pdf' && (scanProjects.isScanCategory(file.category) || file.url || file.localPath)) {
-        return openPdfFile(file);
-    }
-    wx.showToast({ title: '该扫描文档暂无可编辑的原图，请重新扫描', icon: 'none' });
+    wx.showToast({ title: '该文档暂无可编辑原图，请重新扫描', icon: 'none' });
     return false;
 }
 
-async function openPdfFile(file) {
-    if (!file) return false;
-    const filename = String(file.filename || file.name || '');
-    const project = findProjectForFile(file, filename);
-    if (project && Array.isArray(project.pages) && project.pages.length) {
-        return openProjectRecord(project, filename);
-    }
-    let path = file.localPath || '';
-    if (!path && file.url) {
-        wx.showLoading({ title: '正在打开 PDF', mask: true });
-        try {
-            path = await orderApi.downloadFile(file.url, filename || 'document.pdf');
-        } catch (error) {
-            wx.hideLoading();
-            wx.showToast({ title: error.message || '文件下载失败', icon: 'none' });
-            return false;
-        }
-        wx.hideLoading();
-    }
-    if (!path) return false;
-    const app = appInstance();
-    if (!app || !app.globalData) return false;
-    app.globalData.pendingScanProject = null;
-    app.globalData.pendingPdf = {
-        name: filename || '文档.pdf',
-        path,
-        size: Number(file.size || 0),
-    };
-    const title = (filename || 'PDF 文档').replace(/\.pdf$/i, '');
-    wx.navigateTo({
-        url: '/pages/editor/editor?mode=pdf&title=' + encodeURIComponent(title),
-        fail() { wx.showToast({ title: '无法打开编辑器', icon: 'none' }); },
-    });
-    return true;
-}
-
-module.exports = { openScannedFile, openPdfFile };
+module.exports = { openScannedFile };

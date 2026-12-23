@@ -41,18 +41,8 @@
             </view>
         </view>
 
-        <!-- 外部 PDF 工作区 -->
-        <view wx:if="{{externalPdf}}" class="external-pdf-stage">
-            <view class="external-pdf-card">
-                <image class="external-pdf-icon" src="/assets/icons/doc-pdf.svg" mode="aspectFit"></image>
-                <text class="external-pdf-name">{{externalPdf.name || docTitle}}</text>
-                <text class="external-pdf-desc">PDF 文档</text>
-                <button class="external-pdf-preview" bindtap="onPreviewFullPdf">微信预览 PDF</button>
-            </view>
-        </view>
-
         <!-- 普通预览 -->
-        <scroll-view wx:elif="{{previewMode === 'single'}}" class="preview-stage" scroll-y
+        <scroll-view wx:if="{{previewMode === 'single'}}" class="preview-stage" scroll-y
             scroll-into-view="{{scrollTarget}}" scroll-top="{{dragScrollTop}}" bindscroll="onPaperScroll">
             <view class="paper-list {{collageSheetVisible ? 'paper-list-collage' : ''}}">
                 <view
@@ -209,7 +199,7 @@
                 </view>
             </scroll-view>
         </view>
-        <view wx:if="{{!marginOpen && !externalPdf && textEditMode}}" class="preview-dock-bar text-edit-dock">
+        <view wx:if="{{!marginOpen && textEditMode}}" class="preview-dock-bar text-edit-dock">
             <view class="text-edit-scroll-wrap">
                 <scroll-view class="preview-dock-scroll text-edit-scroll" scroll-x enhanced show-scrollbar="{{false}}">
                     <view class="preview-dock-row text-edit-row">
@@ -245,7 +235,7 @@
                 <view class="save-check-glyph"></view>
             </view>
         </view>
-        <view wx:elif="{{!marginOpen && !externalPdf}}" class="preview-dock-bar">
+        <view wx:elif="{{!marginOpen}}" class="preview-dock-bar">
             <view class="preview-dock-row main-dock-row">
                 <view class="dock-tool-item" bindtap="onAddPages" hover-class="icon-hover">
                         <image class="dock-tool-icon dock-icon-add" src="/assets/icons/editor-add-page.svg" mode="aspectFit"></image>
@@ -270,22 +260,6 @@
                     <view class="dock-tool-item {{moreSheetVisible ? 'dock-tool-active' : ''}}" bindtap="onOpenMoreSheet" hover-class="icon-hover">
                         <image class="dock-tool-icon dock-icon-more" src="/assets/icons/editor-more.svg" mode="aspectFit"></image>
                         <text class="dock-tool-label">更多</text>
-                </view>
-            </view>
-        </view>
-        <view wx:elif="{{!marginOpen && externalPdf}}" class="preview-dock-bar">
-            <view class="preview-dock-row external-pdf-dock">
-                <view class="dock-tool-item" bindtap="onPreviewFullPdf" hover-class="icon-hover">
-                    <image class="dock-tool-icon" src="/assets/icons/editor-preview.svg" mode="aspectFit"></image>
-                    <text class="dock-tool-label">微信预览</text>
-                </view>
-                <view class="dock-tool-item" bindtap="onOpenExternalConvert" hover-class="icon-hover">
-                    <image class="dock-tool-icon" src="/assets/icons/edit-word.svg" mode="aspectFit"></image>
-                    <text class="dock-tool-label">PDF转换</text>
-                </view>
-                <view class="dock-tool-item" bindtap="onShareExternalPdf" hover-class="icon-hover">
-                    <image class="dock-tool-icon" src="/assets/icons/editor-share.svg" mode="aspectFit"></image>
-                    <text class="dock-tool-label">分享</text>
                 </view>
             </view>
         </view>

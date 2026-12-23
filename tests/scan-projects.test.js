@@ -5,7 +5,7 @@ function setupFiles(t) {
     const storage = new Map();
     const copied = [];
     const removed = [];
-    const app = { globalData: { pendingPages: [], pendingPdf: null, pendingScanProject: null } };
+    const app = { globalData: { pendingPages: [], pendingScanProject: null } };
     const navigations = [];
     const previous = { wx: global.wx, getApp: global.getApp };
     global.getApp = () => app;
