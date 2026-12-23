@@ -1,9 +1,11 @@
 @import "./skeleton.wxss";
 
 .ledger-page {
-    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
     box-sizing: border-box;
-    padding: 24rpx 24rpx calc(40rpx + env(safe-area-inset-bottom));
+    padding: 24rpx 24rpx 0;
     background: #FFFFFF;
 }
 
@@ -114,10 +116,18 @@
 }
 
 .ledger-toolbar {
+    flex: none;
     display: flex;
     align-items: center;
     gap: 16rpx;
     border-bottom: 1rpx solid #EEF3F0;
+}
+
+.ledger-scroll {
+    flex: 1;
+    min-height: 0;
+    padding-bottom: calc(40rpx + env(safe-area-inset-bottom));
+    box-sizing: border-box;
 }
 
 .filter-bar {
@@ -201,13 +211,11 @@
     border-bottom: 0;
 }
 
-.ledger-loading,
-.ledger-loading .list-card {
+.ledger-loading .ledger-scroll {
     display: flex;
     flex-direction: column;
 }
 
-.ledger-loading .list-card,
 .ledger-loading .ledger-list,
 .ledger-loading .ledger-row {
     flex: 1;

@@ -1,29 +1,29 @@
 <import src="./skeleton.wxml"/>
 <view class="ledger-page {{loading ? 'ledger-loading' : ''}}">
-    <view class="list-card">
-        <view class="ledger-toolbar">
-            <view class="filter-bar">
-                <view
-                    wx:for="{{filterTabs}}"
-                    wx:key="key"
-                    class="filter-tab {{activeType === item.key ? 'filter-tab-active' : ''}}"
-                    data-type="{{item.key}}"
-                    bindtap="onSelectType"
-                >
-                    <text>{{item.label}}</text>
-                    <view wx:if="{{activeType === item.key}}" class="filter-tab-line"></view>
-                </view>
-            </view>
+    <view class="ledger-toolbar">
+        <view class="filter-bar">
             <view
-                class="export-icon-btn {{exporting || loading ? 'export-btn-disabled' : ''}}"
-                bindtap="onExportPdf"
-                hover-class="export-icon-hover"
-                aria-label="导出 PDF"
+                wx:for="{{filterTabs}}"
+                wx:key="key"
+                class="filter-tab {{activeType === item.key ? 'filter-tab-active' : ''}}"
+                data-type="{{item.key}}"
+                bindtap="onSelectType"
             >
-                <image class="export-icon-img" src="/assets/icons/ledger-export-pdf.svg" mode="aspectFit"></image>
+                <text>{{item.label}}</text>
+                <view wx:if="{{activeType === item.key}}" class="filter-tab-line"></view>
             </view>
         </view>
+        <view
+            class="export-icon-btn {{exporting || loading ? 'export-btn-disabled' : ''}}"
+            bindtap="onExportPdf"
+            hover-class="export-icon-hover"
+            aria-label="导出 PDF"
+        >
+            <image class="export-icon-img" src="/assets/icons/ledger-export-pdf.svg" mode="aspectFit"></image>
+        </view>
+    </view>
 
+    <scroll-view class="ledger-scroll" scroll-y="{{!exporting}}" bindscrolltolower="onReachBottom">
         <template wx:if="{{loading}}" is="ledgerSkeleton" data="{{rows: skeletonRows, widths: [82, 64, 90, 56, 72, 68], showBalance: true}}"/>
         <view wx:elif="{{items.length}}" class="ledger-list">
             <view class="ledger-row" wx:for="{{items}}" wx:key="id">
@@ -49,12 +49,11 @@
             <text class="list-status-title">{{activeType === 'all' ? '暂无星币明细' : '暂无符合条件的星币明细'}}</text>
         </view>
         <template wx:if="{{loadingMore && !loading}}" is="ledgerSkeleton" data="{{widths: [76, 58], showBalance: true}}"/>
-    </view>
-
-    <view wx:if="{{items.length && !loading && !loadingMore}}" class="load-footer">
-        <text wx:if="{{hasMore}}">上拉加载更多</text>
-        <text wx:else>已显示全部 {{total}} 条记录</text>
-    </view>
+        <view wx:if="{{items.length && !loading && !loadingMore}}" class="load-footer">
+            <text wx:if="{{hasMore}}">上拉加载更多</text>
+            <text wx:else>已显示全部 {{total}} 条记录</text>
+        </view>
+    </scroll-view>
 
     <canvas
         type="2d"

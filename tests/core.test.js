@@ -2023,6 +2023,11 @@ test('removing the last picked file keeps the page and warns to keep at least on
 test('ledger filter uses text tabs with an active underline instead of capsule pills', () => {
     const styles = read('pages/ledger/ledger.wxss');
     const markup = read('pages/ledger/ledger.wxml');
+    // 工具栏固定在滚动区之外，列表内容放在 scroll-view 内滚动。
+    assert.match(markup, /<view class="ledger-toolbar">/);
+    assert.match(markup, /<scroll-view class="ledger-scroll" scroll-y="\{\{!exporting\}\}" bindscrolltolower="onReachBottom">/);
+    assert.match(styles, /\.ledger-page\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*height:\s*100vh;/s);
+    assert.match(styles, /\.ledger-scroll\s*\{[^}]*flex:\s*1;[^}]*min-height:\s*0;/s);
     assert.match(markup, /wx:if="\{\{activeType === item\.key\}\}" class="filter-tab-line"/);
     assert.match(styles, /\.filter-tab\s*\{[^}]*color:\s*#8A948E;/s);
     assert.match(styles, /\.filter-tab-active\s*\{[^}]*color:\s*#1B2520;/s);
