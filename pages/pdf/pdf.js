@@ -252,9 +252,9 @@ Page({
 
     onRemoveFile(event) {
         const id = event.currentTarget.dataset.id;
-        this.setData({
-            files: this.data.files.filter(function (file) { return file.id !== id; }),
-        });
+        const files = this.data.files.filter(function (file) { return file.id !== id; });
+        if (!files.length) return this.closePage();
+        this.setData({ files });
     },
 
     onMoveFile(event) {
@@ -269,8 +269,13 @@ Page({
         this.setData({ files });
     },
 
+    // 关闭按钮直接退出当前工具页，回到来源选择页，不再停留在空上传区。
+    closePage() {
+        wx.navigateBack();
+    },
+
     onClearSelectedFile() {
-        this.setData({ selectedFile: null });
+        this.closePage();
     },
 
     // 底部「更多」打开当前结果文件的补充操作面板。

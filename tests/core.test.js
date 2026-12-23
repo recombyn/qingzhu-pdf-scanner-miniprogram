@@ -1973,6 +1973,35 @@ test('conversion failure uses the same status card with a matching failure icon'
     assert.doesNotMatch(failed, /#45BF8D|#16806B/);
 });
 
+test('closing the picked file exits the PDF tool page instead of showing the upload zone', () => {
+    const pagePath = require.resolve('../pages/pdf/pdf');
+    const originalModule = require.cache[pagePath];
+    const original = { wx: global.wx, Page: global.Page };
+    let page;
+    const backs = [];
+    global.wx = { navigateBack() { backs.push(true); } };
+    global.Page = definition => { page = definition; };
+    delete require.cache[pagePath];
+    require(pagePath);
+    try {
+        page.data = { files: [{ id: 'a' }, { id: 'b' }], selectedFile: { id: 'a' } };
+        page.setData = patch => Object.assign(page.data, patch);
+        page.onRemoveFile({ currentTarget: { dataset: { id: 'a' } } });
+        assert.equal(backs.length, 0);
+        assert.deepEqual(page.data.files, [{ id: 'b' }]);
+        page.onRemoveFile({ currentTarget: { dataset: { id: 'b' } } });
+        assert.equal(backs.length, 1);
+        page.onClearSelectedFile();
+        assert.equal(backs.length, 2);
+        assert.deepEqual(page.data.selectedFile, { id: 'a' });
+    } finally {
+        global.wx = original.wx;
+        global.Page = original.Page;
+        if (originalModule) require.cache[pagePath] = originalModule;
+        else delete require.cache[pagePath];
+    }
+});
+
 test('PDF result download stores a local record and updates the result item', async t => {
     const pagePath = require.resolve('../pages/pdf/pdf');
     const originalModule = require.cache[pagePath];
