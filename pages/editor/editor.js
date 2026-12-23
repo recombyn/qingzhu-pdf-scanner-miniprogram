@@ -230,7 +230,16 @@ Page({
                 return;
             }
         }
-        const paths = (getApp().globalData.pendingPages || []).slice(0, config.MAX_SCAN_PAGES);
+        const app = getApp();
+        if (projectMode && app && app.globalData) {
+            const pendingProject = app.globalData.pendingScanProject;
+            app.globalData.pendingScanProject = null;
+            if (pendingProject && Array.isArray(pendingProject.pages) && pendingProject.pages.length) {
+                this.restoreProject(pendingProject);
+                return;
+            }
+        }
+        const paths = ((app && app.globalData && app.globalData.pendingPages) || []).slice(0, config.MAX_SCAN_PAGES);
         this.setData({
             singleScan,
             customStamps: stampStore.listStamps(),
@@ -238,6 +247,174 @@ Page({
             ...(docTitle ? { docTitle } : {}),
         });
         if (!await this.appendImages(paths) && !this.unloaded) this.onNavigateBack();
+    },
+
+    // 从文件列表/首页重新打开扫描工程时，恢复原图、页面尺寸、拼页与标注。
+    restoreProject(record) {
+        this.restoringProject = true;
+        const stamp = Date.now();
+        const sourcePages = Array.isArray(record.pages) ? record.pages : [];
+        const pages = sourcePages.map(function (page, index) {
+            const hasSourceKey = Object.prototype.hasOwnProperty.call(page, 'sourcePath');
+            const sourcePath = page.sourcePath || page.path || '';
+            const processedPath = hasSourceKey ? (page.processedPath || '') : (page.path || '');
+            return {
+                id: 'page-' + stamp + '-' + index,
+                width: Number(page.width) || 0,
+                height: Number(page.height) || 0,
+                sourcePath,
+                processedPath,
+                processedWidth: Number(page.processedWidth) || 0,
+                processedHeight: Number(page.processedHeight) || 0,
+                filter: hasSourceKey ? (page.filter || 'enhance') : 'original',
+                rotation: Number(page.rotation) || 0,
+                corners: page.corners || null,
+                detectedCorners: page.detectedCorners || null,
+                margins: page.margins || undefined,
+                canvasBox: page.canvasBox || null,
+                sheetGroup: page.sheetGroup || '',
+                sheetRatio: page.sheetRatio == null ? undefined : page.sheetRatio,
+                isBlank: !!page.isBlank,
+            };
+        }).filter(function (page) { return page.isBlank || page.sourcePath; });
+        const state = record.state || {};
+        const preset = scanPages.resolveLayoutMode(state.layoutMode || 'source');
+        const fallbackTitle = String(record.name || '').replace(/\.[a-z0-9]+$/i, '');
+        this.projectKey = record.name || '';
+        this.projectAliases = Array.isArray(record.aliases) ? record.aliases.slice() : [];
+        this.projectFileId = record.fileId || '';
+        this.newScan = false;
+        this.setData({
+            docTitle: state.docTitle || record.docTitle || fallbackTitle || this.data.docTitle,
+            editMode: false,
+            singleScan: false,
+            externalPdf: null,
+            customStamps: stampStore.listStamps(),
+            layoutMode: preset.key,
+            layoutModeLabel: state.layoutModeLabel || preset.label,
+            layoutSizeLabel: state.layoutSizeLabel || state.layoutModeLabel || preset.label,
+            paperSize: state.paperSize || '',
+            paperSizeLabel: state.paperSizeLabel || (state.paperSize ? String(state.paperSize).toUpperCase() : '原图'),
+            isCollageActive: !!state.isCollageActive,
+            collageActiveLabel: state.collageActiveLabel || '',
+            combine: state.combine == null ? !!preset.combine : !!state.combine,
+            placedStamps: Array.isArray(state.placedStamps) ? state.placedStamps : [],
+            crossPageStamp: state.crossPageStamp || null,
+            placedTexts: Array.isArray(state.placedTexts) ? state.placedTexts : [],
+            textEditMode: false,
+            previewMode: state.previewMode === 'grid' ? 'grid' : 'single',
+        }, () => {
+            this.restoringProject = false;
+            if (!pages.length || this.unloaded) {
+                this.onNavigateBack();
+                return;
+            }
+            this.syncPages(pages, 0);
+            this.focusSheet();
+        });
+    },
+
+    projectPagesSnapshot() {
+        return (this.data.pages || []).map(function (page) {
+            return {
+                sourcePath: page.sourcePath || page.processedPath || '',
+                processedPath: page.processedPath || '',
+                path: page.processedPath || page.sourcePath || '',
+                width: page.width,
+                height: page.height,
+                processedWidth: page.processedWidth,
+                processedHeight: page.processedHeight,
+                filter: page.filter || 'enhance',
+                rotation: page.rotation || 0,
+                corners: page.corners || null,
+                detectedCorners: page.detectedCorners || null,
+                margins: page.margins || null,
+                canvasBox: page.canvasBox || null,
+                sheetGroup: page.sheetGroup || '',
+                sheetRatio: page.sheetRatio == null ? null : page.sheetRatio,
+                isBlank: !!page.isBlank,
+            };
+        }).filter(function (page) { return page.isBlank || page.sourcePath; });
+    },
+
+    projectStateSnapshot() {
+        const data = this.data;
+        return {
+            version: 2,
+            docTitle: data.docTitle,
+            layoutMode: data.layoutMode,
+            layoutModeLabel: data.layoutModeLabel,
+            layoutSizeLabel: data.layoutSizeLabel,
+            paperSize: data.paperSize,
+            paperSizeLabel: data.paperSizeLabel,
+            isCollageActive: !!data.isCollageActive,
+            collageActiveLabel: data.collageActiveLabel,
+            combine: !!data.combine,
+            previewMode: data.previewMode === 'grid' ? 'grid' : 'single',
+            placedStamps: data.placedStamps || [],
+            crossPageStamp: data.crossPageStamp || null,
+            placedTexts: data.placedTexts || [],
+        };
+    },
+
+    scheduleProjectSave() {
+        if (this.unloaded || this.restoringProject || this.data.externalPdf) return;
+        if (!this.data.pages || !this.data.pages.length) return;
+        if (!(typeof wx !== 'undefined' && wx.env && wx.env.USER_DATA_PATH)) return;
+        // 单张扫描首次进入编辑态时还没确认裁切，暂不落盘避免生成空白工程。
+        if (this.data.singleScan && this.newScan) return;
+        if (this.projectSaveTimer) clearTimeout(this.projectSaveTimer);
+        this.projectSaveTimer = setTimeout(() => {
+            this.projectSaveTimer = null;
+            this.saveCurrentProject().catch(function (error) {
+                console.warn('[editor] scan project save failed:', error && error.message);
+            });
+        }, 400);
+    },
+
+    flushProjectSave() {
+        if (this.projectSaveTimer) {
+            clearTimeout(this.projectSaveTimer);
+            this.projectSaveTimer = null;
+        }
+        if (this.unloaded || this.restoringProject || this.data.externalPdf) return Promise.resolve(null);
+        if (!this.data.pages || !this.data.pages.length || (this.data.singleScan && this.newScan)) return Promise.resolve(null);
+        return this.saveCurrentProject().catch(function (error) {
+            console.warn('[editor] scan project save failed:', error && error.message);
+            return null;
+        });
+    },
+
+    // 把当前原图、页面/拼页设置与标注按顺序写入本地扫描工程；导出 PDF 时把工程名同步成云端文件名。
+    saveCurrentProject(nameOverride, extra) {
+        if (this.data.externalPdf || !this.data.pages || !this.data.pages.length) return Promise.resolve(null);
+        const run = async () => {
+            const name = String(nameOverride || this.projectKey || this.data.docTitle || '扫描文档').trim();
+            if (!name) return null;
+            const options = extra || {};
+            const aliases = (this.projectAliases || []).concat(Array.isArray(options.aliases) ? options.aliases : []);
+            const info = {
+                docTitle: this.data.docTitle,
+                fileId: options.fileId || this.projectFileId || '',
+                aliases,
+                previousName: this.projectKey && this.projectKey !== name ? this.projectKey : '',
+                pages: this.projectPagesSnapshot(),
+                state: this.projectStateSnapshot(),
+            };
+            const saved = await scanProjects.saveProject(name, info);
+            if (saved) {
+                this.projectKey = saved.name;
+                this.projectAliases = Array.isArray(saved.aliases) ? saved.aliases.slice() : aliases;
+                this.projectFileId = saved.fileId || info.fileId;
+            } else if (options.fileId) {
+                this.projectFileId = options.fileId;
+            }
+            return saved;
+        };
+        const previous = this.projectSaveChain || Promise.resolve();
+        const next = previous.catch(function () {}).then(run);
+        this.projectSaveChain = next.catch(function () {});
+        return next;
     },
 
     async appendImages(paths) {
@@ -361,6 +538,7 @@ Page({
             placedTextsBySheet,
             ...patch,
         });
+        if (!this.restoringProject) this.scheduleProjectSave();
     },
 
     onNavigateBack() {
@@ -382,9 +560,11 @@ Page({
             content: this.data.docTitle,
             success: (result) => {
                 if (!result.confirm) return;
-                const next = String(result.content || '').trim();
-                if (next) this.setData({ docTitle: next.slice(0, 40) });
-            },
+            const next = String(result.content || '').trim();
+            if (next) {
+                this.setData({ docTitle: next.slice(0, 40) }, () => this.scheduleProjectSave());
+            }
+        },
         });
     },
 
@@ -1343,12 +1523,18 @@ Page({
     onHide() {
         if (this.objectDrag) this.onObjectCancel();
         this.onCancelEyedropper();
+        this.flushProjectSave();
     },
 
     onUnload() {
         clearInterval(this.edgeTimer);
         this.objectDrag = null;
         this.submitPendingCloudConversion();
+        if (this.projectSaveTimer) {
+            clearTimeout(this.projectSaveTimer);
+            this.projectSaveTimer = null;
+            this.saveCurrentProject().catch(function () {});
+        }
         this.unloaded = true;
         this.cancelRequested = true;
         this.stopProgressTimer();
@@ -1420,14 +1606,15 @@ Page({
         // 云端订单文件名可能与本地生成名不同，保存多个别名以便列表精确识别可编辑工程。
         const aliases = [baseName, baseName + '.pdf', first.name, localRecord && localRecord.name]
             .filter(Boolean);
-        const savedProject = await scanProjects.saveProject(first.name, {
-            docTitle: this.data.docTitle,
+        // 工程保存原图、拼页/页面尺寸与签章标注，后续从文件列表打开可继续编辑而不是只看到 PDF 预览卡片。
+        const savedProject = await this.saveCurrentProject(first.name, {
             fileId: localRecord && localRecord.id || '',
             aliases,
-            pages: projectPages,
         });
         if (!savedProject) {
             console.error('[scan-projects] 扫描原图工程保存失败，文件可能无法再次编辑:', first.name);
+        } else {
+            this.projectFileId = localRecord && localRecord.id || this.projectFileId || '';
         }
         this.setData({ processingPercent: 100 });
         this.stopProcessing();
@@ -1827,6 +2014,7 @@ Page({
                 currentIndex: first,
                 currentPage: this.data.pages[first],
             });
+            this.scheduleProjectSave();
             return;
         }
         if (drag.uid) {
@@ -1837,6 +2025,7 @@ Page({
             const first = this.data.sheets[drag.target].first;
             this.setData({ ...patch, placedStamps, crossPageStamp, placedStampsBySheet, sheetIndex: drag.target,
                 currentIndex: first, currentPage: this.data.pages[first] });
+            this.scheduleProjectSave();
             return;
         }
         let pages = this.data.pages.slice();
@@ -1957,6 +2146,7 @@ Page({
             eyedropperTarget: '',
             eyedropperSampling: false,
         });
+        this.scheduleProjectSave();
     },
 
     onAddText() {
@@ -2022,6 +2212,7 @@ Page({
             selectedStampUid: '',
             selectedCanvasItem: -1,
         });
+        this.scheduleProjectSave();
     },
 
     applyTextStyleToSelected(patch) {
@@ -2033,6 +2224,7 @@ Page({
             placedTexts,
             placedTextsBySheet: this.computePlacedTextsBySheet(this.data.sheets, placedTexts),
         });
+        this.scheduleProjectSave();
     },
 
     onTextFontTap() {
@@ -2208,6 +2400,7 @@ Page({
             placedTextsBySheet: this.computePlacedTextsBySheet(this.data.sheets, placedTexts),
             selectedTextUid: '',
         });
+        this.scheduleProjectSave();
     },
 
     onSelectText(event) {
@@ -2322,6 +2515,7 @@ Page({
             selectedCanvasItem: -1,
             stampSheetVisible: false,
         });
+        this.scheduleProjectSave();
     },
 
     onPlaceCrossPageStamp(event) {
@@ -2335,12 +2529,14 @@ Page({
             placedStampsBySheet,
             stampSheetVisible: false,
         });
+        this.scheduleProjectSave();
         wx.showToast({ title: '已为全部 ' + this.data.sheets.length + ' 页加盖骑缝章', icon: 'none' });
     },
 
     onClearCrossPageStamp() {
         const placedStampsBySheet = this.computePlacedStampsBySheet(this.data.sheets, this.data.placedStamps, null);
         this.setData({ crossPageStamp: null, placedStampsBySheet });
+        this.scheduleProjectSave();
     },
 
     onSelectStamp(event) {
@@ -2361,6 +2557,7 @@ Page({
         const nextPlaced = this.data.placedStamps.filter(s => s.uid !== uid);
         const placedStampsBySheet = this.computePlacedStampsBySheet(this.data.sheets, nextPlaced, this.data.crossPageStamp);
         this.setData({ placedStamps: nextPlaced, placedStampsBySheet, selectedStampUid: '' });
+        this.scheduleProjectSave();
     },
 
 

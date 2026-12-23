@@ -6,10 +6,11 @@ function appInstance() {
     return typeof getApp === 'function' ? getApp() : null;
 }
 
-function openProject(paths, title) {
+function openProject(paths, title, project) {
     const app = appInstance();
     if (!app || !app.globalData || !paths.length) return false;
     app.globalData.pendingPages = paths;
+    app.globalData.pendingScanProject = project || null;
     wx.navigateTo({
         url: '/pages/editor/editor?mode=project&title=' + encodeURIComponent(title || '扫描文档'),
         fail() { wx.showToast({ title: '无法打开编辑器', icon: 'none' }); },
@@ -19,8 +20,18 @@ function openProject(paths, title) {
 
 function findProjectForFile(file, filename) {
     return scanProjects.findProject(filename)
+        || (file && file.id ? scanProjects.findProject(file.id) : null)
         || (file && file.fileId ? scanProjects.findProject(file.fileId) : null)
         || (file && file.orderId ? scanProjects.findProject(file.orderId) : null);
+}
+
+function openProjectRecord(project, filename) {
+    const paths = (project.pages || [])
+        .map(function (page) { return page && (page.sourcePath || page.path); })
+        .filter(Boolean);
+    if (!paths.length) return false;
+    const title = project.docTitle || String(filename || project.name || '扫描文档').replace(/\.[a-z0-9]+$/i, '');
+    return openProject(paths, title, project);
 }
 
 async function openScannedFile(file) {
@@ -28,8 +39,7 @@ async function openScannedFile(file) {
     const filename = String(file.filename || file.name || '');
     const project = findProjectForFile(file, filename);
     if (project && Array.isArray(project.pages) && project.pages.length) {
-        const title = project.docTitle || filename.replace(/\.[a-z0-9]+$/i, '');
-        return openProject(project.pages.map(function (page) { return page.path; }), title);
+        return openProjectRecord(project, filename);
     }
     const extension = fileFilter.getExtension(filename, file.extension || '');
     if (fileFilter.IMAGE_EXTENSIONS.includes(extension)) {
@@ -46,7 +56,7 @@ async function openScannedFile(file) {
             wx.hideLoading();
         }
         if (!path) return false;
-        return openProject([path], filename.replace(/\.[a-z0-9]+$/i, '') || '扫描图片');
+        return openProject([path], filename.replace(/\.[a-z0-9]+$/i, '') || '扫描图片', null);
     }
     // 旧扫描件没有留存原图工程时，至少允许在编辑器中打开 PDF 继续查看/导出，而不是把入口点死。
     if (extension === 'pdf' && (scanProjects.isScanCategory(file.category) || file.url || file.localPath)) {
@@ -61,8 +71,7 @@ async function openPdfFile(file) {
     const filename = String(file.filename || file.name || '');
     const project = findProjectForFile(file, filename);
     if (project && Array.isArray(project.pages) && project.pages.length) {
-        const title = project.docTitle || filename.replace(/\.[a-z0-9]+$/i, '');
-        return openProject(project.pages.map(function (page) { return page.path; }), title);
+        return openProjectRecord(project, filename);
     }
     let path = file.localPath || '';
     if (!path && file.url) {
@@ -79,6 +88,7 @@ async function openPdfFile(file) {
     if (!path) return false;
     const app = appInstance();
     if (!app || !app.globalData) return false;
+    app.globalData.pendingScanProject = null;
     app.globalData.pendingPdf = {
         name: filename || '文档.pdf',
         path,

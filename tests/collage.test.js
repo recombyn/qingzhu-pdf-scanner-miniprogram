@@ -314,5 +314,13 @@ test('every generated scan PDF keeps an editable project', async t => {
     assert.equal(saved.length, 1);
     assert.equal(saved[0][0], '扫描件.pdf');
     assert.equal(saved[0][1].docTitle, '扫描件');
-    assert.deepEqual(saved[0][1].pages, [{ path: 'page.jpg', width: 800, height: 1200 }]);
+    // 工程保存的是可继续编辑的原图与版式/标注状态，而不是压平后的导出页。
+    const pages = saved[0][1].pages;
+    assert.equal(pages.length, editor.data.pages.length);
+    assert.equal(pages[0].sourcePath, 'a.jpg');
+    assert.equal(pages[1].sourcePath, 'b.jpg');
+    assert.equal(pages[2].isBlank, true);
+    assert.equal(saved[0][1].state.layoutMode, 'id-card');
+    assert.ok(Array.isArray(saved[0][1].state.placedStamps));
+    assert.ok(Array.isArray(saved[0][1].state.placedTexts));
 });
