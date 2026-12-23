@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 320" width="360" height="320">
+  <defs>
+    <linearGradient id="card" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#E6F5EC"/>
+    </linearGradient>
+    <linearGradient id="coin" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#FFE08A"/>
+      <stop offset="0.45" stop-color="#FBB034"/>
+      <stop offset="1" stop-color="#E78309"/>
+    </linearGradient>
+    <linearGradient id="coinFace" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFD164"/>
+      <stop offset="1" stop-color="#F09A18"/>
+    </linearGradient>
+    <linearGradient id="coinSmall" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFE9A8"/>
+      <stop offset="1" stop-color="#F5AE2C"/>
+    </linearGradient>
+  </defs>
+
+  <ellipse cx="182" cy="258" rx="96" ry="17" fill="#BFE3D0" opacity="0.55"/>
+
+  <g transform="rotate(-8 180 160)">
+    <rect x="66" y="72" width="220" height="168" rx="28" fill="url(#card)" stroke="#FFFFFF" stroke-width="7"/>
+    <rect x="92" y="104" width="76" height="18" rx="9" fill="#9FD8B8"/>
+    <rect x="92" y="140" width="158" height="14" rx="7" fill="#D5EFE0"/>
+    <rect x="92" y="166" width="120" height="14" rx="7" fill="#D5EFE0"/>
+    <rect x="92" y="192" width="86" height="14" rx="7" fill="#E3F4EA"/>
+  </g>
+
+  <circle cx="272" cy="78" r="32" fill="url(#coinSmall)"/>
+  <circle cx="272" cy="78" r="25" fill="none" stroke="#FFFFFF" stroke-width="3" opacity="0.9"/>
+  <path d="M272.0 64.0 L275.7 72.9 L285.3 73.7 L278.0 79.9 L280.2 89.3 L272.0 84.3 L263.8 89.3 L266.0 79.9 L258.7 73.7 L268.3 72.9 Z" fill="#FFFFFF"/>
+
+  <circle cx="96" cy="226" r="24" fill="url(#coinSmall)"/>
+  <circle cx="96" cy="226" r="18" fill="none" stroke="#FFFFFF" stroke-width="2.5" opacity="0.9"/>
+  <path d="M96.0 216.0 L98.6 222.4 L105.5 222.9 L100.3 227.4 L101.9 234.1 L96.0 230.5 L90.1 234.1 L91.7 227.4 L86.5 222.9 L93.4 222.4 Z" fill="#FFFFFF"/>
+
+  <circle cx="178" cy="166" r="74" fill="url(#coin)"/>
+  <circle cx="178" cy="166" r="65" fill="url(#coinFace)" opacity="0.6"/>
+  <circle cx="178" cy="166" r="65" fill="none" stroke="#FFFFFF" stroke-width="3" opacity="0.9"/>
+  <path d="M125 132 A70 70 0 0 1 220 108" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" opacity="0.3"/>
+  <path d="M178.0 130.0 L187.5 152.9 L212.2 154.9 L193.4 171.0 L199.2 195.1 L178.0 182.2 L156.8 195.1 L162.6 171.0 L143.8 154.9 L168.5 152.9 Z" fill="#FFFFFF"/>
+
+  <path d="M58.0 107.0 Q60.3 117.7 71.0 120.0 Q60.3 122.3 58.0 133.0 Q55.7 122.3 45.0 120.0 Q55.7 117.7 58.0 107.0 Z" fill="#49A373"/>
+  <path d="M292.0 158.0 Q293.8 166.2 302.0 168.0 Q293.8 169.8 292.0 178.0 Q290.2 169.8 282.0 168.0 Q290.2 166.2 292.0 158.0 Z" fill="#49A373"/>
+  <path d="M302.0 208.0 Q304.5 219.5 316.0 222.0 Q304.5 224.5 302.0 236.0 Q299.5 224.5 288.0 222.0 Q299.5 219.5 302.0 208.0 Z" fill="#F5A623"/>
+  <path d="M148.0 38.0 Q149.8 46.2 158.0 48.0 Q149.8 49.8 148.0 58.0 Q146.2 49.8 138.0 48.0 Q146.2 46.2 148.0 38.0 Z" fill="#F5A623"/>
+  <circle cx="96" cy="252" r="7" fill="#8FD1AC"/>
+</svg>

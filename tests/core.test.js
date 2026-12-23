@@ -2028,6 +2028,17 @@ test('ledger filter uses text tabs with an active underline instead of capsule p
     assert.doesNotMatch(styles, /\.filter-tab-active\s*\{[^}]*background:/s);
 });
 
+test('home promo banner uses the hand-drawn SVG star coin illustration', () => {
+    const markup = read('pages/home/home.wxml');
+    assert.match(markup, /class="hero-illustration" src="\/assets\/images\/hero-star-coin-promo\.svg"/);
+    assert.doesNotMatch(markup, /hero-star-coin-promo\.png/);
+    assert.ok(fs.existsSync(path.join(root, 'assets/images/hero-star-coin-promo.svg')));
+    assert.ok(!fs.existsSync(path.join(root, 'assets/images/hero-star-coin-promo.png')));
+    const svg = read('assets/images/hero-star-coin-promo.svg');
+    assert.match(svg, /<svg[^>]*viewBox="0 0 360 320"/);
+    assert.match(svg, /linearGradient id="coin"/);
+});
+
 test('PDF result download stores a local record and updates the result item', async t => {
     const pagePath = require.resolve('../pages/pdf/pdf');
     const originalModule = require.cache[pagePath];
