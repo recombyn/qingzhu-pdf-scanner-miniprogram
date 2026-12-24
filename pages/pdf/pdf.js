@@ -491,6 +491,8 @@ Page({
 
     async onRun() {
         if (this.data.busy) return;
+        // 订阅授权必须在点击手势中发起，用户退出后由服务端推送转换结果。
+        const notifyPermission = convertQueue.requestNotifyPermission();
         const mode = this.data.mode;
         if (mode === 'merge' && this.data.files.length < 2) {
             wx.showToast({ title: '至少选择两个 PDF', icon: 'none' });
@@ -533,7 +535,8 @@ Page({
 
             this.setData({ conversionStep: 1 });
             if (typeof wx.pageScrollTo === 'function') wx.pageScrollTo({ scrollTop: 0, duration: 0 });
-            const queued = convertQueue.enqueue(this.buildConversionTask(mode, builtParams));
+            const notifySubscribed = await notifyPermission;
+            const queued = convertQueue.enqueue(this.buildConversionTask(mode, builtParams, notifySubscribed));
             this.unsubscribeConversion = convertQueue.subscribe(({ event }) => {
                 if (event && event.taskId === queued.task.id && event.type === 'accepted') {
                     this.setData({ conversionStep: 2 });
@@ -564,7 +567,7 @@ Page({
         }
     },
 
-    buildConversionTask(mode, builtParams) {
+    buildConversionTask(mode, builtParams, notifySubscribed) {
         const title = this.data.title;
         const outputFormat = builtParams.outputFormat;
         const duhuiOptions = builtParams.duhuiOptions;
@@ -584,7 +587,7 @@ Page({
                     outputFormat: 'pdf',
                     duhuiOptions,
                     async: true,
-                    notifySubscribed: false,
+                    notifySubscribed,
                 });
             };
         } else if (mode === 'image-pdf') {
@@ -598,7 +601,7 @@ Page({
                     outputFormat: 'pdf',
                     duhuiOptions,
                     async: true,
-                    notifySubscribed: false,
+                    notifySubscribed,
                 });
             };
         } else if (mode === 'image-dewarp') {
@@ -609,7 +612,7 @@ Page({
                     outputFormat,
                     duhuiOptions,
                     async: true,
-                    notifySubscribed: false,
+                    notifySubscribed,
                 });
             };
         } else {
@@ -620,7 +623,7 @@ Page({
                     outputFormat,
                     duhuiOptions,
                     async: true,
-                    notifySubscribed: false,
+                    notifySubscribed,
                 });
             };
         }

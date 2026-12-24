@@ -10,7 +10,6 @@
                 bindtap="onSelectType"
             >
                 <text>{{item.label}}</text>
-                <view wx:if="{{activeType === item.key}}" class="filter-tab-line"></view>
             </view>
         </view>
         <view

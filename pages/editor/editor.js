@@ -1016,6 +1016,8 @@ Page({
 
     async runCloudDocumentTool(taskConfig) {
         if (this.data.processing || !this.data.pages.length) return;
+        // 订阅授权必须在点击手势中发起；退出编辑器后由服务端推送转换结果。
+        const notifyPermission = convertQueue.requestNotifyPermission();
         try {
             await auth.requireLogin({ type: 'tab', url: '/pages/files/files' });
         } catch (error) {
@@ -1045,7 +1047,7 @@ Page({
             const uploadFiles = processed.map(function (page, index) {
                 return { name: 'scan-' + (index + 1) + '.jpg', path: page.path };
             });
-            this.pendingCloudTask = { taskConfig, baseName, uploadFiles };
+            this.pendingCloudTask = { taskConfig, baseName, uploadFiles, notifyPermission };
             this.cloudConversionSubmitted = false;
             this.setData({ pendingConvertActive: true });
         } catch (error) {
@@ -1065,13 +1067,15 @@ Page({
         const taskConfig = pending.taskConfig;
         const baseName = pending.baseName;
         const uploadFiles = pending.uploadFiles;
+        const notifyPermission = pending.notifyPermission || Promise.resolve(false);
         convertQueue.enqueue({
             mode: taskConfig.mode,
             title: taskConfig.category + ' · ' + baseName,
             category: taskConfig.category,
             sourceName: baseName + '.' + taskConfig.outputFormat,
             outputFormat: taskConfig.outputFormat,
-            runner: function () {
+            runner: async function () {
+                const notifySubscribed = await notifyPermission;
                 return pdfClient.convertMany(uploadFiles, {
                     name: baseName,
                     title: taskConfig.category + ' · ' + baseName,
@@ -1080,7 +1084,7 @@ Page({
                     outputFormat: taskConfig.outputFormat,
                     duhuiOptions: taskConfig.duhuiOptions || {},
                     async: true,
-                    notifySubscribed: false,
+                    notifySubscribed,
                 });
             },
         });

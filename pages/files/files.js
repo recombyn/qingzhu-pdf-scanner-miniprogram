@@ -26,7 +26,7 @@ function computeSkeletonRows() {
         // use fallback viewport
     }
     const pxPerRpx = windowWidth / 750;
-    const toolbarPx = 96 * pxPerRpx;
+    const toolbarPx = 76 * pxPerRpx;
     const rowPx = 96 * pxPerRpx;
     const count = Math.max(8, Math.min(24, Math.ceil((windowHeight - toolbarPx) / rowPx) + 1));
     return Array.from({ length: count }, function (_, index) { return index + 1; });
@@ -37,7 +37,7 @@ Page({
         state: 'loading',
         orders: [],
         fileRows: [],
-        runningTasks: [],
+        convertingRows: [],
         errorText: '',
         retentionDays: 5,
         busy: false,
@@ -56,11 +56,10 @@ Page({
     onLoad() {
         this.setData({
             skeletonRows: computeSkeletonRows(),
-            runningTasks: convertQueue.getRunningTasks(),
         });
         this._unsubscribeQueue = convertQueue.subscribe((snapshot) => {
-            this.syncRunningTasks(this._serverRunningTasks || []);
-            if (snapshot.event && (snapshot.event.type === 'done' || snapshot.event.type === 'accepted') && auth.isSignedIn()) {
+            this.markLocalConverting();
+            if (snapshot.event && (snapshot.event.type === 'done' || snapshot.event.type === 'error') && auth.isSignedIn()) {
                 this.loadFiles({ silent: true });
             }
         });
@@ -69,7 +68,7 @@ Page({
     onShow() {
         this.hidden = false;
         convertQueue.clearUnread();
-        this.syncRunningTasks(this._serverRunningTasks || []);
+        this.markLocalConverting();
         if (!auth.isSignedIn()) {
             loginFlow.redirectToLogin({ type: 'tab', url: '/pages/files/files' });
             return;
@@ -107,15 +106,9 @@ Page({
         }
     },
 
-    syncRunningTasks(serverTasks) {
-        const remote = (Array.isArray(serverTasks) ? serverTasks : []).map(function (task) {
-            return Object.assign({}, task, {
-                createdText: task.createdText || formatDate(task.createdAt),
-            });
-        });
-        this._serverRunningTasks = remote;
-        const local = convertQueue.getRunningTasks();
-        this.setData({ runningTasks: remote.concat(local) });
+    markLocalConverting() {
+        // 只标记本地正在转换的文件行，不单独渲染任务卡片
+        this.setOrders(this.data.orders, this.data.retentionDays);
     },
 
     async loadFiles(options) {
@@ -129,14 +122,9 @@ Page({
             const result = await orderApi.listOrders();
             if (version !== this.listVersion) return;
             const orders = fileOrders(result);
-            this.syncRunningTasks(result.runningTasks || []);
             this.setOrders(orders, result.retentionDays);
             this.stopPolling();
-            if ((result.runningTasks || []).length) {
-                this._pollTimer = setTimeout(() => {
-                    this.loadFiles({ silent: true });
-                }, 3500);
-            }
+            this.markLocalConverting();
         } catch (error) {
             if (version !== this.listVersion) return;
             if (error && (error.statusCode === 401 || error.code === 'LOGIN_REQUIRED')) {
@@ -150,8 +138,30 @@ Page({
     },
 
     setOrders(orders, retentionDays = this.data.retentionDays) {
-        const files = orders.flatMap(order => order.files);
-        const fileRows = orders.flatMap(order => order.files.map(file => ({
+        // 本地 running task：转换中的文件只显示一行（标记 converting），
+        // 原文件行（同名源文件）隐藏，转换完成后结果文件自动出现。
+        const localTasks = convertQueue.getRunningTasks();
+        const convertingIds = new Set();
+        localTasks.forEach(task => {
+            const sourceStem = String(task.sourceName || '').replace(/\.[a-z0-9]{1,12}$/i, '');
+            const term = sourceStem.length >= 3 ? sourceStem : String(task.sourceName || '');
+            orders.forEach(order => {
+                order.files.forEach(file => {
+                    const name = String(file.filename || '');
+                    const stem = name.replace(/\.[a-z0-9]{1,12}$/i, '');
+                    if ((order.category === task.category || !task.category) && (name.includes(term) || stem.includes(term) || term.includes(stem))) {
+                        convertingIds.add(file.id);
+                    }
+                });
+            });
+        });
+        // 转换中的文件从文件列表过滤掉（不显示原文件行），只保留对应的单项任务行
+        const visibleOrders = orders.map(order => ({
+            ...order,
+            files: order.files.filter(file => !convertingIds.has(file.id)),
+        })).filter(order => order.files.length);
+        const files = visibleOrders.flatMap(order => order.files);
+        const fileRows = visibleOrders.flatMap(order => order.files.map(file => ({
             ...file,
             orderId: order.id,
             orderTitle: order.title || '',
@@ -162,10 +172,21 @@ Page({
         files.forEach(file => {
             if (this.data.selected[file.id]) selected[file.id] = true;
         });
+        const convertingRows = localTasks.map(function (task) {
+            const sourceName = task.sourceName || task.title || '转换中';
+            return {
+                id: 'converting-' + task.id,
+                filename: sourceName,
+                icon: fileFilter.getFileIcon(sourceName, 'pdf'),
+                sizeText: '',
+                createdText: formatDate(task.createdAt),
+                converting: true,
+            };
+        });
         this.setData({
-            orders, fileRows, retentionDays, selected,
-            state: files.length ? 'ready' : 'empty',
-            totalFiles: files.length,
+            orders: visibleOrders, fileRows, convertingRows, retentionDays, selected,
+            state: files.length || convertingRows.length ? 'ready' : 'empty',
+            totalFiles: files.length + convertingRows.length,
             selecting: this.data.selecting && !!files.length,
             selectedCount: Object.keys(selected).length,
         });
@@ -196,6 +217,7 @@ Page({
         const { fileId } = event.currentTarget.dataset;
         const file = this.findFile(fileId);
         if (!file) return;
+        if (file.converting) return; // 转换中不可操作
         const category = file.category || '';
         const tool = pdfTools.getToolByCategory(category);
         const open = () => {

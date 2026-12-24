@@ -1,19 +1,28 @@
 .files-page {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
     box-sizing: border-box;
-    min-height: 100vh;
-    padding: 8rpx 24rpx calc(40rpx + env(safe-area-inset-bottom));
+    padding: 0;
     background: #FFFFFF;
 }
 
 .file-toolbar {
-    position: sticky;
-    top: 0;
-    z-index: 5;
+    flex: none;
     display: flex;
     align-items: center;
-    min-height: 64rpx;
+    gap: 16rpx;
+    min-height: 76rpx;
+    padding: 0 24rpx;
     background: #FFFFFF;
     font-size: 26rpx;
+}
+
+.file-scroll {
+    flex: 1;
+    min-height: 0;
+    padding: 0 24rpx calc(40rpx + env(safe-area-inset-bottom));
+    box-sizing: border-box;
 }
 
 .file-total {
@@ -82,55 +91,15 @@
     transform: rotate(45deg);
 }
 
-.running-task-list {
-    margin-top: 18rpx;
-}
-
-.task-card {
-    border-color: #C7E6D5;
-    background: #F6FCF9;
-}
-
-.task-status-pill {
-    display: inline-flex;
+.file-row-state {
     flex: none;
-    align-items: center;
-    margin-left: 12rpx;
-    padding: 6rpx 16rpx;
+    margin-right: 12rpx;
+    padding: 4rpx 14rpx;
     border-radius: 999rpx;
     background: #E4F5EC;
-    color: #358F60;
+    color: #2E8759;
     font-size: 21rpx;
     font-weight: 600;
-}
-
-.task-status-dot {
-    width: 12rpx;
-    height: 12rpx;
-    margin-right: 8rpx;
-    border-radius: 50%;
-    background: #49A373;
-    animation: task-dot-blink 1.1s ease-in-out infinite;
-}
-
-.task-hint-row {
-    margin-top: 14rpx;
-    padding: 14rpx 16rpx;
-    border-radius: 12rpx;
-    background: #FFFFFF;
-    color: #5E7066;
-    font-size: 22rpx;
-    line-height: 1.45;
-}
-
-.task-category-tag {
-    color: #49A373;
-    font-size: 21rpx;
-}
-
-@keyframes task-dot-blink {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.3; }
 }
 
 .state-block {
@@ -178,14 +147,8 @@
     margin-top: 0;
 }
 
-.skeleton-toolbar {
-    display: flex;
-    min-height: 64rpx;
-    align-items: center;
-    justify-content: space-between;
-}
-
 .skeleton-total {
+    flex: 1;
     width: 180rpx;
     height: 24rpx;
 }
@@ -250,43 +213,8 @@
     100% { background-position: 0 0; }
 }
 
-/* Cloud 5-day File Cards (aligned with ID photo orders) */
 .file-list-panel {
-    margin-top: 8rpx;
-    padding: 0;
-    border-radius: 20rpx;
     background: #FFFFFF;
-}
-
-.order-card {
-    margin-bottom: 18rpx;
-    overflow: hidden;
-    padding: 22rpx;
-    border: 1rpx solid #DDE9E1;
-    border-radius: 18rpx;
-    background: #FFFFFF;
-}
-
-.order-heading,
-.order-meta {
-    display: flex;
-    align-items: center;
-}
-
-.order-heading,
-.order-meta {
-    justify-content: space-between;
-}
-
-.order-title {
-    min-width: 0;
-    flex: 1;
-    overflow: hidden;
-    color: #26372D;
-    font-size: 28rpx;
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .file-row {
@@ -347,10 +275,4 @@
     color: #93A099;
     font-size: 22rpx;
     line-height: 1.35;
-}
-
-.order-meta {
-    margin-top: 16rpx;
-    color: #8A968E;
-    font-size: 20rpx;
 }

@@ -1359,6 +1359,12 @@ test('files page matches Qingzhu ID photo 5-day cloud retention orders pattern',
     assert.doesNotMatch(markup, /data-action="select"|>多选<\/text>/);
     assert.match(styles, /\.state-illustration\s*\{[^}]*width:\s*360rpx;[^}]*height:\s*220rpx;/);
     assert.match(styles, /\.files-page\s*\{[^}]*background:\s*#FFFFFF;/);
+    assert.match(markup, /<scroll-view class="file-scroll" scroll-y="true">/);
+    assert.match(styles, /\.file-toolbar\s*\{[^}]*flex:\s*none;[^}]*padding:\s*0 24rpx;/s);
+    assert.match(styles, /\.file-scroll\s*\{[^}]*flex:\s*1;[^}]*min-height:\s*0;/s);
+    assert.doesNotMatch(styles, /position:\s*sticky/);
+    assert.doesNotMatch(markup, /class="file-row file-row-converting"/);
+    assert.match(markup, /class="file-row-state">转换中<\/text>/);
     assert.match(styles, /\.selection-summary\s*\{[^}]*flex:\s*1;/s);
     assert.match(styles, /\.selection-count\s*\{[^}]*margin-left:\s*18rpx;[^}]*text-align:\s*left/s);
     assert.match(script, /fileRows/);
@@ -1798,13 +1804,20 @@ test('PDF tools page routes all conversion and PDF operations exclusively throug
     assert.doesNotMatch(markup, /<task-banner/);
     assert.match(script, /sourceSheetVisible: false/);
     assert.match(script, /convertQueue\.enqueue/);
+    assert.match(script, /convertQueue\.requestNotifyPermission\(\)/);
     assert.match(script, /notifySubscribed/);
+    assert.match(script, /notifySubscribed,/);
+    assert.doesNotMatch(script, /notifySubscribed: false/);
     assert.match(script, /async:\s*true/);
     assert.doesNotMatch(script, /PENDING_SUBMIT_DELAY_MS|submitPendingCloudConversion|title: '加载中'/);
     assert.match(markup, /conversion-steps/);
     assert.match(markup, /转换中/);
     assert.doesNotMatch(markup, /系统正在自动更新状态/);
-    assert.doesNotMatch(script, /requestNotifyPermission|已提交云端转换/);
+    assert.doesNotMatch(script, /已提交云端转换/);
+    const editorScript = read('pages/editor/editor.js');
+    assert.match(editorScript, /convertQueue\.requestNotifyPermission\(\)/);
+    assert.match(editorScript, /notifySubscribed,/);
+    assert.doesNotMatch(editorScript, /notifySubscribed: false/);
 });
 
 test('pre-filled PDF tool shows the chosen file and leaves conversion for the user to start', t => {
@@ -2023,7 +2036,7 @@ test('removing the last picked file keeps the page and warns to keep at least on
     }
 });
 
-test('ledger filter uses text tabs with an active underline instead of capsule pills', () => {
+test('ledger filter uses text tabs without any bottom line', () => {
     const styles = read('pages/ledger/ledger.wxss');
     const markup = read('pages/ledger/ledger.wxml');
     // 工具栏固定在滚动区之外，列表内容放在 scroll-view 内滚动。
@@ -2031,11 +2044,12 @@ test('ledger filter uses text tabs with an active underline instead of capsule p
     assert.match(markup, /<scroll-view class="ledger-scroll" scroll-y="\{\{!exporting\}\}" bindscrolltolower="onReachBottom">/);
     assert.match(styles, /\.ledger-page\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*height:\s*100vh;/s);
     assert.match(styles, /\.ledger-scroll\s*\{[^}]*flex:\s*1;[^}]*min-height:\s*0;/s);
-    assert.match(markup, /wx:if="\{\{activeType === item\.key\}\}" class="filter-tab-line"/);
+    assert.doesNotMatch(markup, /filter-tab-line/);
+    assert.doesNotMatch(styles, /\.filter-tab-line\s*\{/);
+    assert.doesNotMatch(styles, /\.ledger-toolbar\s*\{[^}]*border-bottom/s);
     assert.match(styles, /\.filter-tab\s*\{[^}]*color:\s*#8A948E;/s);
     assert.match(styles, /\.filter-tab-active\s*\{[^}]*color:\s*#1B2520;/s);
     assert.match(styles, /\.filter-tab-active\s*\{[^}]*font-weight:\s*600;/s);
-    assert.match(styles, /\.filter-tab-line\s*\{[^}]*background:\s*#1B2520;/s);
     assert.match(styles, /\.filter-bar\s*\{[^}]*gap:\s*48rpx;/s);
     assert.match(styles, /\.filter-tab\s*\{[^}]*flex:\s*none;/s);
     assert.doesNotMatch(styles, /\.filter-tab\s*\{[^}]*flex:\s*1;/s);
