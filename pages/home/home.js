@@ -289,17 +289,22 @@ Page({
         const id = event.currentTarget.dataset.id;
         const item = this.data.recentFiles.find(function (row) { return row.id === id; });
         if (!item) return;
-        if (this.data.recentSheetVisible) {
-            this.setData({ activeRecentFile: item });
-            return;
+        const detailFile = Object.assign({}, item, {
+            filename: item.filename || item.name || '未命名文件',
+            createdText: item.createdText || item.timeText || '',
+            typeIcon: item.icon || '',
+        });
+        try {
+            wx.setStorageSync('qingzhu_active_pdf_file_detail', detailFile);
+        } catch {
+            // ignore storage errors
         }
-        wx.hideTabBar({
-            animation: false,
-            complete: () => {
-                this.setData({
-                    recentSheetVisible: true,
-                    activeRecentFile: item,
-                });
+        wx.navigateTo({
+            url: '/pages/file-detail/file-detail?id=' + encodeURIComponent(detailFile.id || ''),
+            success(res) {
+                if (res && res.eventChannel && typeof res.eventChannel.emit === 'function') {
+                    res.eventChannel.emit('file', detailFile);
+                }
             },
         });
     },

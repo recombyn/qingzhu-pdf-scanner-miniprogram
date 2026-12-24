@@ -184,7 +184,7 @@
 .ledger-list {
     display: flex;
     flex-direction: column;
-    padding: 0 24rpx;
+    padding: 0 24rpx calc(36rpx + env(safe-area-inset-bottom));
 }
 
 .ledger-row {

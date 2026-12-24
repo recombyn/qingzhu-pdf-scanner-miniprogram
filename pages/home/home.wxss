@@ -249,14 +249,17 @@
 }
 
 .hot-card {
-    padding-bottom: 20rpx;
+    margin-top: 24rpx;
+    padding: 12rpx 0 18rpx;
+    border-radius: 20rpx;
+    background: #F4FAF7;
 }
 
 .hot-pager {
-    height: 158rpx;
-    border-radius: 20rpx;
-    background: #F4FAF7;
-    margin-top: 22rpx;
+    height: 142rpx;
+    margin-top: 0;
+    border-radius: 0;
+    background: transparent;
 }
 
 .hot-grid {

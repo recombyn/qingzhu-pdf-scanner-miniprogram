@@ -145,6 +145,14 @@ module.exports = {
             }
         });
     },
+    getPreviewPages(fileId) {
+        if (!fileId) return Promise.resolve([]);
+        return withSession(async function (token) {
+            const payload = await requestApi('GET', '/api/v1/pdf/files/' + encodeURIComponent(fileId) + '/preview-pages', {}, token);
+            const pages = Array.isArray(payload && payload.pages) ? payload.pages : [];
+            return pages.map(absoluteUrl);
+        });
+    },
     downloadFile,
     absoluteUrl,
 };

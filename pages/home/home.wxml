@@ -57,10 +57,6 @@
         </view>
 
         <view class="panel-card hot-card">
-            <view class="panel-header">
-                <text class="panel-title">热门推荐</text>
-            </view>
-
             <swiper
                 class="hot-pager"
                 current="{{hotPageIndex}}"

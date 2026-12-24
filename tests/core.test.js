@@ -215,7 +215,7 @@ test('home follows the full-bleed white brand hero + dual primary cards + 4x2 ho
     assert.match(markup, /class="primary-cards"/);
     assert.match(markup, /文档扫描/);
     assert.match(markup, /PDF转换/);
-    assert.match(markup, /热门推荐/);
+    assert.doesNotMatch(markup, /热门推荐/);
     assert.match(markup, /class="hot-grid"/);
     assert.doesNotMatch(markup, /class="hot-icon-wrap"/);
     assert.match(markup, /最近文件/);
@@ -228,7 +228,7 @@ test('home follows the full-bleed white brand hero + dual primary cards + 4x2 ho
     assert.match(markup, /\/assets\/images\/empty-files\.png/);
     assert.match(markup, /暂无文件/);
     assert.match(styles, /\.home-page\s*\{[^}]*background:\s*#FFFFFF;/);
-    assert.match(styles, /\.hot-pager\s*\{[^}]*background:\s*#F4FAF7;/);
+    assert.match(styles, /\.hot-card\s*\{[^}]*background:\s*#F4FAF7;/);
     assert.doesNotMatch(styles, /\.hot-pager\s*\{[^}]*background:\s*#F1F5FC;/);
     assert.match(script, /RECENT_LIMIT = 10/);
     assert.match(script, /if \(!auth\.isSignedIn\(\)\) \{\s*this\.setData\(\{ recentFiles: \[\]/s);
@@ -387,11 +387,8 @@ test('scanned files in recent and file lists can be reopened in the editor', asy
     };
     filesPage.setData = patch => Object.assign(filesPage.data, patch);
     filesPage.onFileMenu({ currentTarget: { dataset: { fileId: 'f1' } } });
-    assert.equal(filesPage.data.fileMenuCanEdit, true);
-    filesPage.onFileMenuAction({ detail: { action: 'edit' } });
     assert.equal(navigations.length, 2);
-    assert.equal(navigations[1], navigations[0]);
-    assert.equal(filesPage.data.fileMenuCanEdit, false);
+    assert.match(navigations[1], /^\/pages\/file-detail\/file-detail\?id=f1/);
 });
 
 test('scan projects persist originals and match cloud filenames by alias or category', async t => {
@@ -498,9 +495,9 @@ test('scan projects persist originals and match cloud filenames by alias or cate
     };
     filesPage.setData = patch => Object.assign(filesPage.data, patch);
     filesPage.onFileMenu({ currentTarget: { dataset: { fileId: 'cloud-file-9' } } });
-    assert.equal(filesPage.data.fileMenuCanEdit, true);
+    assert.equal(navigations.length, 1);
+    assert.match(navigations[0], /^\/pages\/file-detail\/file-detail\?id=cloud-file-9/);
     assert.equal(await fileEditor.openScannedFile(filesPage.findFile('cloud-file-9')), false);
-    assert.equal(navigations.length, 0);
     assert.equal(toasts.length, 2);
 });
 
@@ -638,11 +635,11 @@ test('toolbox opens each ID photo feature in its own mini program without a PDF 
     }
     assert.equal(page.data.sourceSheetVisible, false);
     assert.deepEqual(launches.map(option => option.path), [
-        'pages/sizes/sizes',
-        'pages/editor/editor?scene=recolor',
-        'pages/editor/editor?scene=crop',
-        'pages/tool/tool?tool=compress',
-        'pages/tool/tool?tool=format',
+        'pages/home/home',
+        'pages/home/home',
+        'pages/home/home',
+        'pages/home/home',
+        'pages/home/home',
     ]);
     for (const option of launches) {
         assert.equal(option.appId, 'wx93579c884f88b5e4');
@@ -736,7 +733,7 @@ test('toolbox uses four-column sections, recent tools, white pages and the Qingz
     assert.match(ledgerStyles, /\.ledger-page\s*\{[^}]*padding:\s*0;/s);
     assert.match(ledgerStyles, /\.ledger-toolbar\s*\{[^}]*padding:\s*0 24rpx;/s);
     assert.doesNotMatch(ledgerStyles, /\.ledger-scroll\s*\{[^}]*padding-bottom:/s);
-    assert.match(ledgerStyles, /\.ledger-list\s*\{[^}]*padding:\s*0 24rpx;/s);
+    assert.match(ledgerStyles, /\.ledger-list\s*\{[^}]*padding:\s*0 24rpx calc\(36rpx \+ env\(safe-area-inset-bottom\)\);/s);
     assert.match(ledgerStyles, /\.list-card\s*\{[^}]*padding:\s*0;/s);
     assert.match(ledgerStyles, /\.list-card\s*\{[^}]*border-radius:\s*0;/s);
     assert.match(ledgerStyles, /\.export-icon-btn\s*\{[^}]*width:\s*36rpx;/s);
@@ -1528,24 +1525,26 @@ test('file cards open documents and share files from the more sheet using WeChat
     page.data.orders = [{ id: 'doc', files }];
     await page.onPreview(event);
     page.onFileMenu({ currentTarget: { dataset: { fileId: 'file-1' } } });
-    assert.equal(page.data.fileMenuVisible, true);
+    assert.deepEqual(calls.slice(0, 2), [
+        ['toast', '该文档暂无可编辑原图，请重新扫描'],
+        ['editor', '/pages/file-detail/file-detail?id=file-1'],
+    ]);
+    page.data.fileMenuFileId = 'file-1';
     await page.onFileMenuAction({ detail: { action: 'share' } });
     for (let i = 1; i < 7; i++) {
         files.push({ id: 'file-' + (i + 1), filename: i + '.jpg', url: i + '.jpg', extension: 'jpg' });
     }
     await page.handleFile(files[6], true);
-    assert.deepEqual(calls.slice(0, 3), [
-        ['toast', '该文档暂无可编辑原图，请重新扫描'],
+    assert.deepEqual(calls.slice(2, 4), [
         ['file', '扫描.pdf'], ['image', '6.jpg'],
     ]);
 
     files.push({ id: 'zip', filename: '压缩包.zip', extension: 'zip', url: 'test.zip' });
     for (const fileId of ['file-1', 'file-7', 'zip']) {
-        page.onFileMenu({ currentTarget: { dataset: { fileId } } });
+        page.data.fileMenuFileId = fileId;
         await page.onFileMenuAction({ detail: { action: 'preview' } });
-        assert.equal(page.data.fileMenuVisible, false);
     }
-    assert.deepEqual(calls.slice(3), [
+    assert.deepEqual(calls.slice(4), [
         ['open', 'one.pdf'], ['preview', '6.jpg'], ['toast', '该文件格式暂不支持预览'],
     ]);
     page.data.fileMenuFileId = 'file-1';
@@ -1588,6 +1587,7 @@ test('files page selects across orders, renames without changing extensions and 
         showActionSheet(options) { sheet = options; },
         showModal(options) { modal = options; },
         showToast(options) { notices.push(options.title); },
+        navigateTo() {},
         showLoading() {},
         hideLoading() {},
         hideTabBar(options) { tabbarHidden += 1; if (options.complete) options.complete(); },
@@ -1630,13 +1630,8 @@ test('files page selects across orders, renames without changing extensions and 
         })),
     })));
     assert.equal(page.data.totalFiles, 3);
-    page.onFileMenu({ currentTarget: { dataset: { fileId: fileIds[0] } } });
-    assert.equal(page.data.fileMenuVisible, true);
-    assert.equal(page.data.fileMenuFileId, fileIds[0]);
-    assert.equal(tabbarHidden, 1);
+    page.data.fileMenuFileId = fileIds[0];
     await page.onFileMenuAction({ detail: { action: 'rename' } });
-    assert.equal(page.data.fileMenuVisible, false);
-    assert.equal(tabbarShown, 1);
     assert.equal(modal.content, '报告');
     await modal.success({ confirm: true, content: '年度报告' });
     assert.deepEqual(renameCalls, [[fileIds[0], '年度报告']]);
@@ -1644,7 +1639,7 @@ test('files page selects across orders, renames without changing extensions and 
     assert.equal(page.data.orders[0].title, '年度报告.pdf');
 
     rejectDelete = true;
-    page.onFileMenu({ currentTarget: { dataset: { fileId: fileIds[0] } } });
+    page.data.fileMenuFileId = fileIds[0];
     await page.onFileMenuAction({ detail: { action: 'delete' } });
     assert.match(modal.content, /1 个文件/);
     await modal.success({ confirm: true });

@@ -3,6 +3,7 @@
     "pages/home/home",
     "pages/tools/tools",
     "pages/files/files",
+    "pages/file-detail/file-detail",
     "pages/mine/mine",
     "pages/settings/settings",
     "pages/capture/capture",

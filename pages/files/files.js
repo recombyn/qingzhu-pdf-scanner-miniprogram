@@ -211,30 +211,30 @@ Page({
         this.setData({ selected, selectedCount: Object.keys(selected).length });
     },
 
+    openFileDetail(file) {
+        if (!file || file.converting) return;
+        try {
+            wx.setStorageSync('qingzhu_active_pdf_file_detail', file);
+        } catch {
+            // ignore storage errors
+        }
+        wx.navigateTo({
+            url: '/pages/file-detail/file-detail?id=' + encodeURIComponent(file.id || ''),
+            success(res) {
+                if (res && res.eventChannel && typeof res.eventChannel.emit === 'function') {
+                    res.eventChannel.emit('file', file);
+                }
+            },
+        });
+    },
+
     onFileMenu(event) {
-        if (this.data.busy || this.data.fileMenuVisible) return;
+        if (this.data.busy) return;
         if (this.data.selecting) return this.onOpenFile(event);
         const { fileId } = event.currentTarget.dataset;
         const file = this.findFile(fileId);
-        if (!file) return;
-        if (file.converting) return; // 转换中不可操作
-        const category = file.category || '';
-        const tool = pdfTools.getToolByCategory(category);
-        const open = () => {
-            if (this.unloaded) return;
-            this.setData({
-                fileMenuVisible: true,
-                fileMenuFileId: fileId,
-                fileMenuName: file.filename,
-                fileMenuToolKey: tool && category !== '文档扫描' ? tool.key : '',
-                fileMenuCanEdit: scanProjects.isScanFile(file.filename, category, file.orderTitle),
-            });
-        };
-        if (typeof wx.hideTabBar === 'function') {
-            wx.hideTabBar({ animation: false, complete: open });
-        } else {
-            open();
-        }
+        if (!file || file.converting) return;
+        this.openFileDetail(file);
     },
 
     onCloseFileMenu() {
@@ -475,14 +475,20 @@ Page({
         const order = this.findOrder(event.currentTarget.dataset.id);
         const fileId = event.currentTarget.dataset.fileId;
         const file = order && order.files.find(function (item) { return item.id === fileId; });
-        if (file && this.data.selecting) {
+        if (!file) return;
+        if (this.data.selecting) {
             const selected = { ...this.data.selected };
             if (selected[fileId]) delete selected[fileId];
             else selected[fileId] = true;
             this.setData({ selected, selectedCount: Object.keys(selected).length });
             return;
         }
-        return this.handleFile(file);
+        return this.openFileDetail({
+            ...file,
+            orderId: order.id,
+            orderTitle: order.title || '',
+            category: file.category || order.category || '',
+        });
     },
 
     onPreview(event) {
