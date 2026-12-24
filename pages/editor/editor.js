@@ -1067,7 +1067,7 @@ Page({
         const taskConfig = pending.taskConfig;
         const baseName = pending.baseName;
         const uploadFiles = pending.uploadFiles;
-        const notifyPermission = pending.notifyPermission || Promise.resolve(false);
+        const notifyPermission = pending.notifyPermission;
         convertQueue.enqueue({
             mode: taskConfig.mode,
             title: taskConfig.category + ' · ' + baseName,
