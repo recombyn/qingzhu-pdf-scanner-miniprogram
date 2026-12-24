@@ -8,10 +8,24 @@
 }
 
 .hero-band {
-    background: transparent;
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 18rpx;
+    background: #FFFFFF;
+}
+
+.hero-waves-bg {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 0;
+    width: 100%;
 }
 
 .custom-nav {
+    position: relative;
+    z-index: 1;
     display: flex;
     box-sizing: border-box;
     align-items: center;
@@ -50,13 +64,15 @@
 }
 
 .balance-hero {
+    position: relative;
+    z-index: 1;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin: 0 0 18rpx;
+    margin: 0;
     padding: 18rpx 24rpx 22rpx 30rpx;
     border-radius: 0;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.58) 48%, #FFFFFF 100%);
+    background: transparent;
 }
 
 .balance-left {

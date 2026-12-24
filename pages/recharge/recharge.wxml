@@ -1,6 +1,7 @@
 <import src="../ledger/skeleton.wxml"/>
 <view class="recharge-page">
     <view class="hero-band">
+        <image class="hero-waves-bg" src="/assets/images/hero-waves-bg.png" mode="widthFix" aria-hidden="{{true}}"></image>
         <view
             class="custom-nav"
             style="height: {{navigationHeight}}px; padding-top: {{statusBarHeight}}px;"
