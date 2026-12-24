@@ -28,13 +28,6 @@
                     <text class="profile-name">点击登录</text>
                 </block>
             </view>
-            <button
-                wx:if="{{authState === 'signed-out'}}"
-                class="profile-login-trigger"
-                disabled="{{loggingIn}}"
-                bindtap="onLogin"
-                aria-label="微信登录"
-            ></button>
         </view>
     </view>
 
