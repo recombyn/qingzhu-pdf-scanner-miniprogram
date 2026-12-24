@@ -75,37 +75,16 @@ function isProjectOwnedFile(path) {
         && String(path).indexOf(root + '/' + PROJECT_FILE_PREFIX) === 0);
 }
 
-function compressImageFile(source) {
-    return new Promise(function (resolve) {
-        if (typeof wx.compressImage !== 'function') { resolve(''); return; }
-        try {
-            wx.compressImage({
-                src: source,
-                quality: 78,
-                success(result) { resolve(result && result.tempFilePath || ''); },
-                fail() { resolve(''); },
-            });
-        } catch (error) {
-            resolve('');
-        }
-    });
-}
-
 // 把页面/贴图文件放进用户目录；已经在用户目录或内置资源里的路径保持原样。
-async function persistInto(source, baseName, fallbackExt, options) {
+// 保留原图清晰度不做有损压缩，避免二次打开或生成 PDF 时文字模糊。
+async function persistInto(source, baseName, fallbackExt) {
     const value = String(source || '');
     const root = userRoot();
     if (!value || !root) return value;
     if (value.indexOf(root) === 0) return value;
     if (/^\/assets\//.test(value)) return value;
-    let input = value;
-    // 原图仅用于二次裁切/滤镜，本机存储有上限，先适度压缩再落盘；处理后的成图保持原清晰度。
-    if (options && options.compress) {
-        const compressed = await compressImageFile(value);
-        if (compressed) input = compressed;
-    }
     const target = root + '/' + baseName + '.' + fileExtension(value, fallbackExt);
-    const saved = await persistPage(input, target);
+    const saved = await persistPage(value, target);
     return saved || '';
 }
 
@@ -208,6 +187,7 @@ async function saveProject(name, info) {
             processedHeight: Number(page.processedHeight) || 0,
             filter: String(page.filter || ''),
             rotation: Number(page.rotation) || 0,
+            crop: page.crop || null,
             corners: page.corners || null,
             detectedCorners: page.detectedCorners || null,
             margins: page.margins || null,
@@ -223,7 +203,7 @@ async function saveProject(name, info) {
         const rawProcessed = String(page.processedPath || '');
         if (!rawSource) continue;
         const base = PROJECT_FILE_PREFIX + stamp + '-' + index;
-        const source = await persistInto(rawSource, base, 'jpg', { compress: true });
+        const source = await persistInto(rawSource, base, 'jpg');
         let processed = '';
         if (rawProcessed && rawProcessed !== rawSource) {
             processed = await persistInto(rawProcessed, base + '-out', 'jpg');

@@ -249,6 +249,7 @@ Page({
                 processedHeight: Number(page.processedHeight) || 0,
                 filter: page.filter || 'enhance',
                 rotation: Number(page.rotation) || 0,
+                crop: page.crop || null,
                 corners: page.corners || null,
                 detectedCorners: page.detectedCorners || null,
                 margins: page.margins || undefined,
@@ -281,6 +282,12 @@ Page({
             placedStamps: Array.isArray(state.placedStamps) ? state.placedStamps : [],
             crossPageStamp: state.crossPageStamp || null,
             placedTexts: Array.isArray(state.placedTexts) ? state.placedTexts : [],
+            textFontIndex: Number.isInteger(state.textFontIndex) ? state.textFontIndex : 0,
+            textColorIndex: Number.isInteger(state.textColorIndex) ? state.textColorIndex : 0,
+            textBackgroundIndex: Number.isInteger(state.textBackgroundIndex) ? state.textBackgroundIndex : 0,
+            textSizeIndex: Number.isInteger(state.textSizeIndex) ? state.textSizeIndex : 1,
+            textCustomColor: state.textCustomColor || '#111815',
+            textCustomBackground: state.textCustomBackground || '#FFFFFF',
             textEditMode: false,
             previewMode: state.previewMode === 'grid' ? 'grid' : 'single',
         }, () => {
@@ -290,6 +297,9 @@ Page({
                 return;
             }
             this.syncPages(pages, 0);
+            if (this.projectFileId) {
+                this.lastSyncedCloudKey = buildPdfCacheKey(this.data);
+            }
             this.focusSheet();
         });
     },
@@ -306,6 +316,7 @@ Page({
                 processedHeight: page.processedHeight,
                 filter: page.filter || 'enhance',
                 rotation: page.rotation || 0,
+                crop: page.crop || null,
                 corners: page.corners || null,
                 detectedCorners: page.detectedCorners || null,
                 margins: page.margins || null,
@@ -334,6 +345,12 @@ Page({
             placedStamps: data.placedStamps || [],
             crossPageStamp: data.crossPageStamp || null,
             placedTexts: data.placedTexts || [],
+            textFontIndex: data.textFontIndex,
+            textColorIndex: data.textColorIndex,
+            textBackgroundIndex: data.textBackgroundIndex,
+            textSizeIndex: data.textSizeIndex,
+            textCustomColor: data.textCustomColor,
+            textCustomBackground: data.textCustomBackground,
         };
     },
 
@@ -527,9 +544,94 @@ Page({
         if (this.data.collageSheetVisible) return this.onCloseSheets();
         if (this.data.marginOpen) return this.onCloseMargins();
         this.submitPendingCloudConversion();
+        this.syncScanToCloudOnExit();
         wx.navigateBack({
             fail() { wx.switchTab({ url: '/pages/home/home' }); },
         });
+    },
+
+    // 退出编辑器时，将所有已修改的拼页/标注/属性落盘并后台同步生成最新 PDF 到云端文件列表。
+    syncScanToCloudOnExit() {
+        if (this.exitCloudSyncSubmitted || this.restoringProject) return false;
+        if (!this.data.pages || !this.data.pages.length) return false;
+        if (this.data.singleScan && this.newScan) return false;
+        this.flushProjectSave();
+        if (this.pendingCloudTask || this.cloudConversionSubmitted) return false;
+        if (typeof auth.isSignedIn !== 'function' || !auth.isSignedIn()) return false;
+        if (typeof wx === 'undefined' || typeof wx.createOffscreenCanvas !== 'function') return false;
+        const currentKey = buildPdfCacheKey(this.data);
+        if (this.cachedPdf && this.cachedPdf.key === currentKey) return false;
+        if (this.lastSyncedCloudKey && this.lastSyncedCloudKey === currentKey) return false;
+
+        this.exitCloudSyncSubmitted = true;
+        const owner = filesStore.currentOwner();
+        const pagesSnapshot = (this.data.pages || []).map(p => Object.assign({}, p));
+        const sheetsSnapshot = (this.data.sheets || []).map(s => Object.assign({}, s, {
+            items: Array.isArray(s.items) ? s.items.map(it => Object.assign({}, it)) : [],
+        }));
+        const stampsSnapshot = (this.data.placedStampsBySheet || []).map(list =>
+            Array.isArray(list) ? list.map(st => Object.assign({}, st)) : []
+        );
+        const textsSnapshot = (this.data.placedTextsBySheet || []).map(list =>
+            Array.isArray(list) ? list.map(tx => Object.assign({}, tx)) : []
+        );
+        const projectPages = this.projectPagesSnapshot();
+        const projectState = this.projectStateSnapshot();
+        const docTitle = this.data.docTitle;
+        const baseName = safeDocBaseName(docTitle);
+        const previousName = this.projectKey || '';
+        const existingAliases = Array.isArray(this.projectAliases) ? this.projectAliases.slice() : [];
+        const paperWidthMm = (sheetsSnapshot[0] && sheetsSnapshot[0].paperWidthMm) || scanPages.PAPER.width;
+
+        convertQueue.enqueue({
+            mode: 'scan-pdf',
+            title: '文档扫描 · ' + baseName,
+            category: '文档扫描',
+            sourceName: baseName + '.pdf',
+            outputFormat: 'pdf',
+            runner: async () => {
+                const processed = await scanPages.processPages(
+                    pagesSnapshot,
+                    sheetsSnapshot,
+                    null,
+                    null,
+                    stampsSnapshot,
+                    textsSnapshot
+                );
+                const uploadFiles = processed.map(function (page, index) {
+                    return { name: 'scan-' + (index + 1) + '.jpg', path: page.path };
+                });
+                const converted = await pdfClient.convertMany(uploadFiles, {
+                    name: baseName,
+                    title: baseName,
+                    category: '文档扫描',
+                    sourceFormat: 'jpg',
+                    outputFormat: 'pdf',
+                    duhuiOptions: { scanSheets: true, paperWidthMm },
+                });
+                const first = converted && converted.files && converted.files[0];
+                if (!first) throw new Error('云端未返回 PDF 文件');
+                const localRecord = await filesStore.addFile({
+                    name: first.name,
+                    filePath: first.filePath,
+                    type: 'pdf',
+                    pages: processed.length,
+                    category: '文档扫描',
+                }, owner);
+                const aliases = existingAliases.concat([baseName, baseName + '.pdf', first.name, localRecord && localRecord.name])
+                    .filter(Boolean);
+                await scanProjects.saveProject(first.name, {
+                    docTitle,
+                    fileId: localRecord && localRecord.id || '',
+                    aliases,
+                    previousName: previousName && previousName !== first.name ? previousName : '',
+                    pages: projectPages,
+                    state: projectState,
+                }).catch(function () {});
+                return converted;
+            },
+        });
+        return true;
     },
 
     onRenameDoc() {
@@ -1514,11 +1616,7 @@ Page({
         clearInterval(this.edgeTimer);
         this.objectDrag = null;
         this.submitPendingCloudConversion();
-        if (this.projectSaveTimer) {
-            clearTimeout(this.projectSaveTimer);
-            this.projectSaveTimer = null;
-            this.saveCurrentProject().catch(function () {});
-        }
+        this.syncScanToCloudOnExit();
         this.unloaded = true;
         this.cancelRequested = true;
         this.stopProgressTimer();
@@ -1608,8 +1706,10 @@ Page({
             pages: processed.length,
             projectPages,
         };
+        const cacheKey = buildPdfCacheKey(this.data);
+        this.lastSyncedCloudKey = cacheKey;
         this.cachedPdf = {
-            key: buildPdfCacheKey(this.data),
+            key: cacheKey,
             filePath: output.filePath,
             name: output.name,
         };
@@ -1937,9 +2037,16 @@ Page({
         const { xPct, yPct, wPct, hPct, angle } = drag.result;
         const box = { xPct, yPct, wPct, hPct, angle: angle || 0 };
         if (drag.kind === 'text') {
-            const placedTexts = this.data.placedTexts.map(tx => tx.uid === drag.uid
-                ? Object.assign({}, tx, box, { sheetIndex: drag.target })
-                : tx);
+            const placedTexts = this.data.placedTexts.map(tx => {
+                if (tx.uid !== drag.uid) return tx;
+                const next = Object.assign({}, tx, box, { sheetIndex: drag.target });
+                if (drag.action === 'scale' && Number(tx.hPct) > 0 && Number(hPct) > 0) {
+                    const ratio = Number(hPct) / Number(tx.hPct);
+                    const baseSize = Number(tx.fontSize) || 5.5;
+                    next.fontSize = Math.max(2.5, Math.min(16, Number((baseSize * ratio).toFixed(2))));
+                }
+                return next;
+            });
             const placedTextsBySheet = this.computePlacedTextsBySheet(this.data.sheets, placedTexts);
             const first = this.data.sheets[drag.target].first;
             this.setData({
@@ -2348,6 +2455,16 @@ Page({
         const textItem = this.data.placedTexts.find(function (item) { return item.uid === uid; });
         const stylePatch = {};
         if (textItem) {
+            const fontIndex = TEXT_FONTS.findIndex(function (item) { return item.key === textItem.fontKey; });
+            if (fontIndex >= 0) stylePatch.textFontIndex = fontIndex;
+            const sizeVal = Number(textItem.fontSize) || 5.5;
+            let bestSizeIndex = 1;
+            let bestSizeDiff = Infinity;
+            TEXT_SIZES.forEach(function (item, idx) {
+                const diff = Math.abs(Number(item.value) - sizeVal);
+                if (diff < bestSizeDiff) { bestSizeDiff = diff; bestSizeIndex = idx; }
+            });
+            stylePatch.textSizeIndex = bestSizeIndex;
             const color = normalizeHexColor(textItem.color) || TEXT_COLORS[0].value;
             const colorIndex = TEXT_COLORS.findIndex(function (item) { return item.value === color; });
             stylePatch.textColorIndex = colorIndex;

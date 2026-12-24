@@ -189,9 +189,9 @@ test('export draws only the target sheet overlay, keeps a zero coordinate and cr
         { path: 'seal.png', isCrossPage: true, sliceTotal: 2, sliceIndex: 1, wPct: 10, hPct: 10 },
     ]]);
     assert.equal(results.length, 2);
-    assert.deepEqual(steps[0], [1, 'move', 147, 207.9]);
+    assert.deepEqual(steps[0], [1, 'move', 210, 297]);
     assert.deepEqual(steps[1], [1, 'rotate', Math.PI / 2]);
-    assert.deepEqual(steps[2].slice(-2), [294, 147]);
+    assert.deepEqual(steps[2].slice(-2), [420, 210]);
     assert.deepEqual(steps[3].slice(0, 6), [1, 'seal.png', 100, 0, 100, 100]);
 });
 

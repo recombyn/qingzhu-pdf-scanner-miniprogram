@@ -1,6 +1,6 @@
 const documentScan = require('./document-scan');
 const pdfClient = require('../pdf/pdf-client');
-const MAX_SIDE = 2200;
+const MAX_SIDE = 3000;
 const PAPER = { width: 210, height: 297 };
 const DEFAULT_MARGINS = { top: 0, bottom: 0, left: 0, right: 0 };
 const MAX_MARGIN = 60;
@@ -447,6 +447,10 @@ function whiteCanvas(width, height) {
     }
     const canvas = wx.createOffscreenCanvas({ type: '2d', width, height });
     const context = canvas.getContext('2d');
+    if (context) {
+        context.imageSmoothingEnabled = true;
+        context.imageSmoothingQuality = 'high';
+    }
     context.fillStyle = '#FFFFFF';
     context.fillRect(0, 0, width, height);
     return canvas;
@@ -513,7 +517,7 @@ async function saveCanvas(canvas, width, height) {
             destWidth: width,
             destHeight: height,
             fileType: 'jpg',
-            quality: 0.9,
+            quality: 0.96,
             success(result) { resolve(result.tempFilePath); },
             fail() { reject(new Error('扫描页面生成失败')); },
         });

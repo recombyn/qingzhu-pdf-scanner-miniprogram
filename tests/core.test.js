@@ -1206,13 +1206,13 @@ test('A4 layout defaults to zero margins, fits exact heights, and respects edits
     const a = { width: 210, height: 100 };
     const b = { width: 210, height: 197 };
     const individual = layoutPages([a, b, a]);
-    assert.deepEqual(individual.map(p => p.height), [700, 1379, 700]);
+    assert.deepEqual(individual.map(p => p.height), [1000, 1970, 1000]);
     assert.equal(individual[0].items[0].y, 0);
     assert.equal(individual[0].height - individual[0].items[0].height, 0);
     const sheets = layoutPages([a, b, a], true);
     assert.deepEqual(sheets.map(sheet => sheet.items.map(item => item.index)), [[0, 1], [2]]);
     assert.equal(sheets[0].items[0].y, 0);
-    assert.equal(sheets[0].items[1].y, 700);
+    assert.equal(sheets[0].items[1].y, 1000);
     assert.equal(sheets[1].items[0].y, 0);
     assert.equal(layoutPages([a, { ...b, height: 198 }], true).length, 2);
     assert.equal(layoutPages([a, { ...b, height: 220, crop: { bottom: 25 } }], true).length, 1);
@@ -1224,7 +1224,7 @@ test('A4 layout defaults to zero margins, fits exact heights, and respects edits
     // 统一支持 A4 / A3 / A5 单页居中排版
     const a4Sheet = layoutPages([a], 'a4')[0];
     assert.equal(a4Sheet.paperWidthMm, 210);
-    assert.equal(a4Sheet.height, 2079);
+    assert.equal(a4Sheet.height, 2970);
     assert.ok(a4Sheet.items[0].y > 0, 'square/landscape image centered vertically on A4');
     const a3Sheet = layoutPages([a], 'a3')[0];
     assert.equal(a3Sheet.paperWidthMm, 297);
@@ -1262,9 +1262,9 @@ test('PDF sheets and JPG share the portrait layout without padding the intermedi
     const [jpg] = await scan.processPages(pages, [sheets[0]]);
     assert.equal(pdf.width * 297, pdf.height * 210);
     assert.deepEqual(jpg, pdf);
-    assert.deepEqual(draws[1], { center: [770, 434], size: [1260, 630] });
-    assert.deepEqual(draws[2], { center: [770, 1064], size: [1260, 630] });
-    assert.deepEqual(draws[3], { center: [770, 1064], size: [1890, 945] });
+    assert.deepEqual(draws[1], { center: [1100, 620], size: [1800, 900] });
+    assert.deepEqual(draws[2], { center: [1100, 1520], size: [1800, 900] });
+    assert.deepEqual(draws[3], { center: [1100, 1520], size: [2700, 1350] });
     assert.deepEqual(draws.slice(4), draws.slice(1, 3));
 });
 
