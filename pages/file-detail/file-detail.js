@@ -22,6 +22,7 @@ Page({
         loadingPreview: false,
         currentPage: 0,
         busy: false,
+        moreVisible: false,
     },
 
     onLoad() {
@@ -37,6 +38,66 @@ Page({
             channel.on('file', (incoming) => {
                 if (incoming) this.applyFile(incoming);
             });
+        }
+    },
+
+    onShow() {
+        const app = typeof getApp === 'function' ? getApp() : null;
+        if (app && app.globalData) {
+            app.globalData.onScanPreviewUpdated = (payload) => {
+                this.applyPreviewUpdate(payload);
+            };
+            if (app.globalData.latestScanPreview) {
+                this.applyPreviewUpdate(app.globalData.latestScanPreview);
+            }
+        }
+        if (this.data.file && this.data.file.filename && !this.data.isImage) {
+            this.refreshLocalProjectPreview();
+        }
+    },
+
+    onUnload() {
+        const app = typeof getApp === 'function' ? getApp() : null;
+        if (app && app.globalData && app.globalData.onScanPreviewUpdated) {
+            app.globalData.onScanPreviewUpdated = null;
+        }
+    },
+
+    matchesFile(payload) {
+        const file = this.data.file;
+        if (!file || !payload || !Array.isArray(payload.pages) || !payload.pages.length) return false;
+        if (payload.fileId && file.id && payload.fileId === file.id) return true;
+        const norm = v => String(v || '').trim().toLowerCase().replace(/\.[a-z0-9]{1,10}$/i, '').replace(/\s+/g, '');
+        const targets = [norm(file.filename), norm(file.orderTitle)].filter(Boolean);
+        return (payload.names || []).some(n => targets.includes(norm(n)));
+    },
+
+    applyPreviewUpdate(payload) {
+        if (!this.matchesFile(payload)) return;
+        this.setData({
+            previewImages: payload.pages.slice(),
+            loadingPreview: false,
+        });
+    },
+
+    refreshLocalProjectPreview() {
+        const file = this.data.file;
+        if (!file) return;
+        try {
+            const project = scanProjects.findProject(file.filename)
+                || scanProjects.findProject(file.id)
+                || scanProjects.findProject(file.orderTitle);
+            if (!project) return;
+            const nextImages = (Array.isArray(project.previewPaths) && project.previewPaths.length)
+                ? project.previewPaths.slice()
+                : (Array.isArray(project.pages) ? project.pages
+                    .map(p => (p && (p.displayPath || p.path || p.processedPath || p.sourcePath)) || '')
+                    .filter(Boolean) : []);
+            if (nextImages.length) {
+                this.setData({ previewImages: nextImages, loadingPreview: false });
+            }
+        } catch {
+            // ignore
         }
     },
 
@@ -60,7 +121,9 @@ Page({
                 const project = scanProjects.findProject(normalized.filename)
                     || scanProjects.findProject(normalized.id)
                     || scanProjects.findProject(normalized.orderTitle);
-                if (project && Array.isArray(project.pages) && project.pages.length) {
+                if (project && Array.isArray(project.previewPaths) && project.previewPaths.length) {
+                    previewImages = project.previewPaths.slice();
+                } else if (project && Array.isArray(project.pages) && project.pages.length) {
                     previewImages = project.pages
                         .map(p => (p && (p.displayPath || p.path || p.processedPath || p.sourcePath)) || '')
                         .filter(Boolean);
@@ -99,8 +162,8 @@ Page({
                     this.setData({ previewImages: pages, loadingPreview: false });
                     return;
                 }
-            } catch {
-                // fall back to document card tap-to-open
+            } catch (err) {
+                console.warn('[file-detail] preview-pages failed:', err && err.message || err);
             }
             this.setData({ loadingPreview: false });
         }
@@ -201,6 +264,27 @@ Page({
         } finally {
             this.setData({ busy: false });
         }
+    },
+
+    onOpenMore() {
+        if (this.data.busy) return;
+        this.setData({ moreVisible: true });
+    },
+
+    onCloseMore() {
+        this.setData({ moreVisible: false });
+    },
+
+    onNoop() {},
+
+    onMoreRename() {
+        this.setData({ moreVisible: false });
+        this.onRename();
+    },
+
+    onMoreDelete() {
+        this.setData({ moreVisible: false });
+        this.onDelete();
     },
 
     onRename() {

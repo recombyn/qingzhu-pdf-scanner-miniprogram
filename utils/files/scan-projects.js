@@ -98,6 +98,7 @@ function collectProjectFiles(record) {
         add(page && page.sourcePath);
         add(page && page.processedPath);
     });
+    ((record && record.previewPaths) || []).forEach(add);
     const state = record && record.state;
     if (state) {
         (Array.isArray(state.placedStamps) ? state.placedStamps : []).forEach(function (stamp) {
@@ -230,6 +231,19 @@ async function saveProject(name, info) {
         collectProjectFiles({ pages: [], state: existing.state }).forEach(function (path) { keepFiles.add(path); });
     }
     const docTitle = String(input.docTitle || (existing && existing.docTitle) || '').trim();
+    let previewPaths = [];
+    if (Array.isArray(input.previewPaths) && input.previewPaths.length) {
+        for (let idx = 0; idx < input.previewPaths.length; idx += 1) {
+            const savedPrev = await persistInto(input.previewPaths[idx], PROJECT_FILE_PREFIX + stamp + '-prev-' + idx, 'jpg');
+            if (savedPrev) {
+                keepFiles.add(savedPrev);
+                previewPaths.push(savedPrev);
+            }
+        }
+    } else if (existing && Array.isArray(existing.previewPaths) && existing.previewPaths.length) {
+        previewPaths = existing.previewPaths.slice();
+        previewPaths.forEach(function (p) { keepFiles.add(p); });
+    }
     const record = {
         version: 2,
         name,
@@ -237,6 +251,7 @@ async function saveProject(name, info) {
         fileId: String(input.fileId || (existing && existing.fileId) || '').trim(),
         aliases: buildMergedAliases(existing, Object.assign({}, input, { docTitle }), name),
         pages,
+        previewPaths,
         state: state || (existing && existing.state) || null,
         updatedAt: stamp,
     };

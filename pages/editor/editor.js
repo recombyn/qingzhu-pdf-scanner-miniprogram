@@ -598,6 +598,20 @@ Page({
                     stampsSnapshot,
                     textsSnapshot
                 );
+                const renderedPreviewPaths = processed.map(function (page) { return page && page.path; }).filter(Boolean);
+                const app = typeof getApp === 'function' ? getApp() : null;
+                if (renderedPreviewPaths.length && app && app.globalData) {
+                    const updatePayload = {
+                        names: existingAliases.concat([baseName, baseName + '.pdf', previousName, docTitle]).filter(Boolean),
+                        fileId: this.projectFileId || '',
+                        pages: renderedPreviewPaths,
+                        updatedAt: Date.now(),
+                    };
+                    app.globalData.latestScanPreview = updatePayload;
+                    if (typeof app.globalData.onScanPreviewUpdated === 'function') {
+                        try { app.globalData.onScanPreviewUpdated(updatePayload); } catch {}
+                    }
+                }
                 const uploadFiles = processed.map(function (page, index) {
                     return { name: 'scan-' + (index + 1) + '.jpg', path: page.path };
                 });
@@ -626,6 +640,7 @@ Page({
                     aliases,
                     previousName: previousName && previousName !== first.name ? previousName : '',
                     pages: projectPages,
+                    previewPaths: renderedPreviewPaths,
                     state: projectState,
                 }).catch(function () {});
                 return converted;

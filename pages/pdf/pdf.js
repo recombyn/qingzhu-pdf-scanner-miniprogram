@@ -78,6 +78,14 @@ Page({
         const retryState = retryTask && retryTask.retryState && retryTask.retryState.mode === tool.key
             ? retryTask.retryState
             : null;
+        const app = typeof getApp === 'function' ? getApp() : null;
+        const pendingRestore = options.restored === '1'
+            && app && app.globalData && app.globalData.pendingPdfLoginState
+            && app.globalData.pendingPdfLoginState.mode === tool.key
+            ? app.globalData.pendingPdfLoginState
+            : null;
+        if (pendingRestore) app.globalData.pendingPdfLoginState = null;
+        const restoreState = retryState || pendingRestore;
         this._tool = tool;
         const mode = tool.key;
         const actionLabels = {
@@ -101,7 +109,7 @@ Page({
         };
         const schema = toolOptions.getToolOptionSchema(mode);
         this._optionFields = schema.fields;
-        const initialValues = Object.assign({}, schema.defaults, retryState && retryState.optionValues);
+        const initialValues = Object.assign({}, schema.defaults, restoreState && restoreState.optionValues);
         const visible = toolOptions.computeVisibleFields(schema.fields, initialValues);
         const effectiveOutput = (initialValues.outputFormat || tool.outputFormat || 'pdf');
 
@@ -114,7 +122,7 @@ Page({
 
         this.setData({
             ...pdfInput.inputSettings(tool),
-            awaitingFiles: retryState ? false : awaitingFiles,
+            awaitingFiles: restoreState ? false : awaitingFiles,
             outputFormat: effectiveOutput,
             duhuiOptions: tool.duhuiOptions || {},
             title: tool.label,
@@ -129,8 +137,8 @@ Page({
             hasAdvanced: visible.hasAdvanced,
             advancedExpanded: false,
             sourceSheetVisible: false,
-            files: retryState && Array.isArray(retryState.files) ? retryState.files : [],
-            selectedFile: retryState && retryState.selectedFile || null,
+            files: restoreState && Array.isArray(restoreState.files) ? restoreState.files : [],
+            selectedFile: restoreState && restoreState.selectedFile || null,
         });
         wx.setNavigationBarTitle({ title: tool.label });
         if (options.prefilled === '1') {
@@ -524,7 +532,18 @@ Page({
         const { files, selectedFile, optionValues } = this.data;
         this.setData({ busy: true, conversionError: '' });
         try {
-            await auth.requireLogin({ type: 'page', url: '/pages/pdf/pdf?mode=' + mode });
+            if (!auth.isSignedIn()) {
+                const app = typeof getApp === 'function' ? getApp() : null;
+                if (app && app.globalData) {
+                    app.globalData.pendingPdfLoginState = {
+                        mode,
+                        files: Array.isArray(files) ? files.slice() : [],
+                        selectedFile: selectedFile || null,
+                        optionValues: Object.assign({}, optionValues),
+                    };
+                }
+            }
+            await auth.requireLogin({ type: 'page', url: '/pages/pdf/pdf?mode=' + encodeURIComponent(mode) + '&restored=1' });
             const costInfo = wallet.classifyPdfMode(mode, builtParams.duhuiOptions);
             if (costInfo.coins > 0) {
                 const coinCheck = await wallet.ensureSufficientCoins(costInfo.operation);

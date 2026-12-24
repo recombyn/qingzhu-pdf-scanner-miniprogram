@@ -184,7 +184,7 @@
 .ledger-list {
     display: flex;
     flex-direction: column;
-    padding: 0 24rpx calc(36rpx + env(safe-area-inset-bottom));
+    padding: 0 24rpx;
 }
 
 .ledger-row {
@@ -341,7 +341,7 @@
 }
 
 .load-footer {
-    padding: 24rpx 24rpx 8rpx;
+    padding: 20rpx 24rpx calc(36rpx + env(safe-area-inset-bottom));
     color: #93A098;
     font-size: 22rpx;
     text-align: center;

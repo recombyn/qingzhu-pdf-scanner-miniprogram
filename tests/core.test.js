@@ -733,7 +733,8 @@ test('toolbox uses four-column sections, recent tools, white pages and the Qingz
     assert.match(ledgerStyles, /\.ledger-page\s*\{[^}]*padding:\s*0;/s);
     assert.match(ledgerStyles, /\.ledger-toolbar\s*\{[^}]*padding:\s*0 24rpx;/s);
     assert.doesNotMatch(ledgerStyles, /\.ledger-scroll\s*\{[^}]*padding-bottom:/s);
-    assert.match(ledgerStyles, /\.ledger-list\s*\{[^}]*padding:\s*0 24rpx calc\(36rpx \+ env\(safe-area-inset-bottom\)\);/s);
+    assert.match(ledgerStyles, /\.ledger-list\s*\{[^}]*padding:\s*0 24rpx;/s);
+    assert.match(ledgerStyles, /\.load-footer\s*\{[^}]*calc\(36rpx \+ env\(safe-area-inset-bottom\)\);/s);
     assert.match(ledgerStyles, /\.list-card\s*\{[^}]*padding:\s*0;/s);
     assert.match(ledgerStyles, /\.list-card\s*\{[^}]*border-radius:\s*0;/s);
     assert.match(ledgerStyles, /\.export-icon-btn\s*\{[^}]*width:\s*36rpx;/s);
@@ -2066,7 +2067,7 @@ test('home promo banner uses the hand-drawn SVG star coin illustration', () => {
     assert.ok(fs.existsSync(path.join(root, 'assets/images/hero-waves-bg.png')));
     assert.match(styles, /\.hero-band\s*\{[^}]*position:\s*relative;[^}]*overflow:\s*hidden;/s);
     assert.match(styles, /\.hero-waves-bg\s*\{[^}]*position:\s*absolute;[^}]*bottom:\s*0;[^}]*z-index:\s*0;[^}]*width:\s*100%;/s);
-    assert.match(styles, /\.custom-nav,\s*\.hero-slide\s*\{[^}]*position:\s*relative;[^}]*z-index:\s*1;/s);
+    assert.match(styles, /\.custom-nav,\s*\.hero-slide\s*\{[^}]*position:\s*relative;[^}]*z-index:\s*2;/s);
 });
 
 test('exported statement prints the official order number under each ledger row', () => {

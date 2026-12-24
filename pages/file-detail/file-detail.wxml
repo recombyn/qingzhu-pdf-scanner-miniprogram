@@ -7,7 +7,6 @@
                 mode="widthFix"
                 bindtap="onPreview"
             ></image>
-            <text class="preview-meta">{{file.sizeText}}{{file.createdText ? ' · ' + file.createdText : ''}}</text>
         </block>
 
         <block wx:elif="{{previewImages.length > 0}}">
@@ -62,13 +61,33 @@
             <image class="toolbar-icon" src="/assets/icons/order-share.svg" mode="aspectFit"></image>
             <text class="toolbar-label">分享</text>
         </view>
-        <view class="toolbar-btn" hover-class="toolbar-btn-hover" bindtap="onRename">
-            <image class="toolbar-icon" src="/assets/icons/order-rename.svg" mode="aspectFit"></image>
-            <text class="toolbar-label">重命名</text>
+        <view wx:if="{{canEdit}}" class="toolbar-btn" hover-class="toolbar-btn-hover" bindtap="onOpenMore">
+            <image class="toolbar-icon" src="/assets/icons/toolbar-more.svg" mode="aspectFit"></image>
+            <text class="toolbar-label">更多</text>
         </view>
-        <view class="toolbar-btn" hover-class="toolbar-btn-hover" bindtap="onDelete">
-            <image class="toolbar-icon" src="/assets/icons/order-delete.svg" mode="aspectFit"></image>
-            <text class="toolbar-label toolbar-label-danger">删除</text>
+        <block wx:else>
+            <view class="toolbar-btn" hover-class="toolbar-btn-hover" bindtap="onRename">
+                <image class="toolbar-icon" src="/assets/icons/order-rename.svg" mode="aspectFit"></image>
+                <text class="toolbar-label">重命名</text>
+            </view>
+            <view class="toolbar-btn" hover-class="toolbar-btn-hover" bindtap="onDelete">
+                <image class="toolbar-icon" src="/assets/icons/order-delete.svg" mode="aspectFit"></image>
+                <text class="toolbar-label toolbar-label-danger">删除</text>
+            </view>
+        </block>
+    </view>
+
+    <view wx:if="{{moreVisible}}" class="more-mask" bindtap="onCloseMore">
+        <view class="more-sheet" catchtap="onNoop">
+            <view class="more-row" hover-class="more-row-hover" bindtap="onMoreRename">
+                <image class="more-row-icon" src="/assets/icons/order-rename.svg" mode="aspectFit"></image>
+                <text class="more-row-label">重命名</text>
+            </view>
+            <view class="more-row" hover-class="more-row-hover" bindtap="onMoreDelete">
+                <image class="more-row-icon" src="/assets/icons/order-delete.svg" mode="aspectFit"></image>
+                <text class="more-row-label more-row-label-danger">删除文件</text>
+            </view>
+            <view class="more-cancel" hover-class="more-row-hover" bindtap="onCloseMore">取消</view>
         </view>
     </view>
 </view>
