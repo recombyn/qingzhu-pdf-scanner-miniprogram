@@ -21,8 +21,12 @@
 .file-scroll {
     flex: 1;
     min-height: 0;
-    padding: 0 24rpx calc(40rpx + env(safe-area-inset-bottom));
+    padding-bottom: calc(40rpx + env(safe-area-inset-bottom));
     box-sizing: border-box;
+}
+
+.file-scroll-body {
+    padding: 0 24rpx;
 }
 
 .file-total {

@@ -22,69 +22,71 @@
     </view>
 
     <scroll-view class="file-scroll" scroll-y="true">
-        <view wx:if="{{state === 'loading'}}" class="file-skeleton" aria-hidden="true">
-            <view class="file-list-panel">
-                <view class="skeleton-row" wx:for="{{skeletonRows}}" wx:key="*this">
-                    <view class="skeleton-line skeleton-row-icon"></view>
-                    <view class="skeleton-row-copy">
-                        <view class="skeleton-line skeleton-name"></view>
-                        <view class="skeleton-line skeleton-size"></view>
+        <view class="file-scroll-body">
+            <view wx:if="{{state === 'loading'}}" class="file-skeleton" aria-hidden="true">
+                <view class="file-list-panel">
+                    <view class="skeleton-row" wx:for="{{skeletonRows}}" wx:key="*this">
+                        <view class="skeleton-line skeleton-row-icon"></view>
+                        <view class="skeleton-row-copy">
+                            <view class="skeleton-line skeleton-name"></view>
+                            <view class="skeleton-line skeleton-size"></view>
+                        </view>
                     </view>
                 </view>
             </view>
-        </view>
 
-        <view wx:elif="{{state === 'error'}}" class="state-block">
-            <image class="state-illustration" src="/assets/images/empty-files.png" mode="aspectFit"></image>
-            <text class="state-title">文件加载失败</text>
-            <text class="state-text">{{errorText}}</text>
-            <view class="retry-button" bindtap="loadFiles">重新加载</view>
-        </view>
-
-        <view wx:elif="{{state === 'empty'}}" class="state-block empty-state">
-            <image class="state-illustration" src="/assets/images/empty-files.png" mode="aspectFit"></image>
-            <text class="state-title">暂无文件</text>
-            <text class="state-text">扫描或转换文档后，可在这里打开和分享文件</text>
-        </view>
-
-        <view wx:else class="file-list-panel">
-            <view
-                class="file-row"
-                wx:for="{{convertingRows}}"
-                wx:for-item="file"
-                wx:key="id"
-                aria-label="转换中"
-            >
-                <image class="file-row-icon" src="{{file.icon}}" mode="aspectFit"></image>
-                <view class="file-row-copy">
-                    <text class="file-row-name">{{file.filename}}</text>
-                    <text class="file-row-meta">{{file.createdText}}</text>
-                </view>
-                <text class="file-row-state">转换中</text>
+            <view wx:elif="{{state === 'error'}}" class="state-block">
+                <image class="state-illustration" src="/assets/images/empty-files.png" mode="aspectFit"></image>
+                <text class="state-title">文件加载失败</text>
+                <text class="state-text">{{errorText}}</text>
+                <view class="retry-button" bindtap="loadFiles">重新加载</view>
             </view>
-            <view
-                class="file-row {{selected[file.id] ? 'file-row-selected' : ''}}"
-                wx:for="{{fileRows}}"
-                wx:for-item="file"
-                wx:key="id"
-                data-id="{{file.orderId}}"
-                data-file-id="{{file.id}}"
-                bindtap="onFileMenu"
-                bindlongpress="startSelection"
-                aria-label="更多操作"
-                hover-class="file-row-hover"
-            >
-                <view wx:if="{{selecting}}" class="file-check {{selected[file.id] ? 'file-checked' : ''}}"></view>
-                <image class="file-row-icon" src="{{file.icon}}" mode="aspectFit"></image>
-                <view class="file-row-copy">
-                    <text class="file-row-name">{{file.filename}}</text>
-                    <text class="file-row-meta">{{file.sizeText}}  {{file.createdText}}</text>
-                </view>
-                <view wx:if="{{!selecting}}" class="file-row-arrow"></view>
-            </view>
-        </view>
 
-        <native-ad spacing="{{20}}"></native-ad>
+            <view wx:elif="{{state === 'empty'}}" class="state-block empty-state">
+                <image class="state-illustration" src="/assets/images/empty-files.png" mode="aspectFit"></image>
+                <text class="state-title">暂无文件</text>
+                <text class="state-text">扫描或转换文档后，可在这里打开和分享文件</text>
+            </view>
+
+            <view wx:else class="file-list-panel">
+                <view
+                    class="file-row"
+                    wx:for="{{convertingRows}}"
+                    wx:for-item="file"
+                    wx:key="id"
+                    aria-label="转换中"
+                >
+                    <image class="file-row-icon" src="{{file.icon}}" mode="aspectFit"></image>
+                    <view class="file-row-copy">
+                        <text class="file-row-name">{{file.filename}}</text>
+                        <text class="file-row-meta">{{file.createdText}}</text>
+                    </view>
+                    <text class="file-row-state">转换中</text>
+                </view>
+                <view
+                    class="file-row {{selected[file.id] ? 'file-row-selected' : ''}}"
+                    wx:for="{{fileRows}}"
+                    wx:for-item="file"
+                    wx:key="id"
+                    data-id="{{file.orderId}}"
+                    data-file-id="{{file.id}}"
+                    bindtap="onFileMenu"
+                    bindlongpress="startSelection"
+                    aria-label="更多操作"
+                    hover-class="file-row-hover"
+                >
+                    <view wx:if="{{selecting}}" class="file-check {{selected[file.id] ? 'file-checked' : ''}}"></view>
+                    <image class="file-row-icon" src="{{file.icon}}" mode="aspectFit"></image>
+                    <view class="file-row-copy">
+                        <text class="file-row-name">{{file.filename}}</text>
+                        <text class="file-row-meta">{{file.sizeText}}  {{file.createdText}}</text>
+                    </view>
+                    <view wx:if="{{!selecting}}" class="file-row-arrow"></view>
+                </view>
+            </view>
+
+            <native-ad spacing="{{20}}"></native-ad>
+        </view>
     </scroll-view>
 
     <file-action-sheet

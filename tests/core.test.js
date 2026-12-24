@@ -1359,9 +1359,11 @@ test('files page matches Qingzhu ID photo 5-day cloud retention orders pattern',
     assert.doesNotMatch(markup, /data-action="select"|>多选<\/text>/);
     assert.match(styles, /\.state-illustration\s*\{[^}]*width:\s*360rpx;[^}]*height:\s*220rpx;/);
     assert.match(styles, /\.files-page\s*\{[^}]*background:\s*#FFFFFF;/);
-    assert.match(markup, /<scroll-view class="file-scroll" scroll-y="true">/);
+    assert.match(markup, /<scroll-view class="file-scroll" scroll-y="true">\s*<view class="file-scroll-body">/);
     assert.match(styles, /\.file-toolbar\s*\{[^}]*flex:\s*none;[^}]*padding:\s*0 24rpx;/s);
     assert.match(styles, /\.file-scroll\s*\{[^}]*flex:\s*1;[^}]*min-height:\s*0;/s);
+    assert.doesNotMatch(styles, /\.file-scroll\s*\{[^}]*padding:\s*0 24rpx/);
+    assert.match(styles, /\.file-scroll-body\s*\{[^}]*padding:\s*0 24rpx;/);
     assert.doesNotMatch(styles, /position:\s*sticky/);
     assert.doesNotMatch(markup, /class="file-row file-row-converting"/);
     assert.match(markup, /class="file-row-state">转换中<\/text>/);
