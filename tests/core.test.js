@@ -2063,8 +2063,9 @@ test('ledger filter uses text tabs without any bottom line', () => {
 test('home promo banner uses the hand-drawn SVG star coin illustration', () => {
     const markup = read('pages/home/home.wxml');
     const styles = read('pages/home/home.wxss');
-    assert.match(markup, /class="hero-illustration" src="\/assets\/images\/hero-star-coin-promo\.png"/);
-    assert.ok(fs.existsSync(path.join(root, 'assets/images/hero-star-coin-promo.png')));
+    assert.match(markup, /class="hero-illustration" src="\/assets\/images\/hero-star-coin-promo\.svg"/);
+    assert.ok(fs.existsSync(path.join(root, 'assets/images/hero-star-coin-promo.svg')));
+    assert.ok(!fs.existsSync(path.join(root, 'assets/images/hero-star-coin-promo.png')));
     // banner 底部铺波浪背景图，内容在背景之上
     assert.match(markup, /<view class="hero-band">\s*<image class="hero-waves-bg" src="\/assets\/images\/hero-waves-bg\.png"/);
     assert.ok(fs.existsSync(path.join(root, 'assets/images/hero-waves-bg.png')));

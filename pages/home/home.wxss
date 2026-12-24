@@ -86,10 +86,10 @@
 .hero-illustration {
     position: relative;
     z-index: 1;
-    width: 196rpx;
-    height: 196rpx;
+    width: 160rpx;
+    height: 160rpx;
     flex: none;
-    margin-right: 0;
+    margin-right: 4rpx;
     margin-left: 8rpx;
 }
 
