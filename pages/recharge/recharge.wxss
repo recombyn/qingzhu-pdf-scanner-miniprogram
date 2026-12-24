@@ -10,8 +10,8 @@
 .hero-band {
     position: relative;
     overflow: hidden;
-    margin-bottom: 0;
-    padding-bottom: 10rpx;
+    margin-bottom: 18rpx;
+    padding-bottom: 0;
     background: #FFFFFF;
 }
 
@@ -19,7 +19,7 @@
     position: absolute;
     left: 0;
     right: 0;
-    bottom: -28rpx;
+    bottom: -36rpx;
     z-index: 0;
     width: 100%;
 }
