@@ -127,7 +127,7 @@
 .ledger-scroll {
     flex: 1;
     min-height: 0;
-    padding: 0 24rpx calc(40rpx + env(safe-area-inset-bottom));
+    padding-bottom: calc(40rpx + env(safe-area-inset-bottom));
     box-sizing: border-box;
 }
 
@@ -198,6 +198,7 @@
 .ledger-list {
     display: flex;
     flex-direction: column;
+    padding: 0 24rpx;
 }
 
 .ledger-row {
@@ -223,7 +224,8 @@
 }
 
 .ledger-loading .ledger-row {
-    padding: 0;
+    padding: 24rpx 0;
+    flex: none;
 }
 
 .ledger-copy {
@@ -335,6 +337,7 @@
     flex-direction: column;
     justify-content: center;
     padding: 24rpx 24rpx 70rpx;
+    box-sizing: border-box;
     color: #8E9B93;
     text-align: center;
 }
@@ -352,7 +355,7 @@
 }
 
 .load-footer {
-    padding: 24rpx 0 8rpx;
+    padding: 24rpx 24rpx 8rpx;
     color: #93A098;
     font-size: 22rpx;
     text-align: center;

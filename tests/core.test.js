@@ -735,7 +735,8 @@ test('toolbox uses four-column sections, recent tools, white pages and the Qingz
     const ledgerStyles = read('pages/ledger/ledger.wxss');
     assert.match(ledgerStyles, /\.ledger-page\s*\{[^}]*padding:\s*0;/s);
     assert.match(ledgerStyles, /\.ledger-toolbar\s*\{[^}]*padding:\s*0 24rpx;/s);
-    assert.match(ledgerStyles, /\.ledger-scroll\s*\{[^}]*padding:\s*0 24rpx calc\(40rpx \+ env\(safe-area-inset-bottom\)\);/s);
+    assert.match(ledgerStyles, /\.ledger-scroll\s*\{[^}]*padding-bottom:\s*calc\(40rpx \+ env\(safe-area-inset-bottom\)\);/s);
+    assert.match(ledgerStyles, /\.ledger-list\s*\{[^}]*padding:\s*0 24rpx;/s);
     assert.match(ledgerStyles, /\.list-card\s*\{[^}]*padding:\s*0;/s);
     assert.match(ledgerStyles, /\.list-card\s*\{[^}]*border-radius:\s*0;/s);
     assert.match(ledgerStyles, /\.export-icon-btn\s*\{[^}]*width:\s*36rpx;/s);
