@@ -2067,8 +2067,8 @@ test('home promo banner uses the hand-drawn SVG star coin illustration', () => {
     assert.ok(fs.existsSync(path.join(root, 'assets/images/hero-star-coin-promo.svg')));
     assert.ok(!fs.existsSync(path.join(root, 'assets/images/hero-star-coin-promo.png')));
     const svg = read('assets/images/hero-star-coin-promo.svg');
-    assert.match(svg, /<svg[^>]*viewBox="0 0 360 320"/);
-    assert.match(svg, /linearGradient id="coin"/);
+    assert.match(svg, /<svg[^>]*viewBox="0 0 240 200"/);
+    assert.match(svg, /linearGradient id="cardFrame"/);
     // banner 底部铺波浪背景图，内容在背景之上
     assert.match(markup, /<view class="hero-band">\s*<image class="hero-waves-bg" src="\/assets\/images\/hero-waves-bg\.png"/);
     assert.ok(fs.existsSync(path.join(root, 'assets/images/hero-waves-bg.png')));
