@@ -51,7 +51,7 @@
     box-sizing: border-box;
     align-items: center;
     justify-content: space-between;
-    padding: 28rpx 28rpx 34rpx 32rpx;
+    padding: 20rpx 24rpx 36rpx 32rpx;
     overflow: hidden;
 }
 
@@ -89,8 +89,9 @@
     width: 224rpx;
     height: 186rpx;
     flex: none;
-    margin-right: -8rpx;
+    margin-right: -22rpx;
     margin-left: 4rpx;
+    transform: translateY(-10rpx);
 }
 
 .home-body {
