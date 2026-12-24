@@ -2232,14 +2232,25 @@ Page({
             : (normalizeHexColor(this.data.textCustomBackground) || '#FFFFFF');
         const size = TEXT_SIZES[this.data.textSizeIndex] || TEXT_SIZES[1];
         const uid = 'text-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
-        const hPct = Math.max(6, Math.min(20, Number(size.value) * 1.5));
+        const cleanText = String(text).slice(0, 120);
+        const activeSheet = this.data.sheets[this.data.sheetIndex] || { width: 2100, height: 2970 };
+        const aspect = (activeSheet.height || 2970) / Math.max(1, activeSheet.width || 2100);
+        const lines = cleanText.split(/\r?\n/);
+        const maxUnits = lines.reduce(function (best, line) {
+            let units = 0;
+            Array.from(line).forEach(function (ch) { units += ch.charCodeAt(0) <= 127 ? 0.62 : 1.05; });
+            return Math.max(best, units);
+        }, 1);
+        const wPct = Math.max(16, Math.min(72, Math.round(maxUnits * Number(size.value) * aspect + 10)));
+        const hPct = Math.max(11, Math.min(28, Math.round((lines.length * Number(size.value) * 1.45 + 4.5) * 10) / 10));
+        const xPct = Math.max(4, Math.min(96 - wPct, Math.round(((100 - wPct) / 2) * 10) / 10));
         const placedTexts = this.data.placedTexts.concat({
             uid,
-            text: String(text).slice(0, 120),
+            text: cleanText,
             sheetIndex: this.data.sheetIndex,
-            xPct: 25,
-            yPct: Math.max(4, 74 - hPct / 2),
-            wPct: 50,
+            xPct,
+            yPct: Math.max(4, Math.min(96 - hPct, 74 - hPct / 2)),
+            wPct,
             hPct,
             angle: 0,
             fontKey: font.key,
@@ -2423,7 +2434,7 @@ Page({
         this.setData({ textSizeIndex: index, textOptionType: '' });
         this.applyTextStyleToSelected({
             fontSize: size.value,
-            hPct: Math.max(6, Math.min(20, Number(size.value) * 1.5)),
+            hPct: Math.max(11, Math.min(28, Math.round((Number(size.value) * 1.45 + 4.5) * 10) / 10)),
         });
     },
 
@@ -2453,6 +2464,31 @@ Page({
         const sheet = this.data.sheets[sheetIndex];
         if (!sheet) return;
         const textItem = this.data.placedTexts.find(function (item) { return item.uid === uid; });
+        if (this.data.textEditMode && this.data.selectedTextUid === uid && textItem) {
+            wx.showModal({
+                title: '编辑文本',
+                editable: true,
+                content: textItem.text,
+                placeholderText: '请输入文字',
+                confirmText: '保存',
+                confirmColor: '#319765',
+                success: async (result) => {
+                    if (!result.confirm) return;
+                    const nextText = String(result.content || '').trim();
+                    if (!nextText) return;
+                    try {
+                        await profileApi.checkText(nextText);
+                        this.applyTextStyleToSelected({ text: nextText.slice(0, 120) });
+                    } catch (error) {
+                        wx.showToast({
+                            title: error && error.message || '内容安全检测暂不可用，请稍后重试',
+                            icon: 'none',
+                        });
+                    }
+                },
+            });
+            return;
+        }
         const stylePatch = {};
         if (textItem) {
             const fontIndex = TEXT_FONTS.findIndex(function (item) { return item.key === textItem.fontKey; });
@@ -2479,6 +2515,11 @@ Page({
         const first = sheet.first;
         this.setData({
             ...stylePatch,
+            textEditMode: true,
+            collageSheetVisible: false,
+            stampSheetVisible: false,
+            exportSheetVisible: false,
+            moreSheetVisible: false,
             selectedTextUid: uid,
             selectedStampUid: '',
             selectedCanvasItem: -1,

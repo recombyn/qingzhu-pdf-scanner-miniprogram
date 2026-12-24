@@ -89,7 +89,7 @@
                         style="{{tx.style}}"
                         data-uid="{{tx.uid}}"
                         data-sheet="{{index}}"
-                        catchtap="{{textEditMode ? 'onSelectText' : 'onTapBlankSheet'}}"
+                        catchtap="onSelectText"
                     >
                         <view class="sheet-text-inner" style="{{tx.textStyle}}"><text>{{tx.text}}</text></view>
                         <template wx:if="{{textEditMode && selectedTextUid === tx.uid}}" is="objectControls"

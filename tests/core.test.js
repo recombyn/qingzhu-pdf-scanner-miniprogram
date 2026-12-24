@@ -1030,7 +1030,7 @@ test('editor provides document preview, dark 8-handle crop editor, 5 filters and
     assert.doesNotMatch(markup, /catchtap="\{\{deleteHandler/);
     assert.match(markup, /catchtap="onDeselectSelection"/);
     assert.match(markup, /\) \? 'onSelectCanvasItem' : 'onTapBlankSheet'/);
-    assert.match(markup, /textEditMode \? 'onSelectText' : 'onTapBlankSheet'/);
+    assert.match(markup, /catchtap="onSelectText"/);
     assert.match(markup, /页面尺寸/);
     assert.match(markup, /PDF转换/);
     assert.match(markup, /<text class="dock-tool-label">标注<\/text>/);
