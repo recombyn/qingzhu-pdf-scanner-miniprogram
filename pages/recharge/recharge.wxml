@@ -96,7 +96,7 @@
 
         <view class="rules-box">
             <text class="rules-title">星币使用说明</text>
-            <text class="rules-item">1. 1 元 = 10 星币，常规格式转换 2 星币/次，OCR 与 CAD 转换 5 星币/次，基础文档扫描与合并免费。</text>
+            <text class="rules-item">1. 1 元 = 10 星币，常规格式转换 2 星币/次，OCR 识别 3 星币/次，CAD 转换 5 星币/次，基础文档扫描与合并免费。</text>
             <text class="rules-item">2. 赠送星币领取后自动到账，消费时优先扣除。</text>
             <text class="rules-item">3. 云端转换失败时，本次扣除的星币会自动全额退回原账户。</text>
             <text class="rules-item">4. 充值成功后不支持退款或提现，请按需充值。</text>

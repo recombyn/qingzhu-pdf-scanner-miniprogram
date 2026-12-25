@@ -36,11 +36,9 @@
             <text class="loading-text">正在加载文档预览…</text>
         </view>
 
-        <view wx:else class="doc-preview-card" hover-class="doc-preview-hover" bindtap="onPreview">
-            <image class="doc-type-icon" src="{{file.typeIcon || '/assets/icons/file-pdf.svg'}}" mode="aspectFit"></image>
-            <text class="doc-name">{{file.filename}}</text>
-            <text class="doc-meta">{{file.sizeText}}{{file.createdText ? ' · ' + file.createdText : ''}}</text>
-            <text class="doc-tap-hint">轻触打开文档查看</text>
+        <view wx:else class="preview-unsupported">
+            <text class="preview-unsupported-text">该文件暂不支持预览，请点击</text>
+            <text class="preview-unsupported-link" bindtap="onPreview">预览</text>
         </view>
     </view>
 

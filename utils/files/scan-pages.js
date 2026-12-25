@@ -738,6 +738,80 @@ function colorChannelHex(value) {
     return ('0' + Math.max(0, Math.min(255, Math.round(value))).toString(16)).slice(-2).toUpperCase();
 }
 
+function pixelHexAt(data, width, height, x, y) {
+    const cx = Math.max(0, Math.min(width - 1, Math.floor(x)));
+    const cy = Math.max(0, Math.min(height - 1, Math.floor(y)));
+    const offset = (cy * width + cx) * 4;
+    const alpha = data[offset + 3] / 255;
+    const r = data[offset] * alpha + 255 * (1 - alpha);
+    const g = data[offset + 1] * alpha + 255 * (1 - alpha);
+    const b = data[offset + 2] * alpha + 255 * (1 - alpha);
+    return '#' + colorChannelHex(r) + colorChannelHex(g) + colorChannelHex(b);
+}
+
+async function createSheetSampler(pages, sheet, stampsBySheet, textsBySheet) {
+    if (!sheet || !Array.isArray(sheet.items) || !(sheet.width > 0) || !(sheet.height > 0)) {
+        throw new Error('当前页面无法取色');
+    }
+    const scale = Math.min(1, 768 / Math.max(sheet.width, sheet.height));
+    const width = Math.max(1, Math.round(sheet.width * scale));
+    const height = Math.max(1, Math.round(sheet.height * scale));
+    const canvas = whiteCanvas(width, height);
+    for (const item of sheet.items) {
+        await drawImage(canvas, pages[item.index], {
+            x: item.x * scale,
+            y: item.y * scale,
+            width: item.width * scale,
+            height: item.height * scale,
+            angle: item.angle || 0,
+        });
+    }
+    const stamps = Array.isArray(stampsBySheet) ? stampsBySheet : [];
+    for (const stamp of stamps) await drawStampOverlay(canvas, stamp, width, height);
+    const texts = Array.isArray(textsBySheet) ? textsBySheet : [];
+    for (const textItem of texts) drawTextOverlay(canvas, textItem, width, height);
+
+    const context = canvas.getContext('2d');
+    const data = context.getImageData(0, 0, width, height).data;
+    return {
+        width,
+        height,
+        data,
+        sampleColor(xRatio, yRatio) {
+            const rx = Math.max(0, Math.min(1, Number(xRatio)));
+            const ry = Math.max(0, Math.min(1, Number(yRatio)));
+            if (!Number.isFinite(rx) || !Number.isFinite(ry)) return '#FFFFFF';
+            return pixelHexAt(data, width, height, rx * (width - 1), ry * (height - 1));
+        },
+        sampleMagnifier(xRatio, yRatio, gridSize, step) {
+            const size = gridSize || 9;
+            const stride = step || 2;
+            const half = Math.floor(size / 2);
+            const rx = Math.max(0, Math.min(1, Number(xRatio)));
+            const ry = Math.max(0, Math.min(1, Number(yRatio)));
+            const centerX = Math.max(0, Math.min(width - 1, Math.round(rx * (width - 1))));
+            const centerY = Math.max(0, Math.min(height - 1, Math.round(ry * (height - 1))));
+            const cells = [];
+            for (let row = -half; row <= half; row += 1) {
+                for (let col = -half; col <= half; col += 1) {
+                    const px = centerX + col * stride;
+                    const py = centerY + row * stride;
+                    if (px < 0 || py < 0 || px >= width || py >= height) {
+                        cells.push('#FFFFFF');
+                    } else {
+                        cells.push(pixelHexAt(data, width, height, px, py));
+                    }
+                }
+            }
+            const centerIndex = half * size + half;
+            return {
+                color: cells[centerIndex] || '#FFFFFF',
+                cells,
+            };
+        },
+    };
+}
+
 async function sampleSheetColor(pages, sheet, stampsBySheet, textsBySheet, xRatio, yRatio) {
     if (!sheet || !Array.isArray(sheet.items) || !(sheet.width > 0) || !(sheet.height > 0)) {
         throw new Error('当前页面无法取色');
@@ -835,6 +909,7 @@ module.exports = {
     layoutPages,
     processPage,
     processPages,
+    createSheetSampler,
     sampleSheetColor,
     createWatermark,
     enhancePixels,

@@ -456,8 +456,10 @@
 .action-label {
     display: block;
     min-width: 0;
-    flex: 1;
+    flex: 0 1 auto;
     overflow: hidden;
+    font-weight: 500;
+    letter-spacing: 1.5rpx;
     text-align: center;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -674,6 +676,14 @@
 .conversion-retry-button {
     width: 100%;
     margin-top: 36rpx;
+}
+
+.action-coin-icon {
+    width: 30rpx;
+    height: 30rpx;
+    flex: none;
+    margin-right: 6rpx;
+    transform: translateY(1rpx);
 }
 
 @supports (-webkit-background-clip: text) or (background-clip: text) {

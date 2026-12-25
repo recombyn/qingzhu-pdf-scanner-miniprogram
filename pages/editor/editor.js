@@ -150,12 +150,18 @@ Page({
         textSizes: TEXT_SIZES,
         textFontIndex: 1,
         textColorIndex: 0,
-        textBackgroundIndex: 1,
+        textBackgroundIndex: 0,
         textCustomColor: '#111815',
         textCustomBackground: '#FFFFFF',
         eyedropperMode: false,
+        eyedropperVisible: false,
         eyedropperTarget: '',
         eyedropperSampling: false,
+        eyedropperSheetIndex: 0,
+        eyedropperXPct: 50,
+        eyedropperYPct: 50,
+        eyedropperColor: '#111815',
+        eyedropperCells: [],
         textSizeIndex: 1,
         textCustomSizePt: 22,
         textEditMode: false,
@@ -2575,63 +2581,209 @@ Page({
     onStartEyedropper(event) {
         const kind = event && event.currentTarget && event.currentTarget.dataset &&
             event.currentTarget.dataset.kind === 'background' ? 'background' : 'color';
+        const sheetIdx = Number(this.data.sheetIndex || 0);
+        const initialColor = kind === 'background'
+            ? (this.data.textCustomBackground || '#FFFFFF')
+            : (this.data.textCustomColor || '#111815');
+        this._eyedropperRect = null;
+        this._eyedropperSampler = null;
+        this._eyedropperSamplerPromise = null;
+        this._eyedropperLastMove = 0;
+        const placeholderCells = new Array(81).fill(initialColor);
         this.setData({
             textOptionType: '',
             eyedropperMode: true,
+            eyedropperVisible: false,
             eyedropperTarget: kind,
             eyedropperSampling: false,
+            eyedropperSheetIndex: sheetIdx,
+            eyedropperXPct: 50,
+            eyedropperYPct: 50,
+            eyedropperColor: initialColor,
+            eyedropperCells: placeholderCells,
+        }, () => {
+            this.measureEyedropperSheet(sheetIdx);
+            this.ensureEyedropperSampler(sheetIdx);
         });
     },
 
     onCancelEyedropper() {
         if (!this.data.eyedropperMode && !this.data.eyedropperSampling) return;
         this.eyedropperBusy = false;
-        this.setData({ eyedropperMode: false, eyedropperTarget: '', eyedropperSampling: false });
+        this._eyedropperRect = null;
+        this._eyedropperSampler = null;
+        this._eyedropperSamplerPromise = null;
+        this.setData({
+            eyedropperMode: false,
+            eyedropperVisible: false,
+            eyedropperTarget: '',
+            eyedropperSampling: false,
+            eyedropperCells: [],
+        });
     },
 
-    async onEyedropperTap(event) {
-        if (!this.data.eyedropperMode || this.eyedropperBusy) return;
+    onConfirmEyedropper() {
+        if (!this.data.eyedropperMode) return;
+        const kind = this.data.eyedropperTarget === 'background' ? 'background' : 'color';
+        const color = normalizeHexColor(this.data.eyedropperColor);
+        if (color) this.applyCustomTextColor(kind, color);
+        this.eyedropperBusy = false;
+        this._eyedropperRect = null;
+        this._eyedropperSampler = null;
+        this._eyedropperSamplerPromise = null;
+        this.setData({
+            eyedropperMode: false,
+            eyedropperVisible: false,
+            eyedropperTarget: '',
+            eyedropperSampling: false,
+            eyedropperCells: [],
+        });
+    },
+
+    measureEyedropperSheet(sheetIndex) {
+        return new Promise((resolve) => {
+            wx.createSelectorQuery()
+                .select('#eyedropper-sheet-' + sheetIndex)
+                .boundingClientRect((rect) => {
+                    if (rect && rect.width > 0 && rect.height > 0) {
+                        this._eyedropperRect = { sheetIndex, rect };
+                    }
+                    resolve(rect || null);
+                })
+                .exec();
+        });
+    },
+
+    async ensureEyedropperSampler(sheetIndex, initialXRatio, initialYRatio) {
+        const sheet = this.data.sheets && this.data.sheets[sheetIndex];
+        if (!this.data.eyedropperMode || !sheet) return null;
+        if (this._eyedropperSampler && this._eyedropperSampler.sheetIndex === sheetIndex) {
+            return this._eyedropperSampler.sampler;
+        }
+        if (this._eyedropperSamplerPromise && this._eyedropperSamplerPromise.sheetIndex === sheetIndex) {
+            return this._eyedropperSamplerPromise.promise;
+        }
+        this.setData({ eyedropperSampling: true });
+        const promise = (async () => {
+            try {
+                if (typeof scanPages.createSheetSampler === 'function') {
+                    const sampler = await scanPages.createSheetSampler(
+                        this.data.pages,
+                        sheet,
+                        this.data.placedStampsBySheet[sheetIndex],
+                        this.data.placedTextsBySheet[sheetIndex]
+                    );
+                    if (!this.data.eyedropperMode) return null;
+                    this._eyedropperSampler = { sheetIndex, sampler };
+                    if (Number.isFinite(initialXRatio) && Number.isFinite(initialYRatio)) {
+                        const result = sampler.sampleMagnifier(initialXRatio, initialYRatio, 9, 2);
+                        this.setData({
+                            eyedropperColor: result.color,
+                            eyedropperCells: result.cells,
+                        });
+                    }
+                    return sampler;
+                }
+                const fallbackColor = await scanPages.sampleSheetColor(
+                    this.data.pages,
+                    sheet,
+                    this.data.placedStampsBySheet[sheetIndex],
+                    this.data.placedTextsBySheet[sheetIndex],
+                    Number.isFinite(initialXRatio) ? initialXRatio : 0.5,
+                    Number.isFinite(initialYRatio) ? initialYRatio : 0.5
+                );
+                if (this.data.eyedropperMode && fallbackColor) {
+                    this.setData({
+                        eyedropperColor: fallbackColor,
+                        eyedropperCells: new Array(81).fill(fallbackColor),
+                    });
+                }
+                return null;
+            } catch {
+                return null;
+            } finally {
+                if (this._eyedropperSamplerPromise && this._eyedropperSamplerPromise.sheetIndex === sheetIndex) {
+                    this._eyedropperSamplerPromise = null;
+                }
+                if (this.data.eyedropperMode) this.setData({ eyedropperSampling: false });
+            }
+        })();
+        this._eyedropperSamplerPromise = { sheetIndex, promise };
+        return promise;
+    },
+
+    applyEyedropperPosition(sheetIndex, rect, touchX, touchY, visible) {
+        const xRatio = Math.max(0.01, Math.min(0.99, (touchX - rect.left) / rect.width));
+        const yRatio = Math.max(0.01, Math.min(0.99, (touchY - rect.top) / rect.height));
+        const nextData = {
+            eyedropperSheetIndex: sheetIndex,
+            eyedropperXPct: Math.round(xRatio * 1000) / 10,
+            eyedropperYPct: Math.round(yRatio * 1000) / 10,
+        };
+        if (typeof visible === 'boolean') nextData.eyedropperVisible = visible;
+        const cached = this._eyedropperSampler && this._eyedropperSampler.sheetIndex === sheetIndex
+            ? this._eyedropperSampler.sampler
+            : null;
+        if (cached) {
+            const sampled = cached.sampleMagnifier(xRatio, yRatio, 9, 2);
+            nextData.eyedropperColor = sampled.color;
+            nextData.eyedropperCells = sampled.cells;
+            this.setData(nextData);
+        } else {
+            this.setData(nextData);
+            this.ensureEyedropperSampler(sheetIndex, xRatio, yRatio);
+        }
+    },
+
+    updateEyedropperFromEvent(event, forceUpdate, visible) {
+        if (!this.data.eyedropperMode) return;
         const sheetIndex = Number(event.currentTarget.dataset.sheet);
-        const sheet = this.data.sheets[sheetIndex];
-        const touch = (event.changedTouches && event.changedTouches[0]) ||
-            (event.touches && event.touches[0]);
-        if (!sheet || !touch) return;
+        const touch = (event.touches && event.touches[0])
+            || (event.changedTouches && event.changedTouches[0]);
+        if (!touch) {
+            if (visible === false && this.data.eyedropperVisible) {
+                this.setData({ eyedropperVisible: false });
+            }
+            return;
+        }
         const touchX = Number(touch.clientX);
         const touchY = Number(touch.clientY);
         if (!Number.isFinite(touchX) || !Number.isFinite(touchY)) return;
-        const rect = await new Promise(function (resolve) {
-            wx.createSelectorQuery()
-                .select('#eyedropper-sheet-' + sheetIndex)
-                .boundingClientRect(resolve)
-                .exec();
-        });
-        if (!this.data.eyedropperMode || !rect || !(rect.width > 0) || !(rect.height > 0)) return;
-        const xRatio = Math.max(0, Math.min(1, (touchX - rect.left) / rect.width));
-        const yRatio = Math.max(0, Math.min(1, (touchY - rect.top) / rect.height));
-        const kind = this.data.eyedropperTarget === 'background' ? 'background' : 'color';
-        this.eyedropperBusy = true;
-        this.setData({ eyedropperSampling: true });
-        try {
-            const color = await scanPages.sampleSheetColor(
-                this.data.pages,
-                sheet,
-                this.data.placedStampsBySheet[sheetIndex],
-                this.data.placedTextsBySheet[sheetIndex],
-                xRatio,
-                yRatio
-            );
-            if (!this.data.eyedropperMode || this.data.eyedropperTarget !== kind) return;
-            this.applyCustomTextColor(kind, color);
-            this.setData({ eyedropperMode: false, eyedropperTarget: '', eyedropperSampling: false });
-            wx.showToast({ title: '已吸取 ' + color, icon: 'none' });
-        } catch (error) {
-            if (this.data.eyedropperMode) {
-                wx.showToast({ title: (error && error.message) || '取色失败，请重试', icon: 'none' });
-            }
-        } finally {
-            this.eyedropperBusy = false;
-            if (this.data.eyedropperSampling) this.setData({ eyedropperSampling: false });
+        const now = Date.now();
+        if (!forceUpdate && this._eyedropperLastMove && now - this._eyedropperLastMove < 25) return;
+        this._eyedropperLastMove = now;
+        const cachedRect = this._eyedropperRect && this._eyedropperRect.sheetIndex === sheetIndex
+            ? this._eyedropperRect.rect
+            : null;
+        if (cachedRect && cachedRect.width > 0 && cachedRect.height > 0) {
+            this.applyEyedropperPosition(sheetIndex, cachedRect, touchX, touchY, visible);
+            return;
         }
+        this.measureEyedropperSheet(sheetIndex).then((rect) => {
+            if (!this.data.eyedropperMode || !rect || !(rect.width > 0) || !(rect.height > 0)) return;
+            this.applyEyedropperPosition(sheetIndex, rect, touchX, touchY, visible);
+        });
+    },
+
+    onEyedropperTouchStart(event) {
+        this._eyedropperLastMove = 0;
+        const sheetIndex = Number(event.currentTarget.dataset.sheet);
+        if (!this._eyedropperRect || this._eyedropperRect.sheetIndex !== sheetIndex) {
+            this.measureEyedropperSheet(sheetIndex);
+        }
+        this.updateEyedropperFromEvent(event, true, true);
+    },
+
+    onEyedropperTouchMove(event) {
+        this.updateEyedropperFromEvent(event, false, true);
+    },
+
+    onEyedropperTouchEnd(event) {
+        this.updateEyedropperFromEvent(event, true, false);
+    },
+
+    onEyedropperTap(event) {
+        this.updateEyedropperFromEvent(event, true, false);
     },
 
     onSelectTextSize(event) {

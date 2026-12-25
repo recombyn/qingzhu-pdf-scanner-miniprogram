@@ -166,13 +166,14 @@ Page({
         });
 
         // For cloud image files without localPath, download to temp path so image renders reliably with auth headers
-        if (isImg && !normalized.localPath && normalized.url) {
+        if (isImg && !(normalized.filePath || normalized.localPath) && normalized.url) {
             try {
                 const saved = await downloadToLocalFile(normalized, normalized.category || '');
-                if (saved && saved.localPath) {
+                const localPath = saved && (saved.filePath || saved.localPath);
+                if (localPath) {
                     this.setData({
-                        file: Object.assign({}, normalized, saved),
-                        previewImages: [saved.localPath],
+                        file: Object.assign({}, normalized, saved, { filePath: localPath, localPath }),
+                        previewImages: [localPath],
                     });
                 }
             } catch {
@@ -243,11 +244,13 @@ Page({
         wx.showLoading({ title: '正在下载', mask: true });
         try {
             const saved = await downloadToLocalFile(file, file.category || '');
-            this.setData({ file: saved });
-            if (this.data.isImage && saved.localPath) {
+            const localPath = saved && (saved.filePath || saved.localPath);
+            const nextFile = Object.assign({}, file, saved, { filePath: localPath, localPath });
+            this.setData({ file: nextFile });
+            if (this.data.isImage && localPath) {
                 await new Promise((resolve, reject) => {
                     wx.saveImageToPhotosAlbum({
-                        filePath: saved.localPath,
+                        filePath: localPath,
                         success: resolve,
                         fail: reject,
                     });
@@ -256,7 +259,17 @@ Page({
                 wx.showToast({ title: '已保存到相册', icon: 'success' });
             } else {
                 wx.hideLoading();
-                wx.showToast({ title: '已保存到本地文件', icon: 'success' });
+                if (localPath && typeof wx.openDocument === 'function') {
+                    wx.openDocument({
+                        filePath: localPath,
+                        showMenu: true,
+                        fail() {
+                            wx.showToast({ title: '已保存到本地', icon: 'success' });
+                        },
+                    });
+                } else {
+                    wx.showToast({ title: '已保存到本地', icon: 'success' });
+                }
             }
         } catch (error) {
             wx.hideLoading();
@@ -266,34 +279,70 @@ Page({
         }
     },
 
+    invokeShare(localPath, fileName) {
+        if (this.data.isImage && typeof wx.showShareImageMenu === 'function') {
+            wx.showShareImageMenu({
+                path: localPath,
+                fail(err) {
+                    if (err && /cancel/i.test(String(err.errMsg || ''))) return;
+                    wx.previewImage({ urls: [localPath], current: localPath });
+                },
+            });
+            return;
+        }
+        if (typeof wx.shareFileMessage === 'function') {
+            wx.shareFileMessage({
+                filePath: localPath,
+                fileName,
+                fail(err) {
+                    const msg = String((err && err.errMsg) || '');
+                    if (/cancel/i.test(msg)) return;
+                    if (/tap|gesture/i.test(msg)) {
+                        wx.showModal({
+                            title: '文件已就绪',
+                            content: '点击下方按钮发送「' + fileName + '」给微信好友。',
+                            confirmText: '立即发送',
+                            confirmColor: '#20866E',
+                            success({ confirm }) {
+                                if (!confirm) return;
+                                wx.shareFileMessage({
+                                    filePath: localPath,
+                                    fileName,
+                                    fail(retryErr) {
+                                        if (retryErr && /cancel/i.test(String(retryErr.errMsg || ''))) return;
+                                        wx.showToast({ title: '分享失败，请重试', icon: 'none' });
+                                    },
+                                });
+                            },
+                        });
+                        return;
+                    }
+                    wx.showToast({ title: '分享失败，请重试', icon: 'none' });
+                },
+            });
+            return;
+        }
+        wx.showToast({ title: '当前环境不支持直接分享文件', icon: 'none' });
+    },
+
     async onShare() {
         const file = this.data.file;
         if (!file || this.data.busy) return;
+        const existingPath = file.filePath || file.localPath || '';
+        const fileName = file.filename || file.name || '文档';
+        if (existingPath) {
+            this.invokeShare(existingPath, fileName);
+            return;
+        }
         this.setData({ busy: true });
         wx.showLoading({ title: '准备分享', mask: true });
         try {
-            const saved = file.localPath ? file : await downloadToLocalFile(file, file.category || '');
+            const saved = await downloadToLocalFile(file, file.category || '');
+            const localPath = saved && (saved.filePath || saved.localPath);
+            if (!localPath) throw new Error('文件下载失败，请重试');
+            this.setData({ file: Object.assign({}, file, saved, { filePath: localPath, localPath }) });
             wx.hideLoading();
-            if (this.data.isImage && typeof wx.showShareImageMenu === 'function') {
-                wx.showShareImageMenu({
-                    path: saved.localPath,
-                    fail(err) {
-                        if (err && /cancel/i.test(String(err.errMsg || ''))) return;
-                        wx.previewImage({ urls: [saved.localPath], current: saved.localPath });
-                    },
-                });
-            } else if (typeof wx.shareFileMessage === 'function') {
-                wx.shareFileMessage({
-                    filePath: saved.localPath,
-                    fileName: saved.filename,
-                    fail(err) {
-                        if (err && /cancel/i.test(String(err.errMsg || ''))) return;
-                        wx.showToast({ title: '分享失败，请重试', icon: 'none' });
-                    },
-                });
-            } else {
-                wx.showToast({ title: '当前环境不支持直接分享文件', icon: 'none' });
-            }
+            this.invokeShare(localPath, saved.filename || saved.name || fileName);
         } catch (error) {
             wx.hideLoading();
             wx.showToast({ title: (error && error.message) || '分享失败，请重试', icon: 'none' });

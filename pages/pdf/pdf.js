@@ -39,7 +39,8 @@ Page({
         fileExtensions: ['pdf'],
         sourceFormat: 'PDF',
         modeTag: '文档处理',
-        actionLabel: '合并并保存',
+        actionLabel: '免费',
+        actionCoins: 0,
         files: [],
         selectedFile: null,
         awaitingFiles: true,
@@ -118,9 +119,7 @@ Page({
         const baseActionLabel = actionLabels[mode] || '提交转换';
         this._baseActionLabel = baseActionLabel;
         const initialCost = wallet.classifyPdfMode(mode, initialValues);
-        const formattedActionLabel = initialCost.coins > 0
-            ? (baseActionLabel + '（' + initialCost.coins + ' 星币）')
-            : (baseActionLabel + '（免费）');
+        const initialCoins = Number(initialCost && initialCost.coins || 0);
 
         let statusBarHeight = 20;
         let navigationHeight = 64;
@@ -151,7 +150,8 @@ Page({
             description: tool.description,
             icon: tool.icon,
             modeTag: modeTags[mode] || ('目标格式 ' + String(effectiveOutput).toUpperCase()),
-            actionLabel: formattedActionLabel,
+            actionLabel: initialCoins > 0 ? (initialCoins + '星币') : '免费',
+            actionCoins: initialCoins,
             optionValues: initialValues,
             primaryFields: visible.primaryFields,
             advancedFields: visible.advancedFields,
@@ -209,10 +209,9 @@ Page({
             patch.modeTag = '目标格式 ' + String(value).toUpperCase();
         }
         const costInfo = wallet.classifyPdfMode(this.data.mode, nextValues);
-        const baseLabel = this._baseActionLabel || '提交转换';
-        patch.actionLabel = costInfo.coins > 0
-            ? (baseLabel + '（' + costInfo.coins + ' 星币）')
-            : (baseLabel + '（免费）');
+        const nextCoins = Number(costInfo && costInfo.coins || 0);
+        patch.actionLabel = nextCoins > 0 ? (nextCoins + '星币') : '免费';
+        patch.actionCoins = nextCoins;
         this.setData(patch);
     },
 

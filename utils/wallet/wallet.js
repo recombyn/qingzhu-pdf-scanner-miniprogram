@@ -39,7 +39,7 @@ const PDF_OPERATION_COINS = {
     'pdf-merge': 0,
     'pdf-convert': 2,
     'pdf-dewarp': 2,
-    'pdf-ocr': 5,
+    'pdf-ocr': 3,
     'pdf-cad': 5,
 };
 

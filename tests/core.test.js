@@ -167,7 +167,7 @@ test('all declared mini program pages and Qingzhu tabbar icons exist', () => {
     assert.ok(!app.pages.includes('pages/pdf/result'));
     assert.equal(app.window.navigationBarBackgroundColor, '#20866E');
     assert.equal(app.window.navigationBarTextStyle, 'white');
-    assert.equal(app.tabBar.color, '#8D9891');
+    assert.equal(app.tabBar.color, '#AAB3AD');
     assert.equal(app.tabBar.selectedColor, '#49A373');
     assert.equal(app.tabBar.borderStyle, 'black');
     assert.deepEqual(
@@ -2653,8 +2653,8 @@ test('pdf tool option schemas build verified Duhui options and validate inputs a
     assert.equal(wallet.classifyPdfMode('compress', {}).coins, 2);
     assert.equal(wallet.classifyPdfMode('image-dewarp', {}).coins, 2);
     assert.equal(wallet.classifyPdfMode('pdf-word', { ocrMode: 'off' }).coins, 2);
-    assert.equal(wallet.classifyPdfMode('pdf-word', { ocrMode: 'auto' }).coins, 5);
-    assert.equal(wallet.classifyPdfMode('ocr', {}).coins, 5);
+    assert.equal(wallet.classifyPdfMode('pdf-word', { ocrMode: 'auto' }).coins, 3);
+    assert.equal(wallet.classifyPdfMode('ocr', {}).coins, 3);
     assert.equal(wallet.classifyPdfMode('pdf-cad', {}).coins, 5);
     assert.match(read('pages/mine/mine.wxml'), /star-coin\.svg/);
     assert.match(read('pages/mine/mine.wxml'), /\{\{starCoins\}\}/);

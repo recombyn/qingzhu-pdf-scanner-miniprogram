@@ -233,7 +233,10 @@
                     hover-class="primary-button-hover"
                     disabled="{{busy}}"
                     bindtap="onRun"
-                ><text class="action-label">{{actionLabel}}</text></button>
+                >
+                    <image wx:if="{{actionCoins > 0}}" class="action-coin-icon" src="/assets/icons/star-coin.svg" mode="aspectFit"></image>
+                    <text class="action-label">{{actionLabel}}</text>
+                </button>
             </view>
         </block>
     </block>
@@ -277,7 +280,10 @@
                     hover-class="primary-button-hover"
                     disabled="{{busy}}"
                     bindtap="onRun"
-                ><text class="action-label">{{actionLabel}}</text></button>
+                >
+                    <image wx:if="{{actionCoins > 0}}" class="action-coin-icon" src="/assets/icons/star-coin.svg" mode="aspectFit"></image>
+                    <text class="action-label">{{actionLabel}}</text>
+                </button>
             </view>
         </block>
     </block>

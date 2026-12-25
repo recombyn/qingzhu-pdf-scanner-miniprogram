@@ -42,14 +42,14 @@
         </view>
 
         <!-- 普通预览 -->
-        <scroll-view wx:if="{{previewMode === 'single'}}" class="preview-stage" scroll-y
+        <scroll-view wx:if="{{previewMode === 'single'}}" class="preview-stage" scroll-y="{{!eyedropperMode}}"
             scroll-into-view="{{scrollTarget}}" scroll-top="{{dragScrollTop}}" bindscroll="onPaperScroll">
             <view class="paper-list {{collageSheetVisible ? 'paper-list-collage' : ''}}">
                 <view
                     wx:for="{{sheets}}"
                     wx:key="first"
                     id="sheet-{{index}}"
-                    class="doc-sheet-card {{dragSheet === index ? 'sheet-dragging' : ''}}"
+                    class="doc-sheet-card {{dragSheet === index || eyedropperMode ? 'sheet-dragging' : ''}}"
                     style="{{item.style}}"
                     data-sheet="{{index}}"
                     bindtap="onTapBlankSheet"
@@ -110,8 +110,28 @@
                         id="eyedropper-sheet-{{index}}"
                         class="eyedropper-layer"
                         data-sheet="{{index}}"
+                        aria-label="点击预览页任意位置吸取颜色"
                         catchtap="onEyedropperTap"
-                    ></view>
+                        catchtouchstart="onEyedropperTouchStart"
+                        catchtouchmove="onEyedropperTouchMove"
+                        catchtouchend="onEyedropperTouchEnd"
+                        catchtouchcancel="onEyedropperTouchEnd"
+                    >
+                        <view
+                            wx:if="{{eyedropperVisible && eyedropperSheetIndex === index}}"
+                            class="eyedropper-loupe"
+                            style="left: {{eyedropperXPct}}%; top: {{eyedropperYPct}}%;"
+                        >
+                            <view class="eyedropper-grid">
+                                <view
+                                    wx:for="{{eyedropperCells}}"
+                                    wx:key="index"
+                                    class="eyedropper-cell {{index === 40 ? 'eyedropper-cell-center' : ''}}"
+                                    style="background: {{item}};"
+                                ></view>
+                            </view>
+                        </view>
+                    </view>
                 </view>
                 <view wx:if="{{!eyedropperMode}}" class="add-sheet-btn" hover-class="add-sheet-btn-hover" bindtap="onAddBlankPage">
                     <text class="add-sheet-plus">+</text>
@@ -119,10 +139,13 @@
                 </view>
             </view>
         </scroll-view>
-        <view wx:if="{{eyedropperMode}}" class="eyedropper-hint" style="top: {{statusBarHeight + navBarHeight + 14}}px;">
-            <image class="eyedropper-hint-icon" src="/assets/icons/editor-pipette.svg" mode="aspectFit"></image>
-            <text class="eyedropper-hint-text">{{eyedropperSampling ? '正在取色...' : '点击预览页任意位置吸取颜色'}}</text>
+        <view wx:if="{{eyedropperMode}}" class="eyedropper-hint">
             <view class="eyedropper-cancel" catchtap="onCancelEyedropper">取消</view>
+            <view class="eyedropper-preview">
+                <view class="eyedropper-preview-dot" style="background: {{eyedropperColor}};"></view>
+                <text class="eyedropper-preview-hex">{{eyedropperSampling ? '取色中...' : eyedropperColor}}</text>
+            </view>
+            <view class="eyedropper-confirm" catchtap="onConfirmEyedropper">确定</view>
         </view>
         <view wx:if="{{collageSheetVisible}}" class="collage-dock">
             <scroll-view wx:if="{{templatesVisible}}" class="collage-dock-scroll" scroll-x enhanced show-scrollbar="{{false}}">
@@ -402,7 +425,10 @@
                     <text>选择全部</text>
                 </view>
                 <view class="dark-tool-btn" bindtap="onAiAutoDewarp" hover-class="icon-hover">
-                    <image src="/assets/icons/editor-ai-dewarp.svg" mode="aspectFit"></image>
+                    <view class="dark-tool-icon-wrap">
+                        <image src="/assets/icons/editor-ai-dewarp.svg" mode="aspectFit"></image>
+                        <image class="dark-tool-coin-badge" src="/assets/icons/star-coin.svg" mode="aspectFit"></image>
+                    </view>
                     <text>自动矫正</text>
                 </view>
                 <view class="dark-tool-btn" data-delta="-90" bindtap="onDraftRotate" hover-class="icon-hover">
@@ -502,7 +528,7 @@
                                     hover-class="icon-hover"
                                     aria-label="吸色"
                                 >
-                                    <image class="color-pipette-icon" src="/assets/icons/editor-color-grid.svg" mode="aspectFit"></image>
+                                    <image class="color-pipette-icon" src="/assets/icons/editor-eyedropper.svg" mode="aspectFit"></image>
                                 </view>
                             </view>
                         </view>
@@ -542,7 +568,7 @@
                                     hover-class="icon-hover"
                                     aria-label="吸色"
                                 >
-                                    <image class="color-pipette-icon" src="/assets/icons/editor-color-grid.svg" mode="aspectFit"></image>
+                                    <image class="color-pipette-icon" src="/assets/icons/editor-eyedropper.svg" mode="aspectFit"></image>
                                 </view>
                             </view>
                         </view>
