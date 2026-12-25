@@ -22,7 +22,7 @@
         </view>
     </view>
 
-    <scroll-view class="ledger-scroll" scroll-y="{{!exporting}}" bindscrolltolower="onReachBottom">
+    <scroll-view class="ledger-scroll" scroll-y="{{!exporting}}" bindscrolltolower="onReachBottom" lower-threshold="120" refresher-enabled="{{!exporting}}" refresher-triggered="{{refreshing}}" bindrefresherrefresh="onRefresherRefresh">
         <template wx:if="{{loading}}" is="ledgerSkeleton" data="{{rows: skeletonRows, widths: [82, 64, 90, 56, 72, 68], showBalance: true}}"/>
         <view wx:elif="{{items.length}}" class="ledger-list">
             <view class="ledger-row" wx:for="{{items}}" wx:key="id">
@@ -48,7 +48,7 @@
             <text class="list-status-title">{{activeType === 'all' ? '暂无星币明细' : '暂无符合条件的星币明细'}}</text>
         </view>
         <template wx:if="{{loadingMore && !loading}}" is="ledgerSkeleton" data="{{widths: [76, 58], showBalance: true}}"/>
-        <view wx:if="{{items.length && !loading && !loadingMore}}" class="load-footer">
+        <view wx:if="{{items.length && !loading && !loadingMore}}" class="load-footer" bindtap="onReachBottom">
             <text wx:if="{{hasMore}}">上拉加载更多</text>
             <text wx:else>已显示全部 {{total}} 条记录</text>
         </view>

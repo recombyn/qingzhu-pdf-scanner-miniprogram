@@ -21,7 +21,7 @@
         </block>
     </view>
 
-    <scroll-view class="file-scroll" scroll-y="true">
+    <scroll-view class="file-scroll" scroll-y="true" lower-threshold="120" bindscrolltolower="onLoadMore" refresher-enabled="{{true}}" refresher-triggered="{{refreshing}}" bindrefresherrefresh="onRefresherRefresh">
         <view class="file-scroll-body">
             <view wx:if="{{state === 'loading'}}" class="file-skeleton" aria-hidden="true">
                 <view class="file-list-panel">
@@ -83,6 +83,11 @@
                     </view>
                     <view wx:if="{{!selecting}}" class="file-row-arrow"></view>
                 </view>
+            </view>
+
+            <view wx:if="{{state === 'ready' && totalFiles > 0}}" class="load-footer" bindtap="onLoadMore">
+                <text wx:if="{{hasMore}}">上拉加载更多</text>
+                <text wx:else>已显示全部 {{totalFiles}} 个文件</text>
             </view>
 
             <native-ad spacing="{{20}}"></native-ad>

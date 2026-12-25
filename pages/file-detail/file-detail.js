@@ -7,6 +7,7 @@ const filesStore = require('../../utils/files/files');
 
 const DETAIL_CACHE_KEY = 'qingzhu_active_pdf_file_detail';
 const IMAGE_RE = /\.(?:jpe?g|png|webp|bmp|gif)$/i;
+const PREVIEW_URL_CACHE = new Map();
 
 function isImageFile(file) {
     if (!file) return false;
@@ -102,9 +103,17 @@ Page({
     },
 
     async applyFile(file) {
+        const cloudFileId = file.fileId || file.id || '';
         const normalized = Object.assign({}, file, {
+            id: cloudFileId || file.id || '',
+            fileId: cloudFileId,
             filename: file.filename || file.name || '未命名文件',
         });
+        const applyKey = (normalized.id || '') + '|' + normalized.filename;
+        if (this._appliedKey === applyKey && (this.data.previewImages.length || this.data.loadingPreview)) {
+            return;
+        }
+        this._appliedKey = applyKey;
         const isImg = isImageFile(normalized);
         const canEdit = scanProjects.isScanFile(normalized.filename, normalized.category || '', normalized.orderTitle || '');
         wx.setNavigationBarTitle({ title: normalized.filename });
@@ -116,6 +125,8 @@ Page({
             } else if (normalized.url) {
                 previewImages = [normalized.url];
             }
+        } else if (cloudFileId && PREVIEW_URL_CACHE.has(cloudFileId)) {
+            previewImages = PREVIEW_URL_CACHE.get(cloudFileId).slice();
         } else {
             try {
                 const project = scanProjects.findProject(normalized.filename)
@@ -155,10 +166,11 @@ Page({
             } catch {
                 // keep remote URL fallback
             }
-        } else if (!isImg && !previewImages.length && normalized.id && !normalized.isLocal) {
+        } else if (!isImg && !previewImages.length && cloudFileId && !normalized.isLocal) {
             try {
-                const pages = await orderApi.getPreviewPages(normalized.id);
+                const pages = await orderApi.getPreviewPages(cloudFileId);
                 if (Array.isArray(pages) && pages.length) {
+                    PREVIEW_URL_CACHE.set(cloudFileId, pages.slice());
                     this.setData({ previewImages: pages, loadingPreview: false });
                     return;
                 }
@@ -185,7 +197,7 @@ Page({
     onPreview() {
         const file = this.data.file;
         if (!file || this.data.busy) return;
-        if (this.data.previewImages.length) {
+        if (this.data.isImage && this.data.previewImages.length) {
             wx.previewImage({
                 urls: this.data.previewImages,
                 current: this.data.previewImages[this.data.currentPage] || this.data.previewImages[0],

@@ -1357,7 +1357,7 @@ test('files page matches Qingzhu ID photo 5-day cloud retention orders pattern',
     assert.doesNotMatch(markup, /data-action="select"|>多选<\/text>/);
     assert.match(styles, /\.state-illustration\s*\{[^}]*width:\s*360rpx;[^}]*height:\s*220rpx;/);
     assert.match(styles, /\.files-page\s*\{[^}]*background:\s*#FFFFFF;/);
-    assert.match(markup, /<scroll-view class="file-scroll" scroll-y="true">\s*<view class="file-scroll-body">/);
+    assert.match(markup, /<scroll-view class="file-scroll" scroll-y="true"[^>]*>\s*<view class="file-scroll-body">/);
     assert.match(styles, /\.file-toolbar\s*\{[^}]*flex:\s*none;[^}]*padding:\s*0 24rpx;/s);
     assert.match(styles, /\.file-scroll\s*\{[^}]*flex:\s*1;[^}]*min-height:\s*0;/s);
     assert.doesNotMatch(styles, /\.file-scroll\s*\{[^}]*padding:\s*0 24rpx/);
@@ -2040,7 +2040,7 @@ test('ledger filter uses text tabs without any bottom line', () => {
     const markup = read('pages/ledger/ledger.wxml');
     // 工具栏固定在滚动区之外，列表内容放在 scroll-view 内滚动。
     assert.match(markup, /<view class="ledger-toolbar">/);
-    assert.match(markup, /<scroll-view class="ledger-scroll" scroll-y="\{\{!exporting\}\}" bindscrolltolower="onReachBottom">/);
+    assert.match(markup, /<scroll-view class="ledger-scroll" scroll-y="\{\{!exporting\}\}" bindscrolltolower="onReachBottom"[^>]*>/);
     assert.match(styles, /\.ledger-page\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*height:\s*100vh;/s);
     assert.match(styles, /\.ledger-scroll\s*\{[^}]*flex:\s*1;[^}]*min-height:\s*0;/s);
     assert.doesNotMatch(markup, /filter-tab-line/);

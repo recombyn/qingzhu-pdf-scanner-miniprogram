@@ -259,6 +259,13 @@
     transform: rotate(45deg);
 }
 
+.load-footer {
+    padding: 24rpx 24rpx 12rpx;
+    color: #93A098;
+    font-size: 22rpx;
+    text-align: center;
+}
+
 .file-row-name {
     overflow: hidden;
     color: #33433A;

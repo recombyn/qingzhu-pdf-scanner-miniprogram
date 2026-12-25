@@ -103,6 +103,7 @@ Page({
         skeletonRows: [],
         loading: true,
         loadingMore: false,
+        refreshing: false,
         exporting: false,
         userId: '',
         balance: 0,
@@ -128,6 +129,13 @@ Page({
     onPullDownRefresh() {
         this.fetchPage(1, true).finally(function () {
             wx.stopPullDownRefresh();
+        });
+    },
+
+    onRefresherRefresh() {
+        this.setData({ refreshing: true });
+        this.fetchPage(1, true).finally(() => {
+            this.setData({ refreshing: false });
         });
     },
 

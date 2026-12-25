@@ -45,6 +45,9 @@ Page({
         selected: {},
         selectedCount: 0,
         totalFiles: 0,
+        displayLimit: 15,
+        hasMore: false,
+        refreshing: false,
         skeletonRows: [1, 2, 3, 4, 5],
         fileMenuVisible: false,
         fileMenuFileId: '',
@@ -161,13 +164,17 @@ Page({
             files: order.files.filter(file => !convertingIds.has(file.id)),
         })).filter(order => order.files.length);
         const files = visibleOrders.flatMap(order => order.files);
-        const fileRows = visibleOrders.flatMap(order => order.files.map(file => ({
+        const allFileRows = visibleOrders.flatMap(order => order.files.map(file => ({
             ...file,
             orderId: order.id,
             orderTitle: order.title || '',
             category: file.category || order.category || '',
             createdText: order.createdText,
         })));
+        this._allFileRows = allFileRows;
+        const limit = Math.max(15, Number(this.data.displayLimit || 15));
+        const fileRows = allFileRows.slice(0, limit);
+        const hasMore = allFileRows.length > fileRows.length;
         const selected = {};
         files.forEach(file => {
             if (this.data.selected[file.id]) selected[file.id] = true;
@@ -185,10 +192,31 @@ Page({
         });
         this.setData({
             orders: visibleOrders, fileRows, convertingRows, retentionDays, selected,
+            displayLimit: limit,
+            hasMore,
             state: files.length || convertingRows.length ? 'ready' : 'empty',
             totalFiles: files.length + convertingRows.length,
             selecting: this.data.selecting && !!files.length,
             selectedCount: Object.keys(selected).length,
+        });
+    },
+
+    onLoadMore() {
+        const all = this._allFileRows || [];
+        if (!this.data.hasMore || !all.length) return;
+        const nextLimit = Number(this.data.displayLimit || 15) + 15;
+        const fileRows = all.slice(0, nextLimit);
+        this.setData({
+            displayLimit: nextLimit,
+            fileRows,
+            hasMore: all.length > fileRows.length,
+        });
+    },
+
+    onRefresherRefresh() {
+        this.setData({ refreshing: true, displayLimit: 15 });
+        this.loadFiles({ silent: true }).finally(() => {
+            this.setData({ refreshing: false });
         });
     },
 

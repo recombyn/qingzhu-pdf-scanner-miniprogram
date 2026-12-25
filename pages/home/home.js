@@ -290,6 +290,8 @@ Page({
         const item = this.data.recentFiles.find(function (row) { return row.id === id; });
         if (!item) return;
         const detailFile = Object.assign({}, item, {
+            id: item.fileId || item.id,
+            fileId: item.fileId || item.id,
             filename: item.filename || item.name || '未命名文件',
             createdText: item.createdText || item.timeText || '',
             typeIcon: item.icon || '',
