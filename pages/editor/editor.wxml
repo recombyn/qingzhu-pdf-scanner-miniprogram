@@ -55,6 +55,13 @@
                     bindtap="onTapBlankSheet"
                 >
                     <view wx:if="{{sheets.length > 1}}" class="page-badge {{collageSheetVisible && sheetIndex === index ? 'page-badge-active' : ''}}">{{index + 1}}/{{sheets.length}}</view>
+                    <view
+                        wx:if="{{sheets.length > 1 && pages[item.first] && pages[item.first].isBlank}}"
+                        class="blank-sheet-del"
+                        data-sheet="{{index}}"
+                        catchtap="onDeleteSheet"
+                        aria-label="删除空白页"
+                    >×</view>
                     <template is="paperImages" data="{{sheet: item, sheetIdx: index, pages: pages, selected: selectedCanvasItem, interactive: isCollageActive || collageSheetVisible, tapHandler: (isCollageActive || collageSheetVisible) ? 'onSelectCanvasItem' : 'onTapBlankSheet'}}"/>
 
                     <!-- 元素间智能对齐辅助线 -->
@@ -102,6 +109,10 @@
                         data-sheet="{{index}}"
                         catchtap="onEyedropperTap"
                     ></view>
+                </view>
+                <view wx:if="{{!eyedropperMode}}" class="add-sheet-btn" hover-class="add-sheet-btn-hover" bindtap="onAddBlankPage">
+                    <text class="add-sheet-plus">+</text>
+                    <text class="add-sheet-text">添加空白页</text>
                 </view>
             </view>
         </scroll-view>

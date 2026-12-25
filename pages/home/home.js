@@ -304,6 +304,13 @@ Page({
             createdText: item.createdText || item.timeText || '',
             typeIcon: item.icon || '',
         });
+        if (
+            scanProjects.isScanFile(detailFile.filename, detailFile.category, detailFile.orderTitle)
+            && (scanProjects.findProject(detailFile.filename) || scanProjects.findProject(detailFile.id) || scanProjects.findProject(detailFile.orderTitle))
+        ) {
+            fileEditor.openScannedFile(detailFile);
+            return;
+        }
         try {
             wx.setStorageSync('qingzhu_active_pdf_file_detail', detailFile);
         } catch {

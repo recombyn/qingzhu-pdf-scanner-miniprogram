@@ -249,6 +249,7 @@ async function saveProject(name, info) {
         name,
         docTitle,
         fileId: String(input.fileId || (existing && existing.fileId) || '').trim(),
+        cloudFileId: String(input.cloudFileId || (existing && existing.cloudFileId) || '').trim(),
         aliases: buildMergedAliases(existing, Object.assign({}, input, { docTitle }), name),
         pages,
         previewPaths,
@@ -314,7 +315,14 @@ function isScanCategory(category, title) {
         || /文档扫描/.test(String(title || ''));
 }
 
+function hasNonPdfExtension(name) {
+    const text = String(name || '').trim();
+    const match = text.match(/\.([a-z0-9]{1,10})$/i);
+    return Boolean(match && match[1].toLowerCase() !== 'pdf');
+}
+
 function isScanFile(name, category, title) {
+    if (hasNonPdfExtension(name)) return false;
     return isScanCategory(category, title) || Boolean(findProject(name));
 }
 

@@ -83,7 +83,7 @@ Page({
 
     refreshLocalProjectPreview() {
         const file = this.data.file;
-        if (!file) return;
+        if (!file || !this.data.canEdit) return;
         try {
             const project = scanProjects.findProject(file.filename)
                 || scanProjects.findProject(file.id)
@@ -127,7 +127,7 @@ Page({
             }
         } else if (cloudFileId && PREVIEW_URL_CACHE.has(cloudFileId)) {
             previewImages = PREVIEW_URL_CACHE.get(cloudFileId).slice();
-        } else {
+        } else if (canEdit) {
             try {
                 const project = scanProjects.findProject(normalized.filename)
                     || scanProjects.findProject(normalized.id)

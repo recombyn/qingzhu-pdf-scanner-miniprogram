@@ -24,6 +24,17 @@ function httpRequest(method, path, data, token, timeout = 30000) {
     });
 }
 
+function parseResponse(result) {
+    const payload = result && result.data && typeof result.data === 'object' ? result.data : {};
+    if (Number(result && result.statusCode) >= 200 && Number(result && result.statusCode) < 300 && payload.ok) {
+        return payload;
+    }
+    const error = new Error(payload.message || '云端文件服务暂时不可用');
+    error.statusCode = Number(result && result.statusCode) || 500;
+    error.code = payload.code || '';
+    throw error;
+}
+
 async function requestApi(method, path, data, token, timeout = 30000) {
     const app = typeof getApp === 'function' ? getApp() : null;
     const header = token ? { Authorization: 'Bearer ' + token } : {};
@@ -48,14 +59,7 @@ async function requestApi(method, path, data, token, timeout = 30000) {
     } else {
         result = await httpRequest(method, path, data, token, timeout);
     }
-    const payload = result && result.data && typeof result.data === 'object' ? result.data : {};
-    if (Number(result && result.statusCode) >= 200 && Number(result && result.statusCode) < 300 && payload.ok) {
-        return payload;
-    }
-    const error = new Error(payload.message || '云端文件服务暂时不可用');
-    error.statusCode = Number(result && result.statusCode) || 500;
-    error.code = payload.code || '';
-    throw error;
+    return parseResponse(result);
 }
 
 async function withSession(task) {
@@ -120,7 +124,20 @@ function downloadFile(url, filename) {
 module.exports = {
     listOrders,
     renameFile(fileId, name) {
-        return withSession(token => requestApi('POST', '/api/v1/pdf/files/rename', { fileId, name }, token));
+        return withSession(async function (token) {
+            try {
+                return await requestApi('POST', '/api/v1/pdf/files/rename', { fileId, name }, token);
+            } catch (error) {
+                if (!error || error.code !== 'CLOUD_CONTAINER_REQUEST_FAILED') throw error;
+            }
+            try {
+                return await requestApi('POST', '/api/v1/pdf/files/rename', { fileId, name }, token);
+            } catch (retryError) {
+                if (!retryError || retryError.code !== 'CLOUD_CONTAINER_REQUEST_FAILED') throw retryError;
+                const result = await httpRequest('POST', '/api/v1/pdf/files/rename', { fileId, name }, token);
+                return parseResponse(result);
+            }
+        });
     },
     deleteFiles(fileIds) {
         return withSession(async function (token) {
@@ -141,7 +158,12 @@ module.exports = {
                 if (fileIds.length && fileIds.every(function (id) { return !existingIds.has(id); })) {
                     return { deleted: fileIds.length };
                 }
-                throw retryError || firstError;
+                const transportError = retryError || firstError;
+                if (transportError && transportError.code === 'CLOUD_CONTAINER_REQUEST_FAILED') {
+                    const fallback = await httpRequest('POST', '/api/v1/pdf/files/delete', { fileIds }, token);
+                    return parseResponse(fallback);
+                }
+                throw transportError;
             }
         });
     },

@@ -388,7 +388,7 @@ test('scanned files in recent and file lists can be reopened in the editor', asy
     filesPage.setData = patch => Object.assign(filesPage.data, patch);
     filesPage.onFileMenu({ currentTarget: { dataset: { fileId: 'f1' } } });
     assert.equal(navigations.length, 2);
-    assert.match(navigations[1], /^\/pages\/file-detail\/file-detail\?id=f1/);
+    assert.match(navigations[1], /^\/pages\/editor\/editor\?mode=project/);
 });
 
 test('scan projects persist originals and match cloud filenames by alias or category', async t => {
@@ -1066,7 +1066,7 @@ test('editor provides document preview, dark 8-handle crop editor, 5 filters and
     assert.match(styles, /\.crop-handle/);
     assert.match(styles, /\.crop-pill/);
     assert.doesNotMatch(markup, /grid-stage|grid-page-thumb|grid-page-sheet|paper-add-bar/);
-    assert.doesNotMatch(markup, /图片边距|添加空白页|页面管理|margin-panel/);
+    assert.doesNotMatch(markup, /图片边距|页面管理|margin-panel/);
     assert.match(script, /wallet\.ensureSufficientCoins/);
     assert.match(script, /scanPages\.processPages/);
     assert.match(script, /pdfClient\.convertMany/);

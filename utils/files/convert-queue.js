@@ -181,6 +181,7 @@ function requestNotifyPermission() {
 }
 
 function notifyTaskComplete(task, sourceSaveFailed) {
+    if (task && task.silent) return;
     if (typeof wx === 'undefined') return;
     task.dismissed = true;
     emit({ type: 'done-notice', taskId: task.id });
@@ -191,6 +192,7 @@ function notifyTaskComplete(task, sourceSaveFailed) {
 }
 
 function notifyTaskFailed(task, error) {
+    if (task && task.silent) return;
     if (typeof wx === 'undefined') return;
     const message = (error && error.message) || '请稍后重试';
     if (typeof wx.showModal === 'function') {
@@ -223,6 +225,7 @@ function enqueue(spec) {
         owner: filesStore.currentOwner(),
         id: 'task-' + now + '-' + Math.random().toString(36).slice(2, 6),
         mode: spec.mode || 'convert',
+        silent: Boolean(spec.silent),
         title: spec.title || spec.category || '文档转换',
         category: spec.category || '文档转换',
         sourceName: spec.sourceName || spec.title || '文档',

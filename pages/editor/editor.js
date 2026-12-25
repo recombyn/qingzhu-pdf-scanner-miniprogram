@@ -11,6 +11,7 @@ const profileApi = require('../../utils/core/profile');
 const wallet = require('../../utils/wallet/wallet');
 const stampStore = require('../../utils/editor/stamp-store');
 const scanProjects = require('../../utils/files/scan-projects');
+const orderApi = require('../../utils/wallet/order-api');
 
 const EDIT_ACTIONS = [
     { key: 'to-word', label: '转 Word', icon: '/assets/icons/edit-word.svg' },
@@ -265,6 +266,8 @@ Page({
         this.projectKey = record.name || '';
         this.projectAliases = Array.isArray(record.aliases) ? record.aliases.slice() : [];
         this.projectFileId = record.fileId || '';
+        this.projectCloudFileId = record.cloudFileId
+            || (/^[a-f0-9]{32}$/.test(String(record.fileId || '')) ? record.fileId : '');
         this.newScan = false;
         this.setData({
             docTitle: state.docTitle || record.docTitle || fallbackTitle || this.data.docTitle,
@@ -555,6 +558,49 @@ Page({
         if (this.exitCloudSyncSubmitted || this.restoringProject) return false;
         if (!this.data.pages || !this.data.pages.length) return false;
         if (this.data.singleScan && this.newScan) return false;
+
+        // 过滤掉没有任何元素（无图片、无签章/水印、无文字）的纯空白页
+        const rawPages = this.data.pages || [];
+        const rawSheets = this.data.sheets || [];
+        const rawStampsBySheet = this.data.placedStampsBySheet || [];
+        const rawTextsBySheet = this.data.placedTextsBySheet || [];
+        const droppedBlankPageIndices = new Set();
+        const droppedSheetIndices = new Set();
+        rawSheets.forEach((sheet, sheetIdx) => {
+            const firstPage = rawPages[sheet.first];
+            const hasImages = Array.isArray(sheet.items) && sheet.items.length > 0;
+            const hasStamps = Array.isArray(rawStampsBySheet[sheetIdx]) && rawStampsBySheet[sheetIdx].length > 0;
+            const hasTexts = Array.isArray(rawTextsBySheet[sheetIdx]) && rawTextsBySheet[sheetIdx].length > 0;
+            if (firstPage && firstPage.isBlank && !hasImages && !hasStamps && !hasTexts) {
+                droppedBlankPageIndices.add(sheet.first);
+                droppedSheetIndices.add(sheetIdx);
+            }
+        });
+        if (droppedBlankPageIndices.size) {
+            const keptPages = rawPages.filter((_, idx) => !droppedBlankPageIndices.has(idx));
+            if (keptPages.length) {
+                const keptStamps = (this.data.placedStamps || [])
+                    .filter(s => !droppedSheetIndices.has(s.sheetIndex))
+                    .map(s => {
+                        let shift = 0;
+                        droppedSheetIndices.forEach(d => { if (d < s.sheetIndex) shift += 1; });
+                        return shift ? Object.assign({}, s, { sheetIndex: s.sheetIndex - shift }) : s;
+                    });
+                const keptTexts = (this.data.placedTexts || [])
+                    .filter(t => !droppedSheetIndices.has(t.sheetIndex))
+                    .map(t => {
+                        let shift = 0;
+                        droppedSheetIndices.forEach(d => { if (d < t.sheetIndex) shift += 1; });
+                        return shift ? Object.assign({}, t, { sheetIndex: t.sheetIndex - shift }) : t;
+                    });
+                this.setData({ placedStamps: keptStamps, placedTexts: keptTexts });
+                this.syncPages(keptPages, Math.min(this.data.currentIndex || 0, keptPages.length - 1));
+            } else {
+                // 全部都是无元素的纯空白页，无需保存与转换
+                return false;
+            }
+        }
+
         this.flushProjectSave();
         if (this.pendingCloudTask || this.cloudConversionSubmitted) return false;
         if (typeof auth.isSignedIn !== 'function' || !auth.isSignedIn()) return false;
@@ -580,11 +626,14 @@ Page({
         const docTitle = this.data.docTitle;
         const baseName = safeDocBaseName(docTitle);
         const previousName = this.projectKey || '';
+        const previousLocalFileId = this.projectFileId || '';
+        const previousCloudFileId = this.projectCloudFileId || '';
         const existingAliases = Array.isArray(this.projectAliases) ? this.projectAliases.slice() : [];
         const paperWidthMm = (sheetsSnapshot[0] && sheetsSnapshot[0].paperWidthMm) || scanPages.PAPER.width;
 
         convertQueue.enqueue({
             mode: 'scan-pdf',
+            silent: true,
             title: '文档扫描 · ' + baseName,
             category: '文档扫描',
             sourceName: baseName + '.pdf',
@@ -625,6 +674,10 @@ Page({
                 });
                 const first = converted && converted.files && converted.files[0];
                 if (!first) throw new Error('云端未返回 PDF 文件');
+                const newCloudFileId = (converted && Array.isArray(converted.storedFiles) && converted.storedFiles[0] && converted.storedFiles[0].id) || '';
+                if (previousCloudFileId && /^[a-f0-9]{32}$/.test(previousCloudFileId) && previousCloudFileId !== newCloudFileId) {
+                    await orderApi.deleteFiles([previousCloudFileId]).catch(function () {});
+                }
                 const localRecord = await filesStore.addFile({
                     name: first.name,
                     filePath: first.filePath,
@@ -632,11 +685,15 @@ Page({
                     pages: processed.length,
                     category: '文档扫描',
                 }, owner);
+                if (previousLocalFileId && localRecord && localRecord.id && previousLocalFileId !== localRecord.id && typeof filesStore.deleteFile === 'function') {
+                    filesStore.deleteFile(previousLocalFileId);
+                }
                 const aliases = existingAliases.concat([baseName, baseName + '.pdf', first.name, localRecord && localRecord.name])
                     .filter(Boolean);
                 await scanProjects.saveProject(first.name, {
                     docTitle,
                     fileId: localRecord && localRecord.id || '',
+                    cloudFileId: newCloudFileId || previousCloudFileId,
                     aliases,
                     previousName: previousName && previousName !== first.name ? previousName : '',
                     pages: projectPages,
@@ -943,6 +1000,24 @@ Page({
                 this.focusSheet();
             },
         });
+    },
+
+    onDeleteSheet(event) {
+        const sheetIdx = Number(event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.sheet);
+        const sheet = this.data.sheets && this.data.sheets[sheetIdx];
+        if (!sheet || this.data.sheets.length <= 1) return;
+        const pageIdx = sheet.first;
+        const target = this.data.pages && this.data.pages[pageIdx];
+        if (!target || !target.isBlank) return;
+        const nextPages = this.data.pages.filter((_, idx) => idx !== pageIdx);
+        const nextStamps = (this.data.placedStamps || [])
+            .filter(s => s.sheetIndex !== sheetIdx)
+            .map(s => s.sheetIndex > sheetIdx ? Object.assign({}, s, { sheetIndex: s.sheetIndex - 1 }) : s);
+        const nextTexts = (this.data.placedTexts || [])
+            .filter(t => t.sheetIndex !== sheetIdx)
+            .map(t => t.sheetIndex > sheetIdx ? Object.assign({}, t, { sheetIndex: t.sheetIndex - 1 }) : t);
+        this.setData({ placedStamps: nextStamps, placedTexts: nextTexts });
+        this.syncPages(nextPages, Math.min(Math.max(0, pageIdx - 1), nextPages.length - 1));
     },
 
     onAddBlankPage() {

@@ -39,7 +39,9 @@ async function openScannedFile(file) {
     const filename = String(file.filename || file.name || '');
     const project = findProjectForFile(file, filename);
     if (project && Array.isArray(project.pages) && project.pages.length) {
-        return openProjectRecord(project, filename);
+        const cloudFileId = !file.isLocal ? String(file.fileId || file.id || '') : (project.cloudFileId || '');
+        const enriched = Object.assign({}, project, cloudFileId ? { cloudFileId } : {});
+        return openProjectRecord(enriched, filename);
     }
     const extension = fileFilter.getExtension(filename, file.extension || '');
     if (fileFilter.IMAGE_EXTENSIONS.includes(extension)) {
