@@ -63,6 +63,23 @@ const TEXT_SIZES = [
     { key: 'medium', label: '中号', value: 5.5, pt: 22 },
     { key: 'large', label: '大号', value: 7.5, pt: 30 },
 ];
+const SHAPE_TYPES = [
+    { key: 'rect', label: '矩形', icon: '/assets/icons/shape-rect.svg' },
+    { key: 'circle', label: '圆形', icon: '/assets/icons/shape-circle.svg' },
+    { key: 'arrow', label: '箭头', icon: '/assets/icons/shape-arrow.svg' },
+    { key: 'line', label: '直线', icon: '/assets/icons/shape-line.svg' },
+];
+const ANNOTATION_COLORS = ['#E53935', '#111815', '#1E73D8', '#20866E', '#F59E0B', '#FFFFFF'];
+const STROKE_WIDTH_OPTIONS = [
+    { key: 'thin', label: '细', dotClass: 'sm', shapePct: 0.45, borderRpx: 4, brushPct: 0.6 },
+    { key: 'medium', label: '中', dotClass: 'md', shapePct: 0.75, borderRpx: 6, brushPct: 1.1 },
+    { key: 'thick', label: '粗', dotClass: 'lg', shapePct: 1.2, borderRpx: 10, brushPct: 1.9 },
+];
+const MOSAIC_SIZE_OPTIONS = [
+    { key: 'small', label: '小', dotClass: 'sm', blockPct: 1.6, brushPct: 3.6 },
+    { key: 'medium', label: '中', dotClass: 'md', blockPct: 2.4, brushPct: 5.2 },
+    { key: 'large', label: '大', dotClass: 'lg', blockPct: 3.6, brushPct: 7.5 },
+];
 const TEXT_SIZE_PT_MIN = 10;
 const TEXT_SIZE_PT_MAX = 60;
 function clampTextSizePt(pt) {
@@ -107,6 +124,9 @@ function buildPdfCacheKey(data) {
             data.sheets,
             data.placedStampsBySheet,
             data.placedTextsBySheet,
+            data.placedShapesBySheet,
+            data.placedStrokes,
+            data.placedMosaics,
         ]);
     } catch (error) {
         return '';
@@ -166,6 +186,28 @@ Page({
         textCustomSizePt: 22,
         textEditMode: false,
         textOptionType: '',
+        annotationTool: '',
+        shapeTypes: SHAPE_TYPES,
+        annotationColors: ANNOTATION_COLORS,
+        strokeWidthOptions: STROKE_WIDTH_OPTIONS,
+        mosaicSizeOptions: MOSAIC_SIZE_OPTIONS,
+        activeShapeType: 'rect',
+        shapeColor: '#E53935',
+        shapeWidthKey: 'medium',
+        brushColor: '#E53935',
+        brushWidthKey: 'medium',
+        mosaicMode: 'brush',
+        mosaicSizeKey: 'medium',
+        placedShapes: [],
+        placedShapesBySheet: [],
+        selectedShapeUid: '',
+        placedStrokes: [],
+        placedStrokesBySheet: [],
+        placedMosaics: [],
+        placedMosaicsBySheet: [],
+        selectedDrawUid: '',
+        selectedDrawKind: '',
+        sheetAnnotationImages: [],
         placedTexts: [],
         placedTextsBySheet: [],
         selectedTextUid: '',
@@ -311,6 +353,9 @@ Page({
             placedStamps: Array.isArray(state.placedStamps) ? state.placedStamps : [],
             crossPageStamp: state.crossPageStamp || null,
             placedTexts: Array.isArray(state.placedTexts) ? state.placedTexts : [],
+            placedShapes: Array.isArray(state.placedShapes) ? state.placedShapes : [],
+            placedStrokes: Array.isArray(state.placedStrokes) ? state.placedStrokes : [],
+            placedMosaics: Array.isArray(state.placedMosaics) ? state.placedMosaics : [],
             textFontIndex: Number.isInteger(state.textFontIndex) ? state.textFontIndex : 0,
             textColorIndex: Number.isInteger(state.textColorIndex) ? state.textColorIndex : 0,
             textBackgroundIndex: Number.isInteger(state.textBackgroundIndex) ? state.textBackgroundIndex : 0,
@@ -375,6 +420,9 @@ Page({
             placedStamps: data.placedStamps || [],
             crossPageStamp: data.crossPageStamp || null,
             placedTexts: data.placedTexts || [],
+            placedShapes: data.placedShapes || [],
+            placedStrokes: data.placedStrokes || [],
+            placedMosaics: data.placedMosaics || [],
             textFontIndex: data.textFontIndex,
             textColorIndex: data.textColorIndex,
             textBackgroundIndex: data.textBackgroundIndex,
@@ -552,6 +600,20 @@ Page({
             return { ...text, sheetIndex: next < 0 ? Math.min(text.sheetIndex, sheets.length - 1) : next };
         });
         const placedTextsBySheet = this.computePlacedTextsBySheet(sheets, placedTexts);
+        const remapSheetIndex = (entry) => {
+            const previous = this.data.sheets[entry.sheetIndex];
+            if (!previous || this.data.sheets.length === sheets.length) return entry;
+            const anchor = this.data.pages[previous.first];
+            const index = anchor && decorated.findIndex(page => page.id === anchor.id);
+            const next = sheets.findIndex(sheet => sheet.first === index || sheet.items.some(item => item.index === index));
+            return { ...entry, sheetIndex: next < 0 ? Math.min(entry.sheetIndex, sheets.length - 1) : next };
+        };
+        const placedShapes = (this.data.placedShapes || []).map(remapSheetIndex);
+        const placedShapesBySheet = this.computePlacedShapesBySheet(sheets, placedShapes);
+        const placedStrokes = (this.data.placedStrokes || []).map(remapSheetIndex);
+        const placedMosaics = (this.data.placedMosaics || []).map(remapSheetIndex);
+        const placedStrokesBySheet = this.computePlacedDrawObjectsBySheet(sheets, placedStrokes, 'stroke');
+        const placedMosaicsBySheet = this.computePlacedDrawObjectsBySheet(sheets, placedMosaics, 'mosaic');
         this.setData({
             sheets,
             sheetIndex,
@@ -564,6 +626,13 @@ Page({
             placedStampsBySheet,
             placedTexts,
             placedTextsBySheet,
+            placedShapes,
+            placedShapesBySheet,
+            placedStrokes,
+            placedStrokesBySheet,
+            placedMosaics,
+            placedMosaicsBySheet,
+            sheetAnnotationImages: sheets.map(function () { return ''; }),
             ...patch,
         });
         if (!this.restoringProject) this.scheduleProjectSave();
@@ -649,6 +718,7 @@ Page({
         const textsSnapshot = (this.data.placedTextsBySheet || []).map(list =>
             Array.isArray(list) ? list.map(tx => Object.assign({}, tx)) : []
         );
+        const extraSnapshot = this.buildExtraAnnotationsBySheet(sheetsSnapshot);
         const projectPages = this.projectPagesSnapshot();
         const projectState = this.projectStateSnapshot();
         const docTitle = this.data.docTitle;
@@ -673,7 +743,8 @@ Page({
                     null,
                     null,
                     stampsSnapshot,
-                    textsSnapshot
+                    textsSnapshot,
+                    extraSnapshot
                 );
                 const renderedPreviewPaths = processed.map(function (page) { return page && page.path; }).filter(Boolean);
                 const app = typeof getApp === 'function' ? getApp() : null;
@@ -1310,7 +1381,8 @@ Page({
                 null,
                 null,
                 this.data.placedStampsBySheet,
-                this.data.placedTextsBySheet
+                this.data.placedTextsBySheet,
+                this.buildExtraAnnotationsBySheet(this.data.sheets)
             );
             this.stopProcessing();
             const baseName = safeDocBaseName(this.data.docTitle);
@@ -1818,7 +1890,8 @@ Page({
             },
             () => this.cancelRequested,
             this.data.placedStampsBySheet,
-            this.data.placedTextsBySheet
+            this.data.placedTextsBySheet,
+            this.buildExtraAnnotationsBySheet(this.data.sheets)
         );
         if (this.cancelRequested) {
             const error = new Error('已取消处理');
@@ -2026,7 +2099,13 @@ Page({
             const sheets = long ? this.data.sheets : [this.data.sheets[this.data.sheetIndex]];
             const stamps = long ? this.data.placedStampsBySheet : [this.data.placedStampsBySheet[this.data.sheetIndex] || []];
             const texts = long ? this.data.placedTextsBySheet : [this.data.placedTextsBySheet[this.data.sheetIndex] || []];
-            const rendered = await scanPages.processPages(this.data.pages, sheets, null, () => this.cancelRequested, stamps, texts);
+            const extraAll = this.buildExtraAnnotationsBySheet(this.data.sheets);
+            const extra = long ? extraAll : {
+                shapesBySheet: [extraAll.shapesBySheet[this.data.sheetIndex] || []],
+                strokesBySheet: [extraAll.strokesBySheet[this.data.sheetIndex] || []],
+                mosaicsBySheet: [extraAll.mosaicsBySheet[this.data.sheetIndex] || []],
+            };
+            const rendered = await scanPages.processPages(this.data.pages, sheets, null, () => this.cancelRequested, stamps, texts, extra);
             if (this.cancelRequested) return;
             let page = rendered[0];
             if (long) {
@@ -2070,7 +2149,7 @@ Page({
         const sheetIndex = Number(event.currentTarget.dataset.sheet);
         const sheet = this.data.sheets[sheetIndex];
         if (!sheet || this.objectDrag) return;
-        this.setData({ selectedCanvasItem: -1, selectedStampUid: '', selectedTextUid: '', sheetIndex,
+        this.setData({ selectedCanvasItem: -1, selectedStampUid: '', selectedTextUid: '', selectedShapeUid: '', selectedDrawUid: '', selectedDrawKind: '', sheetIndex,
             currentIndex: sheet.first, currentPage: this.data.pages[sheet.first] });
     },
 
@@ -2083,7 +2162,7 @@ Page({
         if (!this.data.isCollageActive && !this.data.collageSheetVisible) return;
         const index = Number(event.currentTarget.dataset.index);
         if (!this.data.pages[index]) return;
-        this.setData({ selectedCanvasItem: index, selectedStampUid: '', selectedTextUid: '', sheetIndex: Number(event.currentTarget.dataset.sheet),
+        this.setData({ selectedCanvasItem: index, selectedStampUid: '', selectedTextUid: '', selectedShapeUid: '', sheetIndex: Number(event.currentTarget.dataset.sheet),
             currentIndex: index, currentPage: this.data.pages[index] });
     },
 
@@ -2093,20 +2172,35 @@ Page({
         this.suppressObjectTapUntil = 0;
         const { uid, action = 'move', kind } = event.currentTarget.dataset;
         const isText = kind === 'text';
+        const isShape = kind === 'shape';
+        const isStroke = kind === 'stroke';
+        const isMosaic = kind === 'mosaic';
         const sheetIdx = Number(event.currentTarget.dataset.sheet);
         const index = Number(event.currentTarget.dataset.index);
         const sheet = this.data.sheets[sheetIdx];
-        if (!sheet || (isText ? this.data.selectedTextUid !== uid : uid ? this.data.selectedStampUid !== uid : this.data.selectedCanvasItem !== index)) return;
-        const list = isText ? this.data.placedTextsBySheet[sheetIdx] : uid ? this.data.placedStampsBySheet[sheetIdx] : sheet.items;
+        if (!sheet || (isText ? this.data.selectedTextUid !== uid
+            : isShape ? this.data.selectedShapeUid !== uid
+            : (isStroke || isMosaic) ? this.data.selectedDrawUid !== uid
+            : uid ? this.data.selectedStampUid !== uid
+            : this.data.selectedCanvasItem !== index)) return;
+        const list = isText ? this.data.placedTextsBySheet[sheetIdx]
+            : isShape ? this.data.placedShapesBySheet[sheetIdx]
+            : isStroke ? this.data.placedStrokesBySheet[sheetIdx]
+            : isMosaic ? this.data.placedMosaicsBySheet[sheetIdx]
+            : uid ? this.data.placedStampsBySheet[sheetIdx]
+            : sheet.items;
         const slot = list.findIndex(item => uid ? item.uid === uid : item.index === index);
         if (slot < 0) return;
         const item = list[slot];
         const drag = {
-            kind: isText ? 'text' : uid ? 'stamp' : 'image', action, uid, index, sheetIdx, target: sheetIdx,
-            cross: isText ? false : !!item.isCrossPage,
+            kind: isText ? 'text' : isShape ? 'shape' : isStroke ? 'stroke' : isMosaic ? 'mosaic' : uid ? 'stamp' : 'image', action, uid, index, sheetIdx, target: sheetIdx,
+            cross: (isText || isShape || isStroke || isMosaic) ? false : !!item.isCrossPage,
             start: { clientX: touch.clientX, clientY: touch.clientY },
             box: uid ? item : gestures.imageBox(item, sheet),
             path: isText ? 'placedTextsBySheet[' + sheetIdx + '][' + slot + '].style'
+                : isShape ? 'placedShapesBySheet[' + sheetIdx + '][' + slot + '].style'
+                : isStroke ? 'placedStrokesBySheet[' + sheetIdx + '][' + slot + '].style'
+                : isMosaic ? 'placedMosaicsBySheet[' + sheetIdx + '][' + slot + '].style'
                 : uid ? 'placedStampsBySheet[' + sheetIdx + '][' + slot + '].style'
                 : 'sheets[' + sheetIdx + '].items[' + slot + '].style',
             initialStyle: item.style,
@@ -2235,6 +2329,46 @@ Page({
             this.scheduleProjectSave();
             return;
         }
+        if (drag.kind === 'shape') {
+            const placedShapes = (this.data.placedShapes || []).map(sh => sh.uid === drag.uid
+                ? Object.assign({}, sh, box, { sheetIndex: drag.target })
+                : sh);
+            const placedShapesBySheet = this.computePlacedShapesBySheet(this.data.sheets, placedShapes);
+            const first = this.data.sheets[drag.target].first;
+            this.setData({
+                ...patch,
+                placedShapes,
+                placedShapesBySheet,
+                selectedShapeUid: drag.uid,
+                sheetIndex: drag.target,
+                currentIndex: first,
+                currentPage: this.data.pages[first],
+            });
+            this.scheduleProjectSave();
+            return;
+        }
+        if (drag.kind === 'stroke' || drag.kind === 'mosaic') {
+            const isStroke = drag.kind === 'stroke';
+            const listKey = isStroke ? 'placedStrokes' : 'placedMosaics';
+            const bySheetKey = isStroke ? 'placedStrokesBySheet' : 'placedMosaicsBySheet';
+            const updated = (this.data[listKey] || []).map(entry => entry.uid === drag.uid
+                ? Object.assign({}, entry, box, { sheetIndex: drag.target })
+                : entry);
+            const bySheet = this.computePlacedDrawObjectsBySheet(this.data.sheets, updated, drag.kind);
+            const first = this.data.sheets[drag.target].first;
+            this.setData({
+                ...patch,
+                [listKey]: updated,
+                [bySheetKey]: bySheet,
+                selectedDrawUid: drag.uid,
+                selectedDrawKind: drag.kind,
+                sheetIndex: drag.target,
+                currentIndex: first,
+                currentPage: this.data.pages[first],
+            });
+            this.scheduleProjectSave();
+            return;
+        }
         if (drag.uid) {
             const placedStamps = this.data.placedStamps.map(st => st.uid === drag.uid ?
                 { ...st, ...box, sheetIndex: drag.target } : st);
@@ -2270,9 +2404,24 @@ Page({
     },
 
     onDeleteObject(event) {
-        const { kind, uid } = event.currentTarget.dataset;
+        const { kind, uid, index } = (event && event.currentTarget && event.currentTarget.dataset) || {};
+        const dedupeKey = (kind || '') + ':' + (uid || index || '');
+        const now = Date.now();
+        if (this._lastDeleteKey === dedupeKey && this._lastDeleteAt && now - this._lastDeleteAt < 250) {
+            return;
+        }
+        this._lastDeleteKey = dedupeKey;
+        this._lastDeleteAt = now;
         if (kind === 'text') {
             this.onDeleteText(event);
+            return;
+        }
+        if (kind === 'shape') {
+            this.onDeleteShape(event);
+            return;
+        }
+        if (kind === 'stroke' || kind === 'mosaic') {
+            this.onDeleteDrawObj(event);
             return;
         }
         if (uid) {
@@ -2335,12 +2484,617 @@ Page({
         });
     },
 
-    onOpenTextEditMode() {
-        if (this.data.processing) return;
+    computePlacedShapesBySheet(sheets, placedShapes) {
+        const list = Array.isArray(placedShapes) ? placedShapes : [];
+        return (sheets || []).map(function (_sheet, sheetIndex) {
+            return list.filter(function (item) { return item.sheetIndex === sheetIndex; }).map(function (item) {
+                const widthOpt = STROKE_WIDTH_OPTIONS.find(function (opt) { return opt.key === item.widthKey; }) || STROKE_WIDTH_OPTIONS[1];
+                return Object.assign({}, item, {
+                    borderRpx: item.borderRpx || widthOpt.borderRpx,
+                    style: gestures.boxStyle(item),
+                });
+            });
+        });
+    },
+
+    buildExtraAnnotationsBySheet(sheets) {
+        const list = Array.isArray(sheets) ? sheets : [];
+        const strokes = Array.isArray(this.data.placedStrokes) ? this.data.placedStrokes : [];
+        const mosaics = Array.isArray(this.data.placedMosaics) ? this.data.placedMosaics : [];
+        return {
+            shapesBySheet: this.computePlacedShapesBySheet(list, this.data.placedShapes),
+            strokesBySheet: list.map(function (_s, idx) {
+                return strokes.filter(function (st) { return st.sheetIndex === idx; });
+            }),
+            mosaicsBySheet: list.map(function (_s, idx) {
+                return mosaics.filter(function (m) { return m.sheetIndex === idx; });
+            }),
+        };
+    },
+
+    finalizePointsBox(points, padPct) {
+        const pts = Array.isArray(points) && points.length ? points : [{ x: 50, y: 50 }];
+        let minX = pts[0].x;
+        let maxX = pts[0].x;
+        let minY = pts[0].y;
+        let maxY = pts[0].y;
+        for (let i = 1; i < pts.length; i += 1) {
+            if (pts[i].x < minX) minX = pts[i].x;
+            if (pts[i].x > maxX) maxX = pts[i].x;
+            if (pts[i].y < minY) minY = pts[i].y;
+            if (pts[i].y > maxY) maxY = pts[i].y;
+        }
+        const pad = Math.max(1.5, Number(padPct || 2));
+        const x0 = Math.max(0, minX - pad);
+        const y0 = Math.max(0, minY - pad);
+        const x1 = Math.min(100, maxX + pad);
+        const y1 = Math.min(100, maxY + pad);
+        const wPct = Math.max(4, x1 - x0);
+        const hPct = Math.max(4, y1 - y0);
+        const localPoints = pts.map(function (pt) {
+            return {
+                u: Math.max(0, Math.min(1, (pt.x - x0) / wPct)),
+                v: Math.max(0, Math.min(1, (pt.y - y0) / hPct)),
+            };
+        });
+        return {
+            xPct: Math.round(x0 * 10) / 10,
+            yPct: Math.round(y0 * 10) / 10,
+            wPct: Math.round(wPct * 10) / 10,
+            hPct: Math.round(hPct * 10) / 10,
+            angle: 0,
+            localPoints,
+        };
+    },
+
+    computePlacedDrawObjectsBySheet(sheets, items, kind) {
+        const list = Array.isArray(items) ? items : [];
+        return (sheets || []).map((sheet, sheetIndex) => {
+            const sampler = kind === 'mosaic' && this._mosaicSamplers && this._mosaicSamplers[sheetIndex]
+                ? this._mosaicSamplers[sheetIndex]
+                : null;
+            return list.filter(function (entry) { return entry.sheetIndex === sheetIndex; }).map((entry) => {
+                let normalized = entry;
+                if (!(entry.wPct > 0) || !(entry.hPct > 0)) {
+                    const box = this.finalizePointsBox(entry.points, kind === 'mosaic' ? (entry.brushPct || 4) / 2 + 1 : (entry.widthPct || 1) + 1.5);
+                    normalized = Object.assign({}, entry, box);
+                }
+                const previewUrl = typeof scanPages.renderAnnotationObjectPreview === 'function'
+                    ? scanPages.renderAnnotationObjectPreview(sheet, normalized, kind, sampler)
+                    : '';
+                return Object.assign({}, normalized, {
+                    kind,
+                    previewUrl,
+                    style: gestures.boxStyle(normalized),
+                });
+            });
+        });
+    },
+
+    onSelectDrawObj(event) {
+        const uid = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.uid;
+        const kind = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.kind;
+        if (!uid || (kind !== 'stroke' && kind !== 'mosaic')) return;
         this.setData({
             textEditMode: true,
+            selectedDrawUid: uid,
+            selectedDrawKind: kind,
+            selectedShapeUid: '',
+            selectedTextUid: '',
+            selectedStampUid: '',
+            selectedCanvasItem: -1,
+            sheetIndex: Number(event.currentTarget.dataset.sheet || 0),
+        });
+    },
+
+    onDeleteDrawObj(event) {
+        const uid = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.uid;
+        const kind = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.kind;
+        if (!uid || (kind !== 'stroke' && kind !== 'mosaic')) return;
+        const listKey = kind === 'stroke' ? 'placedStrokes' : 'placedMosaics';
+        const bySheetKey = kind === 'stroke' ? 'placedStrokesBySheet' : 'placedMosaicsBySheet';
+        const updated = (this.data[listKey] || []).filter(function (entry) { return entry.uid !== uid; });
+        this.setData({
+            [listKey]: updated,
+            [bySheetKey]: this.computePlacedDrawObjectsBySheet(this.data.sheets, updated, kind),
+            selectedDrawUid: this.data.selectedDrawUid === uid ? '' : this.data.selectedDrawUid,
+            selectedDrawKind: this.data.selectedDrawUid === uid ? '' : this.data.selectedDrawKind,
+        });
+        this.scheduleProjectSave();
+    },
+
+    computeSheetAnnotationImages(sheets, placedStrokes, placedMosaics) {
+        const list = Array.isArray(sheets) ? sheets : [];
+        const strokes = Array.isArray(placedStrokes) ? placedStrokes : [];
+        const mosaics = Array.isArray(placedMosaics) ? placedMosaics : [];
+        if (typeof scanPages.renderSheetAnnotationsPreview !== 'function') {
+            return list.map(function () { return ''; });
+        }
+        return list.map((sheet, idx) => {
+            const sStrokes = strokes.filter(function (st) { return st.sheetIndex === idx; });
+            const sMosaics = mosaics.filter(function (m) { return m.sheetIndex === idx; });
+            const sampler = this._mosaicSamplers && this._mosaicSamplers[idx] ? this._mosaicSamplers[idx] : null;
+            return scanPages.renderSheetAnnotationsPreview(sheet, sStrokes, sMosaics, sampler);
+        });
+    },
+
+    refreshSheetAnnotationImage(sheetIndex, placedStrokes, placedMosaics) {
+        const sheet = this.data.sheets && this.data.sheets[sheetIndex];
+        if (!sheet || typeof scanPages.renderSheetAnnotationsPreview !== 'function') return;
+        const strokes = (placedStrokes || this.data.placedStrokes || []).filter(function (st) { return st.sheetIndex === sheetIndex; });
+        const mosaics = (placedMosaics || this.data.placedMosaics || []).filter(function (m) { return m.sheetIndex === sheetIndex; });
+        const sampler = this._mosaicSamplers && this._mosaicSamplers[sheetIndex] ? this._mosaicSamplers[sheetIndex] : null;
+        const dataUrl = scanPages.renderSheetAnnotationsPreview(sheet, strokes, mosaics, sampler);
+        const key = 'sheetAnnotationImages[' + sheetIndex + ']';
+        this.setData({ [key]: dataUrl });
+    },
+
+    ensureMosaicSampler(sheetIndex) {
+        if (!this._mosaicSamplers) this._mosaicSamplers = {};
+        if (this._mosaicSamplers[sheetIndex]) return Promise.resolve(this._mosaicSamplers[sheetIndex]);
+        const sheet = this.data.sheets && this.data.sheets[sheetIndex];
+        if (!sheet || typeof scanPages.createSheetSampler !== 'function') return Promise.resolve(null);
+        return scanPages.createSheetSampler(
+            this.data.pages,
+            sheet,
+            this.data.placedStampsBySheet[sheetIndex],
+            this.data.placedTextsBySheet[sheetIndex]
+        ).then((sampler) => {
+            if (sampler) this._mosaicSamplers[sheetIndex] = sampler;
+            return sampler;
+        }).catch(function () { return null; });
+    },
+
+    onSelectAnnotationTool(event) {
+        const tool = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.tool;
+        if (!tool) return;
+        this._activeDraw = null;
+        this._drawRect = null;
+        const nextTool = this.data.annotationTool === tool ? '' : tool;
+        const patch = {
+            annotationTool: nextTool,
+            textOptionType: '',
+            selectedCanvasItem: -1,
+        };
+        if (nextTool && nextTool !== 'text') patch.selectedTextUid = '';
+        if (nextTool && nextTool !== 'shape') patch.selectedShapeUid = '';
+        if (nextTool && nextTool !== 'stamp') patch.selectedStampUid = '';
+        if (nextTool && nextTool !== 'brush' && nextTool !== 'mosaic') {
+            patch.selectedDrawUid = '';
+            patch.selectedDrawKind = '';
+        }
+        this.setData(patch);
+        if (nextTool === 'mosaic') {
+            this.ensureMosaicSampler(Number(this.data.sheetIndex || 0));
+        }
+    },
+
+    onOpenAnnotationColorSheet(event) {
+        const kind = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.kind;
+        if (kind !== 'shape' && kind !== 'brush') return;
+        this.setData({ textOptionType: kind === 'shape' ? 'shape-color' : 'brush-color' });
+    },
+
+    onOpenAnnotationSizeSheet(event) {
+        const kind = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.kind;
+        if (kind !== 'shape' && kind !== 'brush' && kind !== 'mosaic') return;
+        this.setData({ textOptionType: kind + '-size' });
+    },
+
+    onPickAnnotationSizeFromSheet(event) {
+        const kind = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.kind;
+        const key = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.key;
+        if (!key) return;
+        if (kind === 'shape') {
+            this.onSelectShapeWidth({ currentTarget: { dataset: { key } } });
+        } else if (kind === 'brush') {
+            this.onSelectBrushWidth({ currentTarget: { dataset: { key } } });
+        } else if (kind === 'mosaic') {
+            this.onSelectMosaicSize({ currentTarget: { dataset: { key } } });
+        }
+        this.setData({ textOptionType: '' });
+    },
+
+    onPickAnnotationColorFromSheet(event) {
+        const kind = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.kind;
+        const color = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.color;
+        if (!color) return;
+        if (kind === 'shape') {
+            this.onSelectShapeColor({ currentTarget: { dataset: { color } } });
+        } else if (kind === 'brush') {
+            this.onSelectBrushColor({ currentTarget: { dataset: { color } } });
+        }
+        this.setData({ textOptionType: '' });
+    },
+
+    onSelectShapeType(event) {
+        const type = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.type;
+        if (!type) return;
+        this.setData({ activeShapeType: type, selectedShapeUid: '' });
+    },
+
+    onSelectShape(event) {
+        const uid = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.uid;
+        if (!uid) return;
+        const target = (this.data.placedShapes || []).find(function (sh) { return sh.uid === uid; });
+        if (!target) return;
+        this.setData({
+            textEditMode: true,
+            selectedShapeUid: uid,
+            selectedDrawUid: '',
+            selectedDrawKind: '',
+            selectedTextUid: '',
+            selectedStampUid: '',
+            selectedCanvasItem: -1,
+            activeShapeType: target.shapeType || 'rect',
+            shapeColor: target.color || '#E53935',
+            shapeWidthKey: target.widthKey || 'medium',
+            sheetIndex: Number(event.currentTarget.dataset.sheet || target.sheetIndex || 0),
+        });
+    },
+
+    onSelectShapeColor(event) {
+        const color = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.color;
+        if (!color) return;
+        const patch = { shapeColor: color };
+        if (this.data.selectedShapeUid) {
+            const placedShapes = (this.data.placedShapes || []).map((sh) => sh.uid === this.data.selectedShapeUid
+                ? Object.assign({}, sh, { color })
+                : sh);
+            patch.placedShapes = placedShapes;
+            patch.placedShapesBySheet = this.computePlacedShapesBySheet(this.data.sheets, placedShapes);
+        }
+        this.setData(patch);
+        if (this.data.selectedShapeUid) this.scheduleProjectSave();
+    },
+
+    onSelectShapeWidth(event) {
+        const key = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.key;
+        const opt = STROKE_WIDTH_OPTIONS.find(function (item) { return item.key === key; });
+        if (!opt) return;
+        const patch = { shapeWidthKey: opt.key };
+        if (this.data.selectedShapeUid) {
+            const placedShapes = (this.data.placedShapes || []).map((sh) => sh.uid === this.data.selectedShapeUid
+                ? Object.assign({}, sh, { widthKey: opt.key, strokeWidth: opt.shapePct, borderRpx: opt.borderRpx })
+                : sh);
+            patch.placedShapes = placedShapes;
+            patch.placedShapesBySheet = this.computePlacedShapesBySheet(this.data.sheets, placedShapes);
+        }
+        this.setData(patch);
+        if (this.data.selectedShapeUid) this.scheduleProjectSave();
+    },
+
+    onDeleteShape(event) {
+        const uid = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.uid;
+        if (!uid) return;
+        const placedShapes = (this.data.placedShapes || []).filter(function (sh) { return sh.uid !== uid; });
+        this.setData({
+            placedShapes,
+            placedShapesBySheet: this.computePlacedShapesBySheet(this.data.sheets, placedShapes),
+            selectedShapeUid: this.data.selectedShapeUid === uid ? '' : this.data.selectedShapeUid,
+        });
+        this.scheduleProjectSave();
+    },
+
+    onDeleteSelectedShape() {
+        if (!this.data.selectedShapeUid) return;
+        this.onDeleteShape({ currentTarget: { dataset: { uid: this.data.selectedShapeUid } } });
+    },
+
+    onSelectBrushColor(event) {
+        const color = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.color;
+        if (!color) return;
+        const patch = { brushColor: color };
+        if (this.data.selectedDrawUid && this.data.selectedDrawKind === 'stroke') {
+            const placedStrokes = (this.data.placedStrokes || []).map((st) => st.uid === this.data.selectedDrawUid
+                ? Object.assign({}, st, { color })
+                : st);
+            patch.placedStrokes = placedStrokes;
+            patch.placedStrokesBySheet = this.computePlacedDrawObjectsBySheet(this.data.sheets, placedStrokes, 'stroke');
+        }
+        this.setData(patch);
+        if (this.data.selectedDrawUid && this.data.selectedDrawKind === 'stroke') this.scheduleProjectSave();
+    },
+
+    onSelectBrushWidth(event) {
+        const key = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.key;
+        if (key) this.setData({ brushWidthKey: key });
+    },
+
+    onUndoBrush() {
+        const sheetIdx = Number(this.data.sheetIndex || 0);
+        const list = (this.data.placedStrokes || []).slice();
+        let removeIdx = -1;
+        for (let i = list.length - 1; i >= 0; i -= 1) {
+            if (list[i].sheetIndex === sheetIdx) { removeIdx = i; break; }
+        }
+        if (removeIdx < 0) return;
+        const removed = list[removeIdx];
+        list.splice(removeIdx, 1);
+        this.setData({
+            placedStrokes: list,
+            placedStrokesBySheet: this.computePlacedDrawObjectsBySheet(this.data.sheets, list, 'stroke'),
+            selectedDrawUid: removed && this.data.selectedDrawUid === removed.uid ? '' : this.data.selectedDrawUid,
+        });
+        this.scheduleProjectSave();
+    },
+
+    onClearBrush() {
+        const sheetIdx = Number(this.data.sheetIndex || 0);
+        const list = (this.data.placedStrokes || []).filter(function (st) { return st.sheetIndex !== sheetIdx; });
+        if (list.length === (this.data.placedStrokes || []).length) return;
+        this.setData({
+            placedStrokes: list,
+            placedStrokesBySheet: this.computePlacedDrawObjectsBySheet(this.data.sheets, list, 'stroke'),
+            selectedDrawUid: this.data.selectedDrawKind === 'stroke' ? '' : this.data.selectedDrawUid,
+        });
+        this.scheduleProjectSave();
+    },
+
+    onSelectMosaicMode(event) {
+        const mode = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.mode;
+        if (mode === 'brush' || mode === 'rect') this.setData({ mosaicMode: mode });
+    },
+
+    onSelectMosaicSize(event) {
+        const key = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.key;
+        if (key) this.setData({ mosaicSizeKey: key });
+    },
+
+    onUndoMosaic() {
+        const sheetIdx = Number(this.data.sheetIndex || 0);
+        const list = (this.data.placedMosaics || []).slice();
+        let removeIdx = -1;
+        for (let i = list.length - 1; i >= 0; i -= 1) {
+            if (list[i].sheetIndex === sheetIdx) { removeIdx = i; break; }
+        }
+        if (removeIdx < 0) return;
+        const removed = list[removeIdx];
+        list.splice(removeIdx, 1);
+        this.setData({
+            placedMosaics: list,
+            placedMosaicsBySheet: this.computePlacedDrawObjectsBySheet(this.data.sheets, list, 'mosaic'),
+            selectedDrawUid: removed && this.data.selectedDrawUid === removed.uid ? '' : this.data.selectedDrawUid,
+        });
+        this.scheduleProjectSave();
+    },
+
+    onClearMosaic() {
+        const sheetIdx = Number(this.data.sheetIndex || 0);
+        const list = (this.data.placedMosaics || []).filter(function (m) { return m.sheetIndex !== sheetIdx; });
+        if (list.length === (this.data.placedMosaics || []).length) return;
+        this.setData({
+            placedMosaics: list,
+            placedMosaicsBySheet: this.computePlacedDrawObjectsBySheet(this.data.sheets, list, 'mosaic'),
+            selectedDrawUid: this.data.selectedDrawKind === 'mosaic' ? '' : this.data.selectedDrawUid,
+        });
+        this.scheduleProjectSave();
+    },
+
+    onDeleteSelectedStamp() {
+        if (!this.data.selectedStampUid) return;
+        this.onDeleteStamp({ currentTarget: { dataset: { uid: this.data.selectedStampUid } } });
+    },
+
+    measureDrawSheet(sheetIndex) {
+        return new Promise((resolve) => {
+            wx.createSelectorQuery()
+                .select('#draw-sheet-' + sheetIndex)
+                .boundingClientRect((rect) => {
+                    if (rect && rect.width > 0 && rect.height > 0) {
+                        this._drawRect = { sheetIndex, rect };
+                    }
+                    resolve(rect || null);
+                })
+                .exec();
+        });
+    },
+
+    buildDraggedShapeBox(shapeType, rect, x0, y0, x1, y1) {
+        if (shapeType === 'line' || shapeType === 'arrow') {
+            const dxPx = ((x1 - x0) / 100) * rect.width;
+            const dyPx = ((y1 - y0) / 100) * rect.height;
+            const lenPx = Math.max(8, Math.hypot(dxPx, dyPx));
+            const wPct = Math.max(4, Math.min(96, (lenPx / rect.width) * 100));
+            const hPct = Math.max(4.5, Math.min(12, (36 / Math.max(1, rect.height)) * 100));
+            const cx = (x0 + x1) / 2;
+            const cy = (y0 + y1) / 2;
+            const angle = Math.round((Math.atan2(dyPx, dxPx) * 180 / Math.PI) * 10) / 10;
+            return {
+                xPct: Math.round((cx - wPct / 2) * 10) / 10,
+                yPct: Math.round((cy - hPct / 2) * 10) / 10,
+                wPct: Math.round(wPct * 10) / 10,
+                hPct: Math.round(hPct * 10) / 10,
+                angle,
+            };
+        }
+        const left = Math.min(x0, x1);
+        const top = Math.min(y0, y1);
+        const wPct = Math.max(2, Math.abs(x1 - x0));
+        const hPct = Math.max(2, Math.abs(y1 - y0));
+        return {
+            xPct: Math.round(left * 10) / 10,
+            yPct: Math.round(top * 10) / 10,
+            wPct: Math.round(wPct * 10) / 10,
+            hPct: Math.round(hPct * 10) / 10,
+            angle: 0,
+        };
+    },
+
+    onDrawTouchStart(event) {
+        const tool = this.data.annotationTool;
+        if (!this.data.textEditMode || (tool !== 'shape' && tool !== 'brush' && tool !== 'mosaic')) return;
+        const sheetIndex = Number(event.currentTarget.dataset.sheet);
+        const touch = (event.touches && event.touches[0]) || (event.changedTouches && event.changedTouches[0]);
+        if (!touch) return;
+        const startClientX = Number(touch.clientX);
+        const startClientY = Number(touch.clientY);
+        const startDraw = (rect) => {
+            if (!rect || !(rect.width > 0) || !(rect.height > 0)) return;
+            const x = Math.max(0, Math.min(100, ((startClientX - rect.left) / rect.width) * 100));
+            const y = Math.max(0, Math.min(100, ((startClientY - rect.top) / rect.height) * 100));
+            const uid = tool + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+            if (tool === 'shape') {
+                const widthOpt = STROKE_WIDTH_OPTIONS.find((opt) => opt.key === this.data.shapeWidthKey) || STROKE_WIDTH_OPTIONS[1];
+                const shapeType = this.data.activeShapeType || 'rect';
+                const draftShape = Object.assign({
+                    uid,
+                    sheetIndex,
+                    shapeType,
+                    color: this.data.shapeColor || '#E53935',
+                    widthKey: widthOpt.key,
+                    strokeWidth: widthOpt.shapePct,
+                    borderRpx: widthOpt.borderRpx,
+                }, this.buildDraggedShapeBox(shapeType, rect, x, y, x, y));
+                this._activeDraw = { tool: 'shape', uid, sheetIndex, rect, startX: x, startY: y, moved: false, draft: draftShape };
+                this.setData({ selectedShapeUid: '', sheetIndex });
+            } else if (tool === 'brush') {
+                const widthOpt = STROKE_WIDTH_OPTIONS.find((opt) => opt.key === this.data.brushWidthKey) || STROKE_WIDTH_OPTIONS[1];
+                const draftStroke = {
+                    uid,
+                    sheetIndex,
+                    color: this.data.brushColor || '#E53935',
+                    widthPct: widthOpt.brushPct,
+                    points: [{ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 }],
+                };
+                this._activeDraw = { tool: 'brush', uid, sheetIndex, rect, startX: x, startY: y, moved: false, draft: draftStroke, lastRender: 0 };
+                this.setData({ selectedDrawUid: '', selectedDrawKind: '', sheetIndex });
+                this.refreshSheetAnnotationImage(sheetIndex, [draftStroke], []);
+            } else if (tool === 'mosaic') {
+                const sizeOpt = MOSAIC_SIZE_OPTIONS.find((opt) => opt.key === this.data.mosaicSizeKey) || MOSAIC_SIZE_OPTIONS[1];
+                const mode = this.data.mosaicMode === 'rect' ? 'rect' : 'brush';
+                const draftMosaic = mode === 'rect'
+                    ? { uid, sheetIndex, mode: 'rect', blockPct: sizeOpt.blockPct, xPct: x, yPct: y, wPct: 0, hPct: 0, angle: 0 }
+                    : { uid, sheetIndex, mode: 'brush', blockPct: sizeOpt.blockPct, brushPct: sizeOpt.brushPct, points: [{ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 }] };
+                this._activeDraw = { tool: 'mosaic', uid, sheetIndex, rect, startX: x, startY: y, moved: false, draft: draftMosaic, lastRender: 0 };
+                this.setData({ selectedDrawUid: '', selectedDrawKind: '', sheetIndex });
+                this.ensureMosaicSampler(sheetIndex).then(() => {
+                    if (this._activeDraw && this._activeDraw.uid === uid) {
+                        this.refreshSheetAnnotationImage(sheetIndex, [], [this._activeDraw.draft]);
+                    }
+                });
+            }
+        };
+        const cachedRect = this._drawRect && this._drawRect.sheetIndex === sheetIndex ? this._drawRect.rect : null;
+        if (cachedRect) {
+            startDraw(cachedRect);
+        } else {
+            this.measureDrawSheet(sheetIndex).then(startDraw);
+        }
+    },
+
+    onDrawTouchMove(event) {
+        const draw = this._activeDraw;
+        if (!draw || !draw.rect) return;
+        const touch = (event.touches && event.touches[0]) || (event.changedTouches && event.changedTouches[0]);
+        if (!touch) return;
+        const x = Math.max(0, Math.min(100, ((Number(touch.clientX) - draw.rect.left) / draw.rect.width) * 100));
+        const y = Math.max(0, Math.min(100, ((Number(touch.clientY) - draw.rect.top) / draw.rect.height) * 100));
+        const now = Date.now();
+        if (draw.tool === 'shape') {
+            if (Math.hypot(x - draw.startX, y - draw.startY) >= 1.5) draw.moved = true;
+            if (!draw.moved) return;
+            if (draw.lastRender && now - draw.lastRender < 25) return;
+            draw.lastRender = now;
+            Object.assign(draw.draft, this.buildDraggedShapeBox(draw.draft.shapeType, draw.rect, draw.startX, draw.startY, x, y));
+            const previewShapes = (this.data.placedShapes || []).concat(draw.draft);
+            this.setData({ placedShapesBySheet: this.computePlacedShapesBySheet(this.data.sheets, previewShapes) });
+        } else if (draw.tool === 'brush') {
+            const pts = draw.draft.points;
+            const last = pts[pts.length - 1];
+            if (last && Math.hypot(x - last.x, y - last.y) < 0.6) return;
+            draw.moved = true;
+            pts.push({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
+            if (draw.lastRender && now - draw.lastRender < 32) return;
+            draw.lastRender = now;
+            this.refreshSheetAnnotationImage(draw.sheetIndex, [draw.draft], []);
+        } else if (draw.tool === 'mosaic') {
+            if (draw.draft.mode === 'rect') {
+                draw.draft.xPct = Math.round(Math.min(draw.startX, x) * 10) / 10;
+                draw.draft.yPct = Math.round(Math.min(draw.startY, y) * 10) / 10;
+                draw.draft.wPct = Math.round(Math.abs(x - draw.startX) * 10) / 10;
+                draw.draft.hPct = Math.round(Math.abs(y - draw.startY) * 10) / 10;
+                if (draw.draft.wPct >= 1.2 && draw.draft.hPct >= 1.2) draw.moved = true;
+            } else {
+                const pts = draw.draft.points;
+                const last = pts[pts.length - 1];
+                if (last && Math.hypot(x - last.x, y - last.y) < 0.8) return;
+                draw.moved = true;
+                pts.push({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
+            }
+            if (draw.lastRender && now - draw.lastRender < 36) return;
+            draw.lastRender = now;
+            this.refreshSheetAnnotationImage(draw.sheetIndex, [], [draw.draft]);
+        }
+    },
+
+    onDrawTouchEnd() {
+        const draw = this._activeDraw;
+        this._activeDraw = null;
+        if (!draw) return;
+        const clearDraftKey = 'sheetAnnotationImages[' + draw.sheetIndex + ']';
+        if (draw.tool === 'shape') {
+            if (!draw.moved) {
+                this.setData({ placedShapesBySheet: this.computePlacedShapesBySheet(this.data.sheets, this.data.placedShapes) });
+                return;
+            }
+            const placedShapes = (this.data.placedShapes || []).concat(draw.draft);
+            this.setData({
+                placedShapes,
+                placedShapesBySheet: this.computePlacedShapesBySheet(this.data.sheets, placedShapes),
+                selectedShapeUid: draw.draft.uid,
+            });
+            this.scheduleProjectSave();
+        } else if (draw.tool === 'brush') {
+            if (!draw.moved && (!draw.draft.points || draw.draft.points.length <= 1)) {
+                this.setData({ [clearDraftKey]: '' });
+                return;
+            }
+            const box = this.finalizePointsBox(draw.draft.points, (draw.draft.widthPct || 1) + 1.5);
+            const finalized = Object.assign({}, draw.draft, box);
+            const placedStrokes = (this.data.placedStrokes || []).concat(finalized);
+            this.setData({
+                [clearDraftKey]: '',
+                placedStrokes,
+                placedStrokesBySheet: this.computePlacedDrawObjectsBySheet(this.data.sheets, placedStrokes, 'stroke'),
+                selectedDrawUid: finalized.uid,
+                selectedDrawKind: 'stroke',
+            });
+            this.scheduleProjectSave();
+        } else if (draw.tool === 'mosaic') {
+            if (draw.draft.mode === 'rect' && (draw.draft.wPct < 1.2 || draw.draft.hPct < 1.2)) {
+                this.setData({ [clearDraftKey]: '' });
+                return;
+            }
+            if (draw.draft.mode !== 'rect' && !draw.moved) {
+                this.setData({ [clearDraftKey]: '' });
+                return;
+            }
+            const finalized = draw.draft.mode === 'rect'
+                ? Object.assign({}, draw.draft, { angle: 0 })
+                : Object.assign({}, draw.draft, this.finalizePointsBox(draw.draft.points, (draw.draft.brushPct || 4) / 2 + 1));
+            const placedMosaics = (this.data.placedMosaics || []).concat(finalized);
+            this.setData({
+                [clearDraftKey]: '',
+                placedMosaics,
+                placedMosaicsBySheet: this.computePlacedDrawObjectsBySheet(this.data.sheets, placedMosaics, 'mosaic'),
+                selectedDrawUid: finalized.uid,
+                selectedDrawKind: 'mosaic',
+            });
+            this.scheduleProjectSave();
+        }
+    },
+
+    onOpenTextEditMode() {
+        if (this.data.processing) return;
+        this._activeDraw = null;
+        this._drawRect = null;
+        this.setData({
+            textEditMode: true,
+            annotationTool: '',
             textOptionType: '',
             selectedTextUid: '',
+            selectedShapeUid: '',
             selectedStampUid: '',
             selectedCanvasItem: -1,
             previewMode: 'single',
@@ -2356,11 +3110,17 @@ Page({
     },
 
     onFinishTextEdit() {
+        this._activeDraw = null;
+        this._drawRect = null;
         this.setData({
             textEditMode: false,
             textOptionType: '',
             selectedTextUid: '',
+            selectedShapeUid: '',
+            selectedDrawUid: '',
+            selectedDrawKind: '',
             eyedropperMode: false,
+            eyedropperVisible: false,
             eyedropperTarget: '',
             eyedropperSampling: false,
         });
@@ -2516,26 +3276,35 @@ Page({
     },
 
     onCustomHexInput(event) {
-        const kind = event && event.currentTarget && event.currentTarget.dataset &&
-            event.currentTarget.dataset.kind === 'background' ? 'background' : 'color';
+        const rawKind = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.kind;
+        const kind = (rawKind === 'background' || rawKind === 'shape' || rawKind === 'brush') ? rawKind : 'color';
         const raw = String(event && event.detail && event.detail.value || '').trim().toUpperCase();
-        if (kind === 'background') {
+        const normalized = normalizeHexColor(raw);
+        if (kind === 'shape') {
+            this.draftCustomShapeHex = raw;
+            if (normalized) this.onSelectShapeColor({ currentTarget: { dataset: { color: normalized } } });
+        } else if (kind === 'brush') {
+            this.draftCustomBrushHex = raw;
+            if (normalized) this.onSelectBrushColor({ currentTarget: { dataset: { color: normalized } } });
+        } else if (kind === 'background') {
             this.draftCustomBackgroundHex = raw;
-            const normalized = normalizeHexColor(raw);
             if (normalized) this.applyCustomTextColor('background', normalized);
         } else {
             this.draftCustomColorHex = raw;
-            const normalized = normalizeHexColor(raw);
             if (normalized) this.applyCustomTextColor('color', normalized);
         }
     },
 
     onCustomHexApply(event) {
-        const kind = event && event.currentTarget && event.currentTarget.dataset &&
-            event.currentTarget.dataset.kind === 'background' ? 'background' : 'color';
+        const rawKind = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.kind;
+        const kind = (rawKind === 'background' || rawKind === 'shape' || rawKind === 'brush') ? rawKind : 'color';
         const raw = (event && event.detail && event.detail.value !== undefined)
             ? event.detail.value
-            : (kind === 'background'
+            : (kind === 'shape'
+                ? (this.draftCustomShapeHex !== undefined ? this.draftCustomShapeHex : this.data.shapeColor)
+                : kind === 'brush'
+                ? (this.draftCustomBrushHex !== undefined ? this.draftCustomBrushHex : this.data.brushColor)
+                : kind === 'background'
                 ? (this.draftCustomBackgroundHex !== undefined ? this.draftCustomBackgroundHex : this.data.textCustomBackground)
                 : (this.draftCustomColorHex !== undefined ? this.draftCustomColorHex : this.data.textCustomColor));
         const normalized = normalizeHexColor(raw);
@@ -2545,7 +3314,13 @@ Page({
             }
             return;
         }
-        this.applyCustomTextColor(kind, normalized);
+        if (kind === 'shape') {
+            this.onSelectShapeColor({ currentTarget: { dataset: { color: normalized } } });
+        } else if (kind === 'brush') {
+            this.onSelectBrushColor({ currentTarget: { dataset: { color: normalized } } });
+        } else {
+            this.applyCustomTextColor(kind, normalized);
+        }
         if (event && (event.type === 'tap' || event.type === 'confirm')) {
             this.setData({ textOptionType: '' });
         }
@@ -2578,12 +3353,42 @@ Page({
         });
     },
 
+    onOpenCustomAnnotationColor(event) {
+        const kind = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.kind;
+        if (kind !== 'shape' && kind !== 'brush') return;
+        const current = kind === 'shape' ? (this.data.shapeColor || '#E53935') : (this.data.brushColor || '#E53935');
+        wx.showModal({
+            title: kind === 'shape' ? '自定义形状颜色' : '自定义画笔颜色',
+            editable: true,
+            placeholderText: '输入 #RRGGBB 或 #RGB',
+            content: current,
+            confirmText: '应用',
+            success: (res) => {
+                if (!res.confirm) return;
+                const color = normalizeHexColor(res.content);
+                if (!color) {
+                    wx.showToast({ title: '请输入 16 进制色值，如 #FF3B30', icon: 'none' });
+                    return;
+                }
+                if (kind === 'shape') {
+                    this.onSelectShapeColor({ currentTarget: { dataset: { color } } });
+                } else {
+                    this.onSelectBrushColor({ currentTarget: { dataset: { color } } });
+                }
+            },
+        });
+    },
+
     onStartEyedropper(event) {
-        const kind = event && event.currentTarget && event.currentTarget.dataset &&
-            event.currentTarget.dataset.kind === 'background' ? 'background' : 'color';
+        const rawKind = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.kind;
+        const kind = (rawKind === 'background' || rawKind === 'shape' || rawKind === 'brush') ? rawKind : 'color';
         const sheetIdx = Number(this.data.sheetIndex || 0);
         const initialColor = kind === 'background'
             ? (this.data.textCustomBackground || '#FFFFFF')
+            : kind === 'shape'
+            ? (this.data.shapeColor || '#E53935')
+            : kind === 'brush'
+            ? (this.data.brushColor || '#E53935')
             : (this.data.textCustomColor || '#111815');
         this._eyedropperRect = null;
         this._eyedropperSampler = null;
@@ -2624,9 +3429,17 @@ Page({
 
     onConfirmEyedropper() {
         if (!this.data.eyedropperMode) return;
-        const kind = this.data.eyedropperTarget === 'background' ? 'background' : 'color';
+        const kind = this.data.eyedropperTarget || 'color';
         const color = normalizeHexColor(this.data.eyedropperColor);
-        if (color) this.applyCustomTextColor(kind, color);
+        if (color) {
+            if (kind === 'shape') {
+                this.onSelectShapeColor({ currentTarget: { dataset: { color } } });
+            } else if (kind === 'brush') {
+                this.onSelectBrushColor({ currentTarget: { dataset: { color } } });
+            } else {
+                this.applyCustomTextColor(kind === 'background' ? 'background' : 'color', color);
+            }
+        }
         this.eyedropperBusy = false;
         this._eyedropperRect = null;
         this._eyedropperSampler = null;

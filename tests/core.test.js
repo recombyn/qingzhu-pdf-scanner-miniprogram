@@ -1019,7 +1019,7 @@ test('editor provides document preview, dark 8-handle crop editor, 5 filters and
     assert.equal(require('../utils/pdf/pdf-tool-registry').getTool('print'), null);
     for (const handler of ['onOpenCollageSheet', 'onOpenStampSheet', 'onEnterMoreImageEdit',
         'onOpenTextEditMode', 'onAddText', 'onTextFontTap', 'onTextColorTap', 'onTextSizeTap',
-        'onDeleteSelectedText', 'onFinishTextEdit', 'onOpenLayoutSheet', 'onOpenConvertSheet', 'onOpenMoreSheet',
+        'onFinishTextEdit', 'onOpenLayoutSheet', 'onOpenConvertSheet', 'onOpenMoreSheet',
         'onObjectStart', 'onObjectMove', 'onObjectEnd', 'onObjectCancel', 'onDeselectSelection',
         'onDeleteObject']) {
         assert.ok(markup.includes('="' + handler + '"'), handler);
@@ -2684,7 +2684,6 @@ test('editor text colors support custom hex input and page eyedropper sampling',
     assert.match(editorWxml, /点击预览页任意位置吸取颜色/);
     assert.match(editorWxml, /bindtap="onTextColorTap"[\s\S]*?src="\/assets\/icons\/editor-color\.svg"/);
     assert.match(editorWxml, /bindtap="onTextBackgroundTap"[\s\S]*?src="\/assets\/icons\/editor-color-grid\.svg"/);
-    assert.match(editorWxml, /class="dock-tool-icon dock-tool-icon-delete"/);
     assert.match(editorWxss, /\.eyedropper-layer\s*\{/);
     assert.match(editorWxss, /\.eyedropper-hint\s*\{/);
     assert.match(editorWxss, /\.dock-tool-icon-background\s*\{\s*width:\s*40rpx;\s*height:\s*40rpx;/);

@@ -860,9 +860,367 @@ async function sampleSheetColor(pages, sheet, stampsBySheet, textsBySheet, xRati
     return '#' + colorChannelHex(red / count) + colorChannelHex(green / count) + colorChannelHex(blue / count);
 }
 
-async function processPages(pages, sheets, onProgress, shouldCancel, stampsBySheet, textsBySheet) {
+function drawShapeOverlay(canvas, shape, sheetW, sheetH) {
+    if (!shape || !shape.shapeType) return;
+    const context = canvas.getContext('2d');
+    const boxW = Math.max(2, (Number(shape.wPct || 28) / 100) * sheetW);
+    const boxH = Math.max(2, (Number(shape.hPct || 16) / 100) * sheetH);
+    const x = (Number(shape.xPct || 36) / 100) * sheetW;
+    const y = (Number(shape.yPct || 42) / 100) * sheetH;
+    const strokePx = Math.max(2, Math.round((Number(shape.strokeWidth || 0.6) / 100) * Math.min(sheetW, sheetH)));
+    context.save();
+    context.translate(x + boxW / 2, y + boxH / 2);
+    context.rotate(Number(shape.angle || 0) * Math.PI / 180);
+    context.strokeStyle = shape.color || '#E53935';
+    context.fillStyle = shape.color || '#E53935';
+    context.lineWidth = strokePx;
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+    if (shape.shapeType === 'rect') {
+        const pad = strokePx / 2;
+        context.strokeRect(-boxW / 2 + pad, -boxH / 2 + pad, Math.max(1, boxW - strokePx), Math.max(1, boxH - strokePx));
+    } else if (shape.shapeType === 'circle') {
+        context.beginPath();
+        context.ellipse(0, 0, Math.max(1, (boxW - strokePx) / 2), Math.max(1, (boxH - strokePx) / 2), 0, 0, Math.PI * 2);
+        context.stroke();
+    } else if (shape.shapeType === 'line') {
+        context.beginPath();
+        context.moveTo(-boxW / 2 + strokePx, 0);
+        context.lineTo(boxW / 2 - strokePx, 0);
+        context.stroke();
+    } else if (shape.shapeType === 'arrow') {
+        const startX = -boxW / 2 + strokePx;
+        const endX = boxW / 2 - strokePx;
+        const headLen = Math.max(strokePx * 3.2, Math.min(boxW * 0.28, boxH * 0.45));
+        context.beginPath();
+        context.moveTo(startX, 0);
+        context.lineTo(endX - headLen * 0.6, 0);
+        context.stroke();
+        context.beginPath();
+        context.moveTo(endX, 0);
+        context.lineTo(endX - headLen, -headLen * 0.55);
+        context.lineTo(endX - headLen, headLen * 0.55);
+        context.closePath();
+        context.fill();
+    }
+    context.restore();
+}
+
+function drawBrushPath(context, pts, mapX, mapY, lineW, color) {
+    if (!Array.isArray(pts) || !pts.length) return;
+    context.strokeStyle = color || '#E53935';
+    context.fillStyle = color || '#E53935';
+    context.lineWidth = lineW;
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+    if (pts.length === 1) {
+        context.beginPath();
+        context.arc(mapX(pts[0]), mapY(pts[0]), lineW / 2, 0, Math.PI * 2);
+        context.fill();
+        return;
+    }
+    context.beginPath();
+    context.moveTo(mapX(pts[0]), mapY(pts[0]));
+    for (let i = 1; i < pts.length - 1; i += 1) {
+        const curr = pts[i];
+        const next = pts[i + 1];
+        const cx = mapX(curr);
+        const cy = mapY(curr);
+        const midX = (cx + mapX(next)) / 2;
+        const midY = (cy + mapY(next)) / 2;
+        context.quadraticCurveTo(cx, cy, midX, midY);
+    }
+    const last = pts[pts.length - 1];
+    context.lineTo(mapX(last), mapY(last));
+    context.stroke();
+}
+
+function drawBrushOverlay(canvas, stroke, sheetW, sheetH) {
+    if (!stroke) return;
+    const context = canvas.getContext('2d');
+    const lineW = Math.max(2, (Number(stroke.widthPct || 0.9) / 100) * Math.min(sheetW, sheetH));
+    context.save();
+    if (Array.isArray(stroke.localPoints) && stroke.localPoints.length && stroke.wPct > 0 && stroke.hPct > 0) {
+        const boxW = (Number(stroke.wPct) / 100) * sheetW;
+        const boxH = (Number(stroke.hPct) / 100) * sheetH;
+        const x = (Number(stroke.xPct) / 100) * sheetW;
+        const y = (Number(stroke.yPct) / 100) * sheetH;
+        context.translate(x + boxW / 2, y + boxH / 2);
+        context.rotate(Number(stroke.angle || 0) * Math.PI / 180);
+        drawBrushPath(
+            context,
+            stroke.localPoints,
+            function (pt) { return (pt.u - 0.5) * boxW; },
+            function (pt) { return (pt.v - 0.5) * boxH; },
+            lineW,
+            stroke.color
+        );
+    } else if (Array.isArray(stroke.points) && stroke.points.length) {
+        drawBrushPath(
+            context,
+            stroke.points,
+            function (pt) { return (pt.x / 100) * sheetW; },
+            function (pt) { return (pt.y / 100) * sheetH; },
+            lineW,
+            stroke.color
+        );
+    }
+    context.restore();
+}
+
+function fillMosaicBlock(context, bx, by, blockSize, sheetW, sheetH, sourceSampler, fallbackImageData) {
+    const cx = Math.min(sheetW - 1, Math.max(0, Math.floor(bx + blockSize / 2)));
+    const cy = Math.min(sheetH - 1, Math.max(0, Math.floor(by + blockSize / 2)));
+    let fill = '';
+    if (sourceSampler && typeof sourceSampler.sampleColor === 'function') {
+        fill = sourceSampler.sampleColor(cx / Math.max(1, sheetW - 1), cy / Math.max(1, sheetH - 1));
+    } else if (fallbackImageData && fallbackImageData.data) {
+        fill = pixelHexAt(fallbackImageData.data, fallbackImageData.width, fallbackImageData.height, cx, cy);
+    } else {
+        const checker = (Math.floor(bx / blockSize) + Math.floor(by / blockSize)) % 2 === 0;
+        fill = checker ? '#D5DDD8' : '#EEF2F0';
+    }
+    context.fillStyle = fill;
+    context.fillRect(bx, by, blockSize, blockSize);
+}
+
+function drawMosaicOverlay(canvas, mosaic, sheetW, sheetH, sourceSampler) {
+    if (!mosaic) return;
+    const context = canvas.getContext('2d');
+    const blockSize = Math.max(6, Math.round((Number(mosaic.blockPct || 2.2) / 100) * Math.min(sheetW, sheetH)));
+    let fallbackImageData = null;
+    if (!sourceSampler && typeof context.getImageData === 'function') {
+        try {
+            fallbackImageData = context.getImageData(0, 0, sheetW, sheetH);
+        } catch {
+            fallbackImageData = null;
+        }
+    }
+    context.save();
+    if (mosaic.mode === 'rect') {
+        const boxW = Math.max(2, (Number(mosaic.wPct || 0) / 100) * sheetW);
+        const boxH = Math.max(2, (Number(mosaic.hPct || 0) / 100) * sheetH);
+        const x = (Number(mosaic.xPct || 0) / 100) * sheetW;
+        const y = (Number(mosaic.yPct || 0) / 100) * sheetH;
+        const angle = Number(mosaic.angle || 0);
+        if (angle) {
+            context.translate(x + boxW / 2, y + boxH / 2);
+            context.rotate(angle * Math.PI / 180);
+            for (let by = -boxH / 2; by < boxH / 2; by += blockSize) {
+                for (let bx = -boxW / 2; bx < boxW / 2; bx += blockSize) {
+                    const worldX = x + boxW / 2 + bx;
+                    const worldY = y + boxH / 2 + by;
+                    fillMosaicBlock(context, bx, by, blockSize, sheetW, sheetH, sourceSampler, fallbackImageData);
+                    if (sourceSampler && typeof sourceSampler.sampleColor === 'function') {
+                        context.fillStyle = sourceSampler.sampleColor(
+                            Math.max(0, Math.min(1, worldX / Math.max(1, sheetW))),
+                            Math.max(0, Math.min(1, worldY / Math.max(1, sheetH)))
+                        );
+                        context.fillRect(bx, by, blockSize, blockSize);
+                    }
+                }
+            }
+        } else {
+            const x0 = Math.max(0, Math.floor(x));
+            const y0 = Math.max(0, Math.floor(y));
+            const x1 = Math.min(sheetW, Math.ceil(x + boxW));
+            const y1 = Math.min(sheetH, Math.ceil(y + boxH));
+            const startBx = Math.floor(x0 / blockSize) * blockSize;
+            const startBy = Math.floor(y0 / blockSize) * blockSize;
+            for (let by = startBy; by < y1; by += blockSize) {
+                for (let bx = startBx; bx < x1; bx += blockSize) {
+                    fillMosaicBlock(context, bx, by, blockSize, sheetW, sheetH, sourceSampler, fallbackImageData);
+                }
+            }
+        }
+    } else {
+        let pts = Array.isArray(mosaic.points) ? mosaic.points : [];
+        if (Array.isArray(mosaic.localPoints) && mosaic.localPoints.length && mosaic.wPct > 0 && mosaic.hPct > 0) {
+            const boxW = (Number(mosaic.wPct) / 100) * sheetW;
+            const boxH = (Number(mosaic.hPct) / 100) * sheetH;
+            const cx = ((Number(mosaic.xPct) + Number(mosaic.wPct) / 2) / 100) * sheetW;
+            const cy = ((Number(mosaic.yPct) + Number(mosaic.hPct) / 2) / 100) * sheetH;
+            const rad = Number(mosaic.angle || 0) * Math.PI / 180;
+            const cos = Math.cos(rad);
+            const sin = Math.sin(rad);
+            pts = mosaic.localPoints.map(function (pt) {
+                const lx = (pt.u - 0.5) * boxW;
+                const ly = (pt.v - 0.5) * boxH;
+                const wx = cx + lx * cos - ly * sin;
+                const wy = cy + lx * sin + ly * cos;
+                return { x: (wx / Math.max(1, sheetW)) * 100, y: (wy / Math.max(1, sheetH)) * 100 };
+            });
+        }
+        if (pts.length) {
+            const radius = Math.max(blockSize * 0.9, (Number(mosaic.brushPct || 4.2) / 100) * Math.min(sheetW, sheetH) / 2);
+            const visited = Object.create(null);
+            const stampAt = (px, py) => {
+                const minBx = Math.max(0, Math.floor((px - radius) / blockSize) * blockSize);
+                const maxBx = Math.min(sheetW - 1, Math.floor((px + radius) / blockSize) * blockSize);
+                const minBy = Math.max(0, Math.floor((py - radius) / blockSize) * blockSize);
+                const maxBy = Math.min(sheetH - 1, Math.floor((py + radius) / blockSize) * blockSize);
+                for (let by = minBy; by <= maxBy; by += blockSize) {
+                    for (let bx = minBx; bx <= maxBx; bx += blockSize) {
+                        const dx = (bx + blockSize / 2) - px;
+                        const dy = (by + blockSize / 2) - py;
+                        if (dx * dx + dy * dy <= radius * radius) {
+                            const key = bx + ':' + by;
+                            if (!visited[key]) {
+                                visited[key] = true;
+                                fillMosaicBlock(context, bx, by, blockSize, sheetW, sheetH, sourceSampler, fallbackImageData);
+                            }
+                        }
+                    }
+                }
+            };
+            for (let i = 0; i < pts.length; i += 1) {
+                const curr = pts[i];
+                const px = (curr.x / 100) * sheetW;
+                const py = (curr.y / 100) * sheetH;
+                stampAt(px, py);
+                if (i > 0) {
+                    const prev = pts[i - 1];
+                    const ox = (prev.x / 100) * sheetW;
+                    const oy = (prev.y / 100) * sheetH;
+                    const dist = Math.hypot(px - ox, py - oy);
+                    const steps = Math.max(1, Math.ceil(dist / (blockSize * 0.6)));
+                    for (let s = 1; s < steps; s += 1) {
+                        const t = s / steps;
+                        stampAt(ox + (px - ox) * t, oy + (py - oy) * t);
+                    }
+                }
+            }
+        }
+    }
+    context.restore();
+}
+
+function renderAnnotationObjectPreview(sheet, item, kind, sourceSampler) {
+    if (!sheet || !item || !(item.wPct > 0) || !(item.hPct > 0)) return '';
+    if (typeof wx === 'undefined' || typeof wx.createOffscreenCanvas !== 'function') return '';
+    const scale = Math.min(1, 560 / Math.max(sheet.width || 1, sheet.height || 1));
+    const sheetW = Math.max(1, Math.round((sheet.width || 560) * scale));
+    const sheetH = Math.max(1, Math.round((sheet.height || 792) * scale));
+    const boxW = Math.max(8, Math.round((Number(item.wPct) / 100) * sheetW));
+    const boxH = Math.max(8, Math.round((Number(item.hPct) / 100) * sheetH));
+    const canvas = wx.createOffscreenCanvas({ type: '2d', width: boxW, height: boxH });
+    const context = canvas.getContext('2d');
+    context.clearRect(0, 0, boxW, boxH);
+    if (kind === 'stroke') {
+        const lineW = Math.max(2, (Number(item.widthPct || 0.9) / 100) * Math.min(sheetW, sheetH));
+        drawBrushPath(
+            context,
+            item.localPoints || [],
+            function (pt) { return pt.u * boxW; },
+            function (pt) { return pt.v * boxH; },
+            lineW,
+            item.color
+        );
+    } else if (kind === 'mosaic') {
+        const blockSize = Math.max(5, Math.round((Number(item.blockPct || 2.2) / 100) * Math.min(sheetW, sheetH)));
+        const xOff = (Number(item.xPct || 0) / 100) * sheetW;
+        const yOff = (Number(item.yPct || 0) / 100) * sheetH;
+        const sampleLocal = (lx, ly) => {
+            const rx = Math.max(0, Math.min(1, (xOff + lx) / Math.max(1, sheetW)));
+            const ry = Math.max(0, Math.min(1, (yOff + ly) / Math.max(1, sheetH)));
+            if (sourceSampler && typeof sourceSampler.sampleColor === 'function') {
+                return sourceSampler.sampleColor(rx, ry);
+            }
+            const checker = (Math.floor(lx / blockSize) + Math.floor(ly / blockSize)) % 2 === 0;
+            return checker ? '#D5DDD8' : '#EEF2F0';
+        };
+        if (item.mode === 'rect') {
+            for (let by = 0; by < boxH; by += blockSize) {
+                for (let bx = 0; bx < boxW; bx += blockSize) {
+                    context.fillStyle = sampleLocal(bx + blockSize / 2, by + blockSize / 2);
+                    context.fillRect(bx, by, blockSize, blockSize);
+                }
+            }
+        } else if (Array.isArray(item.localPoints) && item.localPoints.length) {
+            const radius = Math.max(blockSize * 0.9, (Number(item.brushPct || 4.2) / 100) * Math.min(sheetW, sheetH) / 2);
+            const visited = Object.create(null);
+            const stampAt = (px, py) => {
+                const minBx = Math.max(0, Math.floor((px - radius) / blockSize) * blockSize);
+                const maxBx = Math.min(boxW - 1, Math.floor((px + radius) / blockSize) * blockSize);
+                const minBy = Math.max(0, Math.floor((py - radius) / blockSize) * blockSize);
+                const maxBy = Math.min(boxH - 1, Math.floor((py + radius) / blockSize) * blockSize);
+                for (let by = minBy; by <= maxBy; by += blockSize) {
+                    for (let bx = minBx; bx <= maxBx; bx += blockSize) {
+                        const dx = (bx + blockSize / 2) - px;
+                        const dy = (by + blockSize / 2) - py;
+                        if (dx * dx + dy * dy <= radius * radius) {
+                            const key = bx + ':' + by;
+                            if (!visited[key]) {
+                                visited[key] = true;
+                                context.fillStyle = sampleLocal(bx + blockSize / 2, by + blockSize / 2);
+                                context.fillRect(bx, by, blockSize, blockSize);
+                            }
+                        }
+                    }
+                }
+            };
+            for (let i = 0; i < item.localPoints.length; i += 1) {
+                const curr = item.localPoints[i];
+                const px = curr.u * boxW;
+                const py = curr.v * boxH;
+                stampAt(px, py);
+                if (i > 0) {
+                    const prev = item.localPoints[i - 1];
+                    const ox = prev.u * boxW;
+                    const oy = prev.v * boxH;
+                    const dist = Math.hypot(px - ox, py - oy);
+                    const steps = Math.max(1, Math.ceil(dist / (blockSize * 0.6)));
+                    for (let s = 1; s < steps; s += 1) {
+                        const t = s / steps;
+                        stampAt(ox + (px - ox) * t, oy + (py - oy) * t);
+                    }
+                }
+            }
+        }
+    }
+    if (typeof canvas.toDataURL === 'function') {
+        try {
+            return canvas.toDataURL('image/png');
+        } catch {
+            return '';
+        }
+    }
+    return '';
+}
+
+function renderSheetAnnotationsPreview(sheet, strokes, mosaics, sourceSampler) {
+    const hasStrokes = Array.isArray(strokes) && strokes.length > 0;
+    const hasMosaics = Array.isArray(mosaics) && mosaics.length > 0;
+    if (!sheet || (!hasStrokes && !hasMosaics)) return '';
+    if (typeof wx === 'undefined' || typeof wx.createOffscreenCanvas !== 'function') return '';
+    const scale = Math.min(1, 560 / Math.max(sheet.width || 1, sheet.height || 1));
+    const width = Math.max(1, Math.round((sheet.width || 560) * scale));
+    const height = Math.max(1, Math.round((sheet.height || 792) * scale));
+    const canvas = wx.createOffscreenCanvas({ type: '2d', width, height });
+    const context = canvas.getContext('2d');
+    context.clearRect(0, 0, width, height);
+    if (hasMosaics) {
+        for (const mosaic of mosaics) drawMosaicOverlay(canvas, mosaic, width, height, sourceSampler);
+    }
+    if (hasStrokes) {
+        for (const stroke of strokes) drawBrushOverlay(canvas, stroke, width, height);
+    }
+    if (typeof canvas.toDataURL === 'function') {
+        try {
+            return canvas.toDataURL('image/png');
+        } catch {
+            return '';
+        }
+    }
+    return '';
+}
+
+async function processPages(pages, sheets, onProgress, shouldCancel, stampsBySheet, textsBySheet, extraBySheet) {
     const output = [];
     let current = 0;
+    const shapesBySheet = extraBySheet && extraBySheet.shapesBySheet;
+    const strokesBySheet = extraBySheet && extraBySheet.strokesBySheet;
+    const mosaicsBySheet = extraBySheet && extraBySheet.mosaicsBySheet;
     for (let sIdx = 0; sIdx < sheets.length; sIdx += 1) {
         const sheet = sheets[sIdx];
         // 限制长图画布尺寸，预览与导出保持相同宽高比。
@@ -883,6 +1241,18 @@ async function processPages(pages, sheets, onProgress, shouldCancel, stampsByShe
                 angle: item.angle || 0,
             };
             await drawImage(canvas, pages[item.index], box);
+        }
+        const sheetMosaics = Array.isArray(mosaicsBySheet && mosaicsBySheet[sIdx]) ? mosaicsBySheet[sIdx] : [];
+        for (const mosaic of sheetMosaics) {
+            drawMosaicOverlay(canvas, mosaic, width, height);
+        }
+        const sheetStrokes = Array.isArray(strokesBySheet && strokesBySheet[sIdx]) ? strokesBySheet[sIdx] : [];
+        for (const stroke of sheetStrokes) {
+            drawBrushOverlay(canvas, stroke, width, height);
+        }
+        const sheetShapes = Array.isArray(shapesBySheet && shapesBySheet[sIdx]) ? shapesBySheet[sIdx] : [];
+        for (const shape of sheetShapes) {
+            drawShapeOverlay(canvas, shape, width, height);
         }
         const sheetStamps = Array.isArray(stampsBySheet && stampsBySheet[sIdx]) ? stampsBySheet[sIdx] : [];
         for (const stamp of sheetStamps) {
@@ -911,6 +1281,11 @@ module.exports = {
     processPages,
     createSheetSampler,
     sampleSheetColor,
+    drawShapeOverlay,
+    drawBrushOverlay,
+    drawMosaicOverlay,
+    renderAnnotationObjectPreview,
+    renderSheetAnnotationsPreview,
     createWatermark,
     enhancePixels,
 };
