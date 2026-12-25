@@ -287,10 +287,6 @@ Page({
     },
 
     onOpenFiles() {
-        if (!auth.isSignedIn()) {
-            loginFlow.redirectToLogin({ type: 'tab', url: '/pages/files/files' });
-            return;
-        }
         wx.switchTab({ url: '/pages/files/files' });
     },
 

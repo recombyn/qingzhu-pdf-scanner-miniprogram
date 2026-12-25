@@ -71,15 +71,28 @@ Page({
     onShow() {
         this.hidden = false;
         convertQueue.clearUnread();
-        this.markLocalConverting();
         if (!auth.isSignedIn()) {
             this._allFileRows = [];
-            this.setData({ orders: [], fileRows: [], totalFiles: 0, state: 'loading' });
-            loginFlow.redirectToLogin({ type: 'tab', url: '/pages/files/files' });
+            this.setData({
+                orders: [],
+                fileRows: [],
+                convertingRows: [],
+                totalFiles: 0,
+                hasMore: false,
+                selecting: false,
+                selected: {},
+                selectedCount: 0,
+                state: 'guest',
+            });
             return;
         }
+        this.markLocalConverting();
         const hasLoaded = this.data.state === 'ready' || (Array.isArray(this.data.fileRows) && this.data.fileRows.length > 0);
         this.loadFiles({ silent: hasLoaded });
+    },
+
+    onLoginTap() {
+        loginFlow.redirectToLogin({ type: 'tab', url: '/pages/files/files' });
     },
 
     onHide() {
@@ -91,6 +104,10 @@ Page({
     },
 
     onPullDownRefresh() {
+        if (!auth.isSignedIn()) {
+            wx.stopPullDownRefresh();
+            return;
+        }
         this.loadFiles().finally(function () { wx.stopPullDownRefresh(); });
     },
 
@@ -136,7 +153,15 @@ Page({
             if (error && (error.statusCode === 401 || error.code === 'LOGIN_REQUIRED')) {
                 await auth.signOut();
                 wx.showToast({ title: '登录状态已过期，请重新登录', icon: 'none' });
-                loginFlow.redirectToLogin({ type: 'tab', url: '/pages/files/files' });
+                this._allFileRows = [];
+                this.setData({
+                    orders: [],
+                    fileRows: [],
+                    convertingRows: [],
+                    totalFiles: 0,
+                    hasMore: false,
+                    state: 'guest',
+                });
                 return;
             }
             this.setData({ state: 'error', errorText: error && error.message || '文件加载失败，请稍后重试' });
@@ -223,6 +248,10 @@ Page({
     },
 
     onRefresherRefresh() {
+        if (!auth.isSignedIn()) {
+            this.setData({ refreshing: false, state: 'guest' });
+            return;
+        }
         this.setData({ refreshing: true, displayLimit: 15 });
         this.loadFiles({ silent: true }).finally(() => {
             this.setData({ refreshing: false });

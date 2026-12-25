@@ -1,5 +1,5 @@
 <view class="files-page">
-    <view class="file-toolbar">
+    <view wx:if="{{state !== 'guest'}}" class="file-toolbar">
         <block wx:if="{{state === 'loading'}}">
             <view class="skeleton-line skeleton-total"></view>
             <view class="skeleton-line skeleton-command"></view>
@@ -40,6 +40,13 @@
                 <text class="state-title">文件加载失败</text>
                 <text class="state-text">{{errorText}}</text>
                 <view class="retry-button" bindtap="loadFiles">重新加载</view>
+            </view>
+
+            <view wx:elif="{{state === 'guest'}}" class="state-block empty-state">
+                <image class="state-illustration" src="/assets/images/empty-files.png" mode="aspectFit"></image>
+                <text class="state-title">登录后查看我的文件</text>
+                <text class="state-text">登录后可同步、查看和管理你的云端文件</text>
+                <view class="retry-button" bindtap="onLoginTap">点击登录</view>
             </view>
 
             <view wx:elif="{{state === 'empty'}}" class="state-block empty-state">
