@@ -73,10 +73,13 @@ Page({
         convertQueue.clearUnread();
         this.markLocalConverting();
         if (!auth.isSignedIn()) {
+            this._allFileRows = [];
+            this.setData({ orders: [], fileRows: [], totalFiles: 0, state: 'loading' });
             loginFlow.redirectToLogin({ type: 'tab', url: '/pages/files/files' });
             return;
         }
-        this.loadFiles();
+        const hasLoaded = this.data.state === 'ready' || (Array.isArray(this.data.fileRows) && this.data.fileRows.length > 0);
+        this.loadFiles({ silent: hasLoaded });
     },
 
     onHide() {

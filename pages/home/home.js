@@ -193,7 +193,10 @@ Page({
             this.setData({ recentFiles: [], hasMoreRecentFiles: false, recentLoading: false });
             return;
         }
-        this.setData({ recentLoading: true, hasMoreRecentFiles: false });
+        const hasExisting = Array.isArray(this.data.recentFiles) && this.data.recentFiles.length > 0;
+        if (!hasExisting) {
+            this.setData({ recentLoading: true, hasMoreRecentFiles: false });
+        }
         const localRecords = filesStore.readFiles();
         const localRows = localRecords.slice(0, RECENT_LIMIT).map(function (item) {
             const ext = fileFilter.getExtension(item.name, item.type || 'pdf');
