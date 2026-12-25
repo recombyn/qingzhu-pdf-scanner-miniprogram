@@ -220,8 +220,8 @@
 }
 
 .panel-card {
-    margin-top: 22rpx;
-    padding: 22rpx 0 16rpx;
+    margin-top: 24rpx;
+    padding: 0 0 16rpx;
     border-radius: 24rpx;
     background: #FFFFFF;
 }
@@ -262,7 +262,7 @@
 
 .hot-card {
     margin-top: 24rpx;
-    padding: 12rpx 0 18rpx;
+    padding: 12rpx 0 14rpx;
     border-radius: 20rpx;
     background: #F4FAF7;
 }
@@ -319,7 +319,7 @@
     align-items: center;
     justify-content: center;
     gap: 8rpx;
-    margin-top: 16rpx;
+    margin-top: 10rpx;
 }
 
 .hot-dot {

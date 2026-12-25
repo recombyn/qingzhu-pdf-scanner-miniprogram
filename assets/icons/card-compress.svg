@@ -1,10 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <defs>
-    <linearGradient id="bg" x1="9" y1="9" x2="55" y2="55" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#5E9AD9"/>
-      <stop offset="1" stop-color="#4782C2"/>
+    <linearGradient id="bg-kb" x1="9" y1="9" x2="55" y2="55" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5AA5F5"/>
+      <stop offset="100%" stop-color="#357AE8"/>
     </linearGradient>
   </defs>
-  <rect x="9" y="9" width="46" height="46" rx="10" fill="url(#bg)"/>
-  <path transform="translate(5.9 6.4) scale(0.8)" d="M19 23V41M29 23L19.5 32L29.5 41M35 23V41H41C48 41 48 32 41 32H35H40.5C47 32 47 23 40.5 23Z" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="9" y="9" width="46" height="46" rx="10" fill="url(#bg-kb)"/>
+  <g transform="translate(32 32) scale(0.84) translate(-32 -32)">
+    <!-- Outer soft frame -->
+    <rect x="14" y="13" width="36" height="28" rx="6" fill="#FFFFFF" fill-opacity="0.24"/>
+    <!-- Inward compression arrows -->
+    <path d="M21 19.5L26 24.5M26 24.5H22M26 24.5V20.5" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M43 19.5L38 24.5M38 24.5H42M38 24.5V20.5" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- KB badge pill with crisp vector paths -->
+    <rect x="15" y="30" width="34" height="20" rx="7" fill="#FFFFFF"/>
+    <!-- Vector K -->
+    <path d="M22.5 34.8V45.2M29.2 34.8L23.2 40L29.5 45.2" stroke="#357AE8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Vector B -->
+    <path d="M34.5 34.8H38.8C40.4 34.8 41.5 35.7 41.5 37.2C41.5 38.5 40.6 39.4 39.2 39.7C40.9 40 42 41 42 42.5C42 44.1 40.7 45.2 38.9 45.2H34.5V34.8ZM34.5 39.8H38.8" stroke="#357AE8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
 </svg>

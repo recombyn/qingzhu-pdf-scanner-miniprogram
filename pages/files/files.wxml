@@ -86,7 +86,7 @@
                 </view>
             </view>
 
-            <view wx:if="{{state === 'ready' && totalFiles > 0}}" class="load-footer" bindtap="onLoadMore">
+            <view wx:if="{{state === 'ready' && (hasMore || totalFiles > 15)}}" class="load-footer" bindtap="onLoadMore">
                 <text wx:if="{{hasMore}}">上拉加载更多</text>
                 <text wx:else>已显示全部 {{totalFiles}} 个文件</text>
             </view>

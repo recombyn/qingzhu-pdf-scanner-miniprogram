@@ -1,11 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <defs>
-    <linearGradient id="bg" x1="9" y1="9" x2="55" y2="55" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#ECA952"/>
-      <stop offset="1" stop-color="#D78E36"/>
+    <linearGradient id="bg-format" x1="9" y1="9" x2="55" y2="55" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F5AC45"/>
+      <stop offset="100%" stop-color="#E18828"/>
     </linearGradient>
   </defs>
-  <rect x="9" y="9" width="46" height="46" rx="10" fill="url(#bg)"/>
-  <path d="M20.5 26.5h22m0 0-5.4-5.2M42.5 26.5l-5.4 5.2" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M43.5 37.5h-22m0 0 5.4-5.2M21.5 37.5l5.4 5.2" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="9" y="9" width="46" height="46" rx="10" fill="url(#bg-format)"/>
+  <g transform="translate(32 32) scale(0.84) translate(-32 -32)">
+    <!-- Top-left photo card -->
+    <rect x="13" y="14" width="21" height="23" rx="5" fill="#FFFFFF" fill-opacity="0.96"/>
+    <path d="M18 29L22 24.5L25 27.5L27.5 25L30 29H18Z" fill="#E18828"/>
+    <circle cx="21" cy="20.5" r="2" fill="#F5AC45"/>
+    <!-- Bottom-right target card -->
+    <rect x="30" y="27" width="21" height="23" rx="5" fill="#FFFFFF" fill-opacity="0.48"/>
+    <rect x="33" y="34" width="15" height="9" rx="4.5" fill="#FFFFFF"/>
+    <path d="M37 38.5H44" stroke="#E18828" stroke-width="2.2" stroke-linecap="round"/>
+    <!-- Bidirectional swap arrows -->
+    <path d="M38 17H46M46 17L43 14M46 17L43 20" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M26 47H18M18 47L21 44M18 47L21 50" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
 </svg>
