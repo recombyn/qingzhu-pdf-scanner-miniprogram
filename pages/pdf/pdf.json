@@ -1,3 +1,5 @@
 {
-  "navigationBarTitleText": "PDF 工具"
+  "navigationStyle": "custom",
+  "navigationBarTitleText": "PDF 工具",
+  "navigationBarTextStyle": "white"
 }

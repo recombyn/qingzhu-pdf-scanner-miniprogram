@@ -23,6 +23,7 @@ const LAYOUT_MODES = [
     {
         key: 'source',
         label: '跟随原图',
+        icon: '/assets/icons/size-source.svg',
         desc: '一图一页，纸张高度按图片原比例',
         paper: { width: 210, height: 297 },
         fixedPaper: false,
@@ -31,6 +32,7 @@ const LAYOUT_MODES = [
     {
         key: 'a4',
         label: 'A4 单页',
+        icon: '/assets/icons/size-a4.svg',
         desc: '标准 A4 纸（210×297mm），每页一张居中适配',
         paper: { width: 210, height: 297 },
         fixedPaper: true,
@@ -39,6 +41,7 @@ const LAYOUT_MODES = [
     {
         key: 'a3',
         label: 'A3',
+        icon: '/assets/icons/size-a3.svg',
         desc: '标准 A3 纸（297×420mm），适合大图与工程图纸',
         paper: { width: 297, height: 420 },
         fixedPaper: true,
@@ -47,6 +50,7 @@ const LAYOUT_MODES = [
     {
         key: 'a5',
         label: 'A5',
+        icon: '/assets/icons/size-a5.svg',
         desc: '标准 A5 纸（148×210mm），适合便签与小册子',
         paper: { width: 148, height: 210 },
         fixedPaper: true,
@@ -115,6 +119,28 @@ const COLLAGE_PRESETS = [
         fixedPaper: true,
         combine: false,
         grid: { cols: 2, rows: 3, gapMm: 8, padMm: 12 },
+    },
+    {
+        key: 'grid-9',
+        label: '9 宫格',
+        shortLabel: '9 宫格',
+        desc: 'A4 3×3 九图同页',
+        demoType: 'grid-9',
+        paper: { width: 210, height: 297 },
+        fixedPaper: true,
+        combine: false,
+        grid: { cols: 3, rows: 3, gapMm: 6, padMm: 10 },
+    },
+    {
+        key: 'grid-12',
+        label: '12 宫格',
+        shortLabel: '12 宫格',
+        desc: 'A4 3×4 十二图同页',
+        demoType: 'grid-12',
+        paper: { width: 210, height: 297 },
+        fixedPaper: true,
+        combine: false,
+        grid: { cols: 3, rows: 4, gapMm: 5, padMm: 10 },
     },
     {
         key: 'a4-combine',

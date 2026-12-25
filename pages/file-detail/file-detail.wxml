@@ -53,6 +53,10 @@
             <image class="toolbar-icon" src="/assets/icons/toolbar-edit.svg" mode="aspectFit"></image>
             <text class="toolbar-label">编辑</text>
         </view>
+        <view wx:elif="{{canReconvert}}" class="toolbar-btn" hover-class="toolbar-btn-hover" bindtap="onReconvert">
+            <image class="toolbar-icon" src="/assets/icons/menu-reconvert.svg" mode="aspectFit"></image>
+            <text class="toolbar-label">重新转换</text>
+        </view>
         <view class="toolbar-btn" hover-class="toolbar-btn-hover" bindtap="onDownload">
             <image class="toolbar-icon" src="/assets/icons/order-save.svg" mode="aspectFit"></image>
             <text class="toolbar-label">下载</text>
@@ -61,7 +65,7 @@
             <image class="toolbar-icon" src="/assets/icons/order-share.svg" mode="aspectFit"></image>
             <text class="toolbar-label">分享</text>
         </view>
-        <view wx:if="{{canEdit}}" class="toolbar-btn" hover-class="toolbar-btn-hover" bindtap="onOpenMore">
+        <view wx:if="{{canEdit || canReconvert}}" class="toolbar-btn" hover-class="toolbar-btn-hover" bindtap="onOpenMore">
             <image class="toolbar-icon" src="/assets/icons/toolbar-more.svg" mode="aspectFit"></image>
             <text class="toolbar-label">更多</text>
         </view>

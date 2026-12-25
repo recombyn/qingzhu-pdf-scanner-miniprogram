@@ -624,6 +624,53 @@
     text-align: center;
 }
 
+.pdf-custom-nav {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 60;
+    display: flex;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16rpx;
+    background: #20866E;
+}
+
+.nav-back {
+    display: flex;
+    width: 72rpx;
+    height: 72rpx;
+    align-items: center;
+    justify-content: flex-start;
+    padding-left: 12rpx;
+}
+
+.nav-back-arrow {
+    width: 18rpx;
+    height: 18rpx;
+    border-top: 3.5rpx solid #FFFFFF;
+    border-left: 3.5rpx solid #FFFFFF;
+    transform: rotate(-45deg);
+}
+
+.nav-title {
+    flex: 1;
+    overflow: hidden;
+    color: #FFFFFF;
+    font-size: 32rpx;
+    font-weight: 400;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.nav-side-placeholder {
+    width: 72rpx;
+    flex: none;
+}
+
 .conversion-retry-button {
     width: 100%;
     margin-top: 36rpx;

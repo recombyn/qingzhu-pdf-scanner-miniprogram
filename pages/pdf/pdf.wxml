@@ -122,7 +122,15 @@
     </view>
 </template>
 
-<view wx:if="{{!awaitingFiles}}" class="page-shell pdf-page {{completedFiles.length ? 'pdf-page-result' : ''}}">
+<view class="pdf-custom-nav" style="height: {{navigationHeight}}px; padding-top: {{statusBarHeight}}px;">
+    <view class="nav-back" bindtap="onBack" aria-label="返回">
+        <view class="nav-back-arrow"></view>
+    </view>
+    <text class="nav-title">{{title || 'PDF 工具'}}</text>
+    <view class="nav-side-placeholder"></view>
+</view>
+
+<view wx:if="{{!awaitingFiles}}" class="page-shell pdf-page {{completedFiles.length ? 'pdf-page-result' : ''}}" style="padding-top: {{navigationHeight + 12}}px;">
     <view wx:if="{{conversionStep || conversionError || completedFiles.length}}" class="conversion-steps">
         <view
             wx:for="{{conversionSteps}}"

@@ -123,19 +123,20 @@
 
 .blank-sheet-del {
     position: absolute;
-    top: 14rpx;
-    right: 14rpx;
+    top: 12rpx;
+    right: 12rpx;
     z-index: 18;
     display: flex;
-    width: 48rpx;
-    height: 48rpx;
+    width: 56rpx;
+    height: 56rpx;
     align-items: center;
     justify-content: center;
-    border-radius: 50%;
-    background: rgba(24, 34, 28, 0.48);
-    color: #FFFFFF;
-    font-size: 32rpx;
-    line-height: 1;
+    background: transparent;
+}
+
+.blank-sheet-del-icon {
+    width: 34rpx;
+    height: 34rpx;
 }
 
 .add-sheet-btn {
@@ -1045,9 +1046,89 @@
     font-weight: 600;
 }
 
+.editor-menu-scroll {
+    width: 100%;
+    max-height: 490rpx;
+    box-sizing: border-box;
+    padding: 0;
+    background: #FFFFFF;
+}
+
 .editor-menu-list {
     padding: 6rpx 0 14rpx;
     background: #FFFFFF;
+}
+
+.color-compact-row {
+    display: flex;
+    align-items: center;
+    gap: 24rpx;
+    padding: 24rpx 32rpx;
+    border-bottom: 1rpx solid #F0F3F1;
+}
+
+.color-compact-row-last {
+    border-bottom: 0;
+}
+
+.color-compact-label {
+    flex: none;
+    width: 96rpx;
+    color: #2A352E;
+    font-size: 28rpx;
+    font-weight: 500;
+}
+
+.color-swatch-group {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 20rpx;
+}
+
+.color-swatch-circle {
+    flex: none;
+    width: 48rpx;
+    height: 48rpx;
+    border-radius: 50%;
+    border: 2rpx solid #D6DFDA;
+    box-sizing: border-box;
+}
+
+.color-swatch-active {
+    border-color: #FFFFFF;
+    box-shadow: 0 0 0 4rpx #2E8759;
+}
+
+.color-swatch-pipette {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #F4F7F5;
+}
+
+.color-pipette-icon {
+    width: 28rpx;
+    height: 28rpx;
+}
+
+.color-custom-group {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 16rpx;
+}
+
+.color-hex-input {
+    flex: 1;
+    height: 60rpx;
+    padding: 0;
+    background: transparent;
+    color: #2A352E;
+    font-size: 27rpx;
+    font-family: "SF Mono", "Menlo", "Consolas", monospace;
+    box-sizing: border-box;
 }
 
 .editor-menu-row {
@@ -1960,9 +2041,60 @@
     background: #7FA3C4;
 }
 
+.custom-size-block {
+    display: flex;
+    align-items: center;
+    gap: 16rpx;
+    padding: 20rpx 32rpx;
+    border-top: 1rpx solid #F0F3F1;
+}
+
+.custom-size-title {
+    flex: none;
+    color: #2A352E;
+    font-size: 28rpx;
+    font-weight: 500;
+}
+
+.custom-size-slider {
+    flex: 1;
+    min-width: 0;
+    margin: 0 8rpx;
+}
+
+.custom-size-stepper {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 10rpx;
+}
+
+.custom-size-step-btn {
+    display: flex;
+    width: 46rpx;
+    height: 46rpx;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10rpx;
+    background: #F1F5F3;
+    color: #2A352E;
+    font-size: 28rpx;
+    font-weight: 600;
+}
+
+.custom-size-value {
+    min-width: 44rpx;
+    color: #2E8759;
+    font-size: 26rpx;
+    font-weight: 600;
+    text-align: center;
+}
+
 .demo-grid-2,
 .demo-grid-4,
-.demo-grid-6 {
+.demo-grid-6,
+.demo-grid-9,
+.demo-grid-12 {
     display: grid;
     width: 100%;
     height: 100%;
@@ -1982,6 +2114,18 @@
 .demo-grid-6 {
     grid-template-columns: repeat(2, 1fr);
     grid-template-rows: repeat(3, 1fr);
+}
+
+.demo-grid-9 {
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: 4rpx;
+}
+
+.demo-grid-12 {
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(4, 1fr);
+    gap: 3rpx;
 }
 
 .demo-cell {

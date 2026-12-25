@@ -54,14 +54,17 @@
                     data-sheet="{{index}}"
                     bindtap="onTapBlankSheet"
                 >
-                    <view wx:if="{{sheets.length > 1}}" class="page-badge {{collageSheetVisible && sheetIndex === index ? 'page-badge-active' : ''}}">{{index + 1}}/{{sheets.length}}</view>
+                    <view wx:if="{{sheets.length > 0}}" class="page-badge {{collageSheetVisible && sheetIndex === index ? 'page-badge-active' : ''}}">{{index + 1}}/{{sheets.length}}</view>
                     <view
                         wx:if="{{sheets.length > 1 && pages[item.first] && pages[item.first].isBlank}}"
                         class="blank-sheet-del"
                         data-sheet="{{index}}"
                         catchtap="onDeleteSheet"
                         aria-label="删除空白页"
-                    >×</view>
+                        hover-class="icon-hover"
+                    >
+                        <image class="blank-sheet-del-icon" src="/assets/icons/delete.svg" mode="aspectFit"></image>
+                    </view>
                     <template is="paperImages" data="{{sheet: item, sheetIdx: index, pages: pages, selected: selectedCanvasItem, interactive: isCollageActive || collageSheetVisible, tapHandler: (isCollageActive || collageSheetVisible) ? 'onSelectCanvasItem' : 'onTapBlankSheet'}}"/>
 
                     <!-- 元素间智能对齐辅助线 -->
@@ -195,6 +198,35 @@
                                     <view class="demo-cell"></view>
                                 </view>
                             </block>
+                            <block wx:elif="{{item.demoType === 'grid-9'}}">
+                                <view class="demo-grid-9">
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
+                                </view>
+                            </block>
+                            <block wx:elif="{{item.demoType === 'grid-12'}}">
+                                <view class="demo-grid-12">
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
+                                    <view class="demo-cell"></view>
+                                </view>
+                            </block>
                             <block wx:else>
                                 <view class="demo-combine">
                                     <view class="demo-combine-top"></view>
@@ -236,7 +268,7 @@
                     </view>
                     <view class="dock-tool-item" bindtap="onDeleteSelectedText" hover-class="icon-hover">
                         <image class="dock-tool-icon dock-tool-icon-delete" src="/assets/icons/delete.svg" mode="aspectFit"></image>
-                        <text class="dock-tool-label">删除</text>
+                        <text class="dock-tool-label" style="color: #DC4141;">删除</text>
                     </view>
                     </view>
                 </scroll-view>
@@ -259,10 +291,6 @@
                     <view class="dock-tool-item {{convertSheetVisible || pendingConvertActive ? 'dock-tool-active' : ''}}" bindtap="onOpenConvertSheet" hover-class="icon-hover">
                         <image class="dock-tool-icon dock-icon-convert" src="/assets/icons/edit-word.svg" mode="aspectFit"></image>
                         <text class="dock-tool-label">PDF转换</text>
-                    </view>
-                    <view class="dock-tool-item {{layoutSheetVisible ? 'dock-tool-active' : ''}}" bindtap="onOpenLayoutSheet" hover-class="icon-hover">
-                        <image class="dock-tool-icon dock-icon-size" src="/assets/icons/resize.svg" mode="aspectFit"></image>
-                        <text class="dock-tool-label">页面尺寸</text>
                     </view>
                     <view class="dock-tool-item" bindtap="onOpenTextEditMode" hover-class="icon-hover">
                         <image class="dock-tool-icon dock-icon-edit" src="/assets/icons/editor-edit.svg" mode="aspectFit"></image>
@@ -439,84 +467,139 @@
                 <text class="editor-sheet-title">{{textOptionType === 'font' ? '字体' : textOptionType === 'color' ? '文字颜色' : textOptionType === 'background' ? '文本框背景色' : '字号'}}</text>
                 <view class="editor-sheet-close" bindtap="onCloseTextOption"><image class="editor-sheet-close-glyph" src="/assets/icons/sheet-close.svg" mode="aspectFit"></image></view>
             </view>
-            <view class="editor-menu-list">
-                <block wx:if="{{textOptionType === 'font'}}">
-                    <view
-                        wx:for="{{textFonts}}"
-                        wx:key="key"
-                        class="editor-menu-row"
-                        hover-class="editor-menu-row-hover"
-                        data-index="{{index}}"
-                        bindtap="onSelectTextFont"
-                    >
-                        <image class="editor-menu-icon" src="/assets/icons/editor-font.svg" mode="aspectFit"></image>
-                        <text class="editor-menu-label" style="font-family: {{item.css}};">{{item.label}}</text>
-                        <image wx:if="{{textFontIndex === index}}" class="editor-sheet-check" src="/assets/icons/sheet-check.svg" mode="aspectFit"></image>
-                    </view>
-                </block>
-                <block wx:elif="{{textOptionType === 'color'}}">
-                    <view
-                        wx:for="{{textColors}}"
-                        wx:key="key"
-                        class="editor-menu-row"
-                        hover-class="editor-menu-row-hover"
-                        data-index="{{index}}"
-                        bindtap="onSelectTextColor"
-                    >
-                        <view class="editor-menu-icon sheet-color-dot" style="background: {{item.value}};"></view>
-                        <text class="editor-menu-label">{{item.label}}</text>
-                        <image wx:if="{{textColorIndex === index}}" class="editor-sheet-check" src="/assets/icons/sheet-check.svg" mode="aspectFit"></image>
-                    </view>
-                    <view class="editor-menu-row" hover-class="editor-menu-row-hover" data-kind="color" bindtap="onOpenCustomTextColor">
-                        <view class="editor-menu-icon sheet-color-dot" style="background: {{textCustomColor}};"></view>
-                        <text class="editor-menu-label">自定义颜色</text>
-                        <text class="editor-menu-value">{{textCustomColor}}</text>
-                        <image wx:if="{{textColorIndex === -1}}" class="editor-sheet-check" src="/assets/icons/sheet-check.svg" mode="aspectFit"></image>
-                    </view>
-                    <view class="editor-menu-row" hover-class="editor-menu-row-hover" data-kind="color" bindtap="onStartEyedropper">
-                        <image class="editor-menu-icon editor-menu-icon-pipette" src="/assets/icons/editor-color-grid.svg" mode="aspectFit"></image>
-                        <text class="editor-menu-label">吸色</text>
-                    </view>
-                </block>
-                <block wx:elif="{{textOptionType === 'background'}}">
-                    <view
-                        wx:for="{{textBackgrounds}}"
-                        wx:key="key"
-                        class="editor-menu-row"
-                        hover-class="editor-menu-row-hover"
-                        data-index="{{index}}"
-                        bindtap="onSelectTextBackground"
-                    >
-                        <view class="editor-menu-icon sheet-color-dot {{item.key === 'transparent' ? 'sheet-color-dot-transparent' : ''}}" style="background: {{item.key === 'transparent' ? '#F2F4F3' : item.value}};"></view>
-                        <text class="editor-menu-label">{{item.label}}</text>
-                        <image wx:if="{{textBackgroundIndex === index}}" class="editor-sheet-check" src="/assets/icons/sheet-check.svg" mode="aspectFit"></image>
-                    </view>
-                    <view class="editor-menu-row" hover-class="editor-menu-row-hover" data-kind="background" bindtap="onOpenCustomTextColor">
-                        <view class="editor-menu-icon sheet-color-dot" style="background: {{textCustomBackground}};"></view>
-                        <text class="editor-menu-label">自定义颜色</text>
-                        <text class="editor-menu-value">{{textCustomBackground}}</text>
-                        <image wx:if="{{textBackgroundIndex === -1}}" class="editor-sheet-check" src="/assets/icons/sheet-check.svg" mode="aspectFit"></image>
-                    </view>
-                    <view class="editor-menu-row" hover-class="editor-menu-row-hover" data-kind="background" bindtap="onStartEyedropper">
-                        <image class="editor-menu-icon editor-menu-icon-pipette" src="/assets/icons/editor-color-grid.svg" mode="aspectFit"></image>
-                        <text class="editor-menu-label">吸色</text>
-                    </view>
-                </block>
-                <block wx:elif="{{textOptionType === 'size'}}">
-                    <view
-                        wx:for="{{textSizes}}"
-                        wx:key="key"
-                        class="editor-menu-row"
-                        hover-class="editor-menu-row-hover"
-                        data-index="{{index}}"
-                        bindtap="onSelectTextSize"
-                    >
-                        <image class="editor-menu-icon" src="/assets/icons/editor-font-size.svg" mode="aspectFit"></image>
-                        <text class="editor-menu-label">{{item.label}}</text>
-                        <image wx:if="{{textSizeIndex === index}}" class="editor-sheet-check" src="/assets/icons/sheet-check.svg" mode="aspectFit"></image>
-                    </view>
-                </block>
-            </view>
+            <scroll-view scroll-y class="editor-menu-scroll">
+                <view class="editor-menu-list">
+                    <block wx:if="{{textOptionType === 'font'}}">
+                        <view
+                            wx:for="{{textFonts}}"
+                            wx:key="key"
+                            class="editor-menu-row"
+                            hover-class="editor-menu-row-hover"
+                            data-index="{{index}}"
+                            bindtap="onSelectTextFont"
+                        >
+                            <image class="editor-menu-icon" src="/assets/icons/editor-font.svg" mode="aspectFit"></image>
+                            <text class="editor-menu-label" style="font-family: {{item.css}};">{{item.label}}</text>
+                            <image wx:if="{{textFontIndex === index}}" class="editor-sheet-check" src="/assets/icons/sheet-check.svg" mode="aspectFit"></image>
+                        </view>
+                    </block>
+                    <block wx:elif="{{textOptionType === 'color'}}">
+                        <view class="color-compact-row">
+                            <text class="color-compact-label">预设</text>
+                            <view class="color-swatch-group">
+                                <view
+                                    wx:for="{{textColors}}"
+                                    wx:key="key"
+                                    class="color-swatch-circle {{textColorIndex === index ? 'color-swatch-active' : ''}}"
+                                    style="background: {{item.value}};"
+                                    data-index="{{index}}"
+                                    bindtap="onSelectTextColor"
+                                ></view>
+                                <view
+                                    class="color-swatch-circle color-swatch-pipette"
+                                    data-kind="color"
+                                    bindtap="onStartEyedropper"
+                                    hover-class="icon-hover"
+                                    aria-label="吸色"
+                                >
+                                    <image class="color-pipette-icon" src="/assets/icons/editor-color-grid.svg" mode="aspectFit"></image>
+                                </view>
+                            </view>
+                        </view>
+                        <view class="color-compact-row color-compact-row-last">
+                            <text class="color-compact-label" data-kind="color" bindtap="onOpenCustomTextColor">自定义</text>
+                            <view class="color-custom-group">
+                                <input
+                                    class="color-hex-input"
+                                    value="{{textCustomColor}}"
+                                    maxlength="7"
+                                    placeholder="#111815"
+                                    confirm-type="done"
+                                    data-kind="color"
+                                    bindinput="onCustomHexInput"
+                                    bindconfirm="onCustomHexApply"
+                                    bindblur="onCustomHexApply"
+                                />
+                            </view>
+                        </view>
+                    </block>
+                    <block wx:elif="{{textOptionType === 'background'}}">
+                        <view class="color-compact-row">
+                            <text class="color-compact-label">预设</text>
+                            <view class="color-swatch-group">
+                                <view
+                                    wx:for="{{textBackgrounds}}"
+                                    wx:key="key"
+                                    class="color-swatch-circle {{item.key === 'transparent' ? 'sheet-color-dot-transparent' : ''}} {{textBackgroundIndex === index ? 'color-swatch-active' : ''}}"
+                                    style="background: {{item.key === 'transparent' ? '#F2F4F3' : item.value}};"
+                                    data-index="{{index}}"
+                                    bindtap="onSelectTextBackground"
+                                ></view>
+                                <view
+                                    class="color-swatch-circle color-swatch-pipette"
+                                    data-kind="background"
+                                    bindtap="onStartEyedropper"
+                                    hover-class="icon-hover"
+                                    aria-label="吸色"
+                                >
+                                    <image class="color-pipette-icon" src="/assets/icons/editor-color-grid.svg" mode="aspectFit"></image>
+                                </view>
+                            </view>
+                        </view>
+                        <view class="color-compact-row color-compact-row-last">
+                            <text class="color-compact-label" data-kind="background" bindtap="onOpenCustomTextColor">自定义</text>
+                            <view class="color-custom-group">
+                                <input
+                                    class="color-hex-input"
+                                    value="{{textCustomBackground}}"
+                                    maxlength="7"
+                                    placeholder="#FFFFFF"
+                                    confirm-type="done"
+                                    data-kind="background"
+                                    bindinput="onCustomHexInput"
+                                    bindconfirm="onCustomHexApply"
+                                    bindblur="onCustomHexApply"
+                                />
+                            </view>
+                        </view>
+                    </block>
+                    <block wx:elif="{{textOptionType === 'size'}}">
+                        <view
+                            wx:for="{{textSizes}}"
+                            wx:key="key"
+                            class="editor-menu-row"
+                            hover-class="editor-menu-row-hover"
+                            data-index="{{index}}"
+                            bindtap="onSelectTextSize"
+                        >
+                            <image class="editor-menu-icon" src="/assets/icons/editor-font-size.svg" mode="aspectFit"></image>
+                            <text class="editor-menu-label">{{item.label}}</text>
+                            <image wx:if="{{textSizeIndex === index}}" class="editor-sheet-check" src="/assets/icons/sheet-check.svg" mode="aspectFit"></image>
+                        </view>
+                        <view class="custom-size-block">
+                            <text class="custom-size-title">自定义</text>
+                            <slider
+                                class="custom-size-slider"
+                                min="10"
+                                max="60"
+                                step="1"
+                                value="{{textCustomSizePt}}"
+                                activeColor="#2E8759"
+                                backgroundColor="#E2EAE5"
+                                block-size="18"
+                                block-color="#FFFFFF"
+                                bindchanging="onCustomTextSizeChanging"
+                                bindchange="onCustomTextSizeChange"
+                            />
+                            <view class="custom-size-stepper">
+                                <view class="custom-size-step-btn" data-delta="-1" bindtap="onStepCustomTextSize" hover-class="icon-hover">−</view>
+                                <text class="custom-size-value">{{textCustomSizePt}}</text>
+                                <view class="custom-size-step-btn" data-delta="1" bindtap="onStepCustomTextSize" hover-class="icon-hover">+</view>
+                            </view>
+                        </view>
+                    </block>
+                </view>
+            </scroll-view>
         </view>
     </view>
 
@@ -527,20 +610,22 @@
                 <text class="editor-sheet-title">页面尺寸</text>
                 <view class="editor-sheet-close" bindtap="onCloseSheets"><image class="editor-sheet-close-glyph" src="/assets/icons/sheet-close.svg" mode="aspectFit"></image></view>
             </view>
-            <view class="editor-menu-list page-size-list">
-                <view
-                    wx:for="{{layoutModes}}"
-                    wx:key="key"
-                    class="editor-menu-row page-size-row {{layoutMode === item.key ? 'page-size-row-active' : ''}}"
-                    hover-class="editor-menu-row-hover"
-                    data-mode="{{item.key}}"
-                    bindtap="onSelectLayoutMode"
-                >
-                    <image class="editor-menu-icon" src="/assets/icons/resize.svg" mode="aspectFit"></image>
-                    <text class="editor-menu-label">{{item.label}}</text>
-                    <image wx:if="{{layoutMode === item.key}}" class="editor-sheet-check" src="/assets/icons/sheet-check.svg" mode="aspectFit"></image>
+            <scroll-view scroll-y class="editor-menu-scroll">
+                <view class="editor-menu-list page-size-list">
+                    <view
+                        wx:for="{{layoutModes}}"
+                        wx:key="key"
+                        class="editor-menu-row page-size-row {{layoutMode === item.key ? 'page-size-row-active' : ''}}"
+                        hover-class="editor-menu-row-hover"
+                        data-mode="{{item.key}}"
+                        bindtap="onSelectLayoutMode"
+                    >
+                        <image class="editor-menu-icon" src="{{item.icon || '/assets/icons/resize.svg'}}" mode="aspectFit"></image>
+                        <text class="editor-menu-label">{{item.label}}</text>
+                        <image wx:if="{{layoutMode === item.key}}" class="editor-sheet-check" src="/assets/icons/sheet-check.svg" mode="aspectFit"></image>
+                    </view>
                 </view>
-            </view>
+            </scroll-view>
         </view>
     </view>
 
@@ -551,19 +636,21 @@
                 <text class="editor-sheet-title">PDF 转换</text>
                 <view class="editor-sheet-close" bindtap="onCloseSheets"><image class="editor-sheet-close-glyph" src="/assets/icons/sheet-close.svg" mode="aspectFit"></image></view>
             </view>
-            <view class="editor-menu-list">
-                <view
-                    class="editor-menu-row"
-                    hover-class="editor-menu-row-hover"
-                    wx:for="{{convertActions}}"
-                    wx:key="key"
-                    data-action="{{item.key}}"
-                    bindtap="onConvertSheetAction"
-                >
-                    <image class="editor-menu-icon" src="{{item.icon}}" mode="aspectFit"></image>
-                    <text class="editor-menu-label">{{item.label}}</text>
+            <scroll-view scroll-y class="editor-menu-scroll">
+                <view class="editor-menu-list">
+                    <view
+                        class="editor-menu-row"
+                        hover-class="editor-menu-row-hover"
+                        wx:for="{{convertActions}}"
+                        wx:key="key"
+                        data-action="{{item.key}}"
+                        bindtap="onConvertSheetAction"
+                    >
+                        <image class="editor-menu-icon" src="{{item.icon}}" mode="aspectFit"></image>
+                        <text class="editor-menu-label">{{item.label}}</text>
+                    </view>
                 </view>
-            </view>
+            </scroll-view>
         </view>
     </view>
 
@@ -579,6 +666,10 @@
                     <image class="editor-menu-icon" src="/assets/icons/edit-stamp.svg" mode="aspectFit"></image>
                     <text class="editor-menu-label">电子签章 / 骑缝章</text>
                 </view>
+                <view class="editor-menu-row" hover-class="editor-menu-row-hover" bindtap="onOpenLayoutSheet">
+                    <image class="editor-menu-icon" src="/assets/icons/resize.svg" mode="aspectFit"></image>
+                    <text class="editor-menu-label">页面尺寸</text>
+                </view>
                 <view class="editor-menu-row" hover-class="editor-menu-row-hover" bindtap="onEnterMoreImageEdit">
                     <image class="editor-menu-icon" src="/assets/icons/edit-crop.svg" mode="aspectFit"></image>
                     <text class="editor-menu-label">切边与滤镜</text>
@@ -590,6 +681,10 @@
                 <view class="editor-menu-row" hover-class="editor-menu-row-hover" bindtap="onDownloadTap">
                     <image class="editor-menu-icon" src="/assets/icons/editor-share.svg" mode="aspectFit"></image>
                     <text class="editor-menu-label">分享与导出</text>
+                </view>
+                <view class="editor-menu-row" hover-class="editor-menu-row-hover" bindtap="onDeleteFileFromMore">
+                    <image class="editor-menu-icon" src="/assets/icons/order-delete.svg" mode="aspectFit"></image>
+                    <text class="editor-menu-label" style="color: #DC4141;">删除文件</text>
                 </view>
             </view>
         </view>

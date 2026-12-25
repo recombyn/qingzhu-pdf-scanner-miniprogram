@@ -326,10 +326,42 @@ function isScanFile(name, category, title) {
     return isScanCategory(category, title) || Boolean(findProject(name));
 }
 
+function removeProject(nameOrId) {
+    const raw = String(nameOrId || '').trim();
+    if (!raw) return false;
+    const normalized = normalizeName(raw);
+    const records = readAll();
+    const removed = [];
+    const remaining = [];
+    records.forEach(function (record) {
+        const matched = record.id === raw
+            || record.fileId === raw
+            || record.cloudFileId === raw
+            || record.name === raw
+            || (normalized && (normalizeName(record.name) === normalized || normalizeName(record.docTitle) === normalized))
+            || (Array.isArray(record.aliases) && record.aliases.some(function (alias) {
+                return alias === raw || (normalized && normalizeName(alias) === normalized);
+            }));
+        if (matched) removed.push(record);
+        else remaining.push(record);
+    });
+    if (!removed.length) return false;
+    writeAll(remaining);
+    const keepFiles = new Set();
+    remaining.forEach(function (record) {
+        collectProjectFiles(record).forEach(function (filePath) { keepFiles.add(filePath); });
+    });
+    removed.forEach(function (record) {
+        cleanupRemovedFiles(collectProjectFiles(record), keepFiles);
+    });
+    return true;
+}
+
 module.exports = {
     saveProject,
     findProject,
     renameProject,
+    removeProject,
     normalizeName,
     isScanCategory,
     isScanFile,

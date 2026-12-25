@@ -52,6 +52,8 @@ Page({
         hasPrimary: false,
         hasAdvanced: false,
         advancedExpanded: false,
+        statusBarHeight: 20,
+        navigationHeight: 64,
         conversionStep: 0,
         conversionSteps: ['提交文件', '文件转换', '生成结果'],
         conversionError: '',
@@ -120,7 +122,27 @@ Page({
             ? (baseActionLabel + '（' + initialCost.coins + ' 星币）')
             : (baseActionLabel + '（免费）');
 
+        let statusBarHeight = 20;
+        let navigationHeight = 64;
+        try {
+            const windowInfo = typeof wx !== 'undefined' && typeof wx.getWindowInfo === 'function'
+                ? wx.getWindowInfo()
+                : (typeof wx !== 'undefined' && typeof wx.getSystemInfoSync === 'function' ? wx.getSystemInfoSync() : null);
+            const menu = typeof wx !== 'undefined' && typeof wx.getMenuButtonBoundingClientRect === 'function'
+                ? wx.getMenuButtonBoundingClientRect()
+                : null;
+            if (windowInfo && windowInfo.statusBarHeight) statusBarHeight = windowInfo.statusBarHeight;
+            const navBarHeight = menu && menu.height
+                ? (menu.top - statusBarHeight) * 2 + menu.height
+                : 44;
+            navigationHeight = statusBarHeight + navBarHeight;
+        } catch {
+            // use defaults
+        }
+
         this.setData({
+            statusBarHeight,
+            navigationHeight,
             ...pdfInput.inputSettings(tool),
             awaitingFiles: restoreState ? false : awaitingFiles,
             outputFormat: effectiveOutput,
@@ -369,6 +391,33 @@ Page({
     },
 
     // 清除结果或失败状态并返回当前转换工具，保留已选文件和参数。
+    async onBack() {
+        const isConverting = Boolean(
+            this.data.conversionStep
+            && !this.data.completedFiles.length
+            && !this.data.conversionError
+        );
+        if (isConverting) {
+            if (this._leavingConverting) return;
+            this._leavingConverting = true;
+            try {
+                const accepted = await convertQueue.requestNotifyPermission();
+                if (accepted) this._notifySubscribed = true;
+            } catch {
+                // ignore subscribe failure
+            } finally {
+                this._leavingConverting = false;
+                wx.navigateBack({
+                    fail() { wx.switchTab({ url: '/pages/home/home' }); },
+                });
+            }
+            return;
+        }
+        wx.navigateBack({
+            fail() { wx.switchTab({ url: '/pages/home/home' }); },
+        });
+    },
+
     onContinueConvert() {
         if (this.data.busy) return;
         this.setData({ completedFiles: [], conversionError: '' });
@@ -499,8 +548,6 @@ Page({
 
     async onRun() {
         if (this.data.busy) return;
-        // 订阅授权必须在点击手势中发起，用户退出后由服务端推送转换结果。
-        const notifyPermission = convertQueue.requestNotifyPermission();
         const mode = this.data.mode;
         if (mode === 'merge' && this.data.files.length < 2) {
             wx.showToast({ title: '至少选择两个 PDF', icon: 'none' });
@@ -530,9 +577,10 @@ Page({
         }
 
         const { files, selectedFile, optionValues } = this.data;
+        const signedIn = auth.isSignedIn();
         this.setData({ busy: true, conversionError: '' });
         try {
-            if (!auth.isSignedIn()) {
+            if (!signedIn) {
                 const app = typeof getApp === 'function' ? getApp() : null;
                 if (app && app.globalData) {
                     app.globalData.pendingPdfLoginState = {
@@ -554,7 +602,7 @@ Page({
 
             this.setData({ conversionStep: 1 });
             if (typeof wx.pageScrollTo === 'function') wx.pageScrollTo({ scrollTop: 0, duration: 0 });
-            const notifySubscribed = await notifyPermission;
+            const notifySubscribed = Boolean(this._notifySubscribed);
             const queued = convertQueue.enqueue(this.buildConversionTask(mode, builtParams, notifySubscribed));
             this.unsubscribeConversion = convertQueue.subscribe(({ event }) => {
                 if (event && event.taskId === queued.task.id && event.type === 'accepted') {

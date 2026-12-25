@@ -34,6 +34,10 @@ const TEXT_FONTS = [
     { key: 'hei', label: '黑体', css: '"PingFang SC", "Microsoft YaHei", sans-serif' },
     { key: 'song', label: '宋体', css: '"Songti SC", "SimSun", serif' },
     { key: 'kai', label: '楷体', css: '"Kaiti SC", "KaiTi", serif' },
+    { key: 'fangsong', label: '仿宋', css: '"STFangsong", "FangSong", serif' },
+    { key: 'yuan', label: '圆体', css: '"Yuanti SC", "YouYuan", "Hiragino Maru Gothic ProN", sans-serif' },
+    { key: 'lishu', label: '隶书', css: '"Baoli SC", "LiSu", serif' },
+    { key: 'mono', label: '等宽体', css: '"SF Mono", "Menlo", "Consolas", monospace' },
 ];
 
 const TEXT_COLORS = [
@@ -55,10 +59,25 @@ const TEXT_BACKGROUNDS = [
 ];
 
 const TEXT_SIZES = [
-    { key: 'small', label: '小号', value: 4 },
-    { key: 'medium', label: '中号', value: 5.5 },
-    { key: 'large', label: '大号', value: 7.5 },
+    { key: 'small', label: '小号', value: 4, pt: 16 },
+    { key: 'medium', label: '中号', value: 5.5, pt: 22 },
+    { key: 'large', label: '大号', value: 7.5, pt: 30 },
 ];
+const TEXT_SIZE_PT_MIN = 10;
+const TEXT_SIZE_PT_MAX = 60;
+function clampTextSizePt(pt) {
+    const n = Math.round(Number(pt));
+    if (!Number.isFinite(n)) return 22;
+    return Math.max(TEXT_SIZE_PT_MIN, Math.min(TEXT_SIZE_PT_MAX, n));
+}
+function textSizePtToValue(pt) {
+    return Math.round((clampTextSizePt(pt) / 4) * 100) / 100;
+}
+function textSizeValueToPt(val) {
+    const n = Number(val);
+    if (!Number.isFinite(n) || n <= 0) return 22;
+    return clampTextSizePt(n * 4);
+}
 
 function normalizeHexColor(value) {
     let raw = String(value == null ? '' : value).trim();
@@ -138,6 +157,7 @@ Page({
         eyedropperTarget: '',
         eyedropperSampling: false,
         textSizeIndex: 1,
+        textCustomSizePt: 22,
         textEditMode: false,
         textOptionType: '',
         placedTexts: [],
@@ -289,6 +309,7 @@ Page({
             textColorIndex: Number.isInteger(state.textColorIndex) ? state.textColorIndex : 0,
             textBackgroundIndex: Number.isInteger(state.textBackgroundIndex) ? state.textBackgroundIndex : 0,
             textSizeIndex: Number.isInteger(state.textSizeIndex) ? state.textSizeIndex : 1,
+            textCustomSizePt: clampTextSizePt(state.textCustomSizePt || ((TEXT_SIZES[state.textSizeIndex] || TEXT_SIZES[1]).pt)),
             textCustomColor: state.textCustomColor || '#111815',
             textCustomBackground: state.textCustomBackground || '#FFFFFF',
             textEditMode: false,
@@ -352,6 +373,7 @@ Page({
             textColorIndex: data.textColorIndex,
             textBackgroundIndex: data.textBackgroundIndex,
             textSizeIndex: data.textSizeIndex,
+            textCustomSizePt: data.textCustomSizePt,
             textCustomColor: data.textCustomColor,
             textCustomBackground: data.textCustomBackground,
         };
@@ -555,7 +577,7 @@ Page({
 
     // 退出编辑器时，将所有已修改的拼页/标注/属性落盘并后台同步生成最新 PDF 到云端文件列表。
     syncScanToCloudOnExit() {
-        if (this.exitCloudSyncSubmitted || this.restoringProject) return false;
+        if (this.deletedDocument || this.exitCloudSyncSubmitted || this.restoringProject) return false;
         if (!this.data.pages || !this.data.pages.length) return false;
         if (this.data.singleScan && this.newScan) return false;
 
@@ -927,6 +949,50 @@ Page({
         this.onPreviewFullPdf();
     },
 
+    onDeleteFileFromMore() {
+        if (this.data.processing) return;
+        this.setData({ moreSheetVisible: false });
+        const title = this.data.docTitle || '当前文档';
+        wx.showModal({
+            title: '删除文件',
+            content: '确认删除「' + title + '」？删除后无法恢复。',
+            confirmText: '删除',
+            confirmColor: '#DC4141',
+            success: async ({ confirm }) => {
+                if (!confirm) return;
+                wx.showLoading({ title: '正在删除', mask: true });
+                try {
+                    const cloudId = this.cloudFileId || (this.cachedPdf && this.cachedPdf.fileId) || '';
+                    if (cloudId) {
+                        const orderApi = require('../../utils/wallet/order-api');
+                        await orderApi.deleteFiles([cloudId]);
+                    }
+                    const localId = this.projectFileId || (this.cachedPdf && this.cachedPdf.localFileId) || '';
+                    if (localId && typeof filesStore.removeFile === 'function') {
+                        filesStore.removeFile(localId);
+                    }
+                    if (typeof scanProjects.removeProject === 'function') {
+                        scanProjects.removeProject(this.data.docTitle);
+                        if (cloudId) scanProjects.removeProject(cloudId);
+                        if (localId) scanProjects.removeProject(localId);
+                    }
+                    this.deletedDocument = true;
+                    this.exitCloudSyncSubmitted = true;
+                    wx.hideLoading();
+                    wx.showToast({ title: '已删除', icon: 'success' });
+                    setTimeout(() => {
+                        wx.navigateBack({
+                            fail() { wx.switchTab({ url: '/pages/files/files' }); },
+                        });
+                    }, 350);
+                } catch (error) {
+                    wx.hideLoading();
+                    wx.showToast({ title: (error && error.message) || '删除失败，请稍后重试', icon: 'none' });
+                }
+            },
+        });
+    },
+
     onOpenCollageSheet() {
         if (this.data.processing) return;
         if (this.data.collageSheetVisible) return this.onCloseSheets();
@@ -1002,24 +1068,6 @@ Page({
         });
     },
 
-    onDeleteSheet(event) {
-        const sheetIdx = Number(event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.sheet);
-        const sheet = this.data.sheets && this.data.sheets[sheetIdx];
-        if (!sheet || this.data.sheets.length <= 1) return;
-        const pageIdx = sheet.first;
-        const target = this.data.pages && this.data.pages[pageIdx];
-        if (!target || !target.isBlank) return;
-        const nextPages = this.data.pages.filter((_, idx) => idx !== pageIdx);
-        const nextStamps = (this.data.placedStamps || [])
-            .filter(s => s.sheetIndex !== sheetIdx)
-            .map(s => s.sheetIndex > sheetIdx ? Object.assign({}, s, { sheetIndex: s.sheetIndex - 1 }) : s);
-        const nextTexts = (this.data.placedTexts || [])
-            .filter(t => t.sheetIndex !== sheetIdx)
-            .map(t => t.sheetIndex > sheetIdx ? Object.assign({}, t, { sheetIndex: t.sheetIndex - 1 }) : t);
-        this.setData({ placedStamps: nextStamps, placedTexts: nextTexts });
-        this.syncPages(nextPages, Math.min(Math.max(0, pageIdx - 1), nextPages.length - 1));
-    },
-
     onAddBlankPage() {
         if (this.data.processing) return;
         if (this.data.sheets.length >= config.MAX_SCAN_PAGES) {
@@ -1032,23 +1080,36 @@ Page({
         this.focusSheet();
     },
 
-    onDeleteSheet() {
-        const { sheets, sheetIndex, pages, placedStamps, placedTexts } = this.data;
+    onDeleteSheet(event) {
+        const { sheets, pages, placedStamps, placedTexts } = this.data;
         if (sheets.length <= 1) return wx.showToast({ title: '至少保留 1 页', icon: 'none' });
-        const sheet = sheets[sheetIndex];
+        const rawSheet = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.sheet;
+        const targetSheetIdx = rawSheet !== undefined && rawSheet !== '' ? Number(rawSheet) : this.data.sheetIndex;
+        const sheet = sheets[targetSheetIdx];
+        if (!sheet) return;
         const remove = () => {
             const remaining = pages.slice();
             remaining.splice(sheet.first, Math.max(1, sheet.items.length));
-            const stamps = placedStamps.filter(st => st.sheetIndex !== sheetIndex);
-            const texts = placedTexts.filter(tx => tx.sheetIndex !== sheetIndex)
-                .map(tx => tx.sheetIndex > sheetIndex ? { ...tx, sheetIndex: tx.sheetIndex - 1 } : tx);
+            const stamps = (placedStamps || [])
+                .filter(st => st.sheetIndex !== targetSheetIdx)
+                .map(st => st.sheetIndex > targetSheetIdx ? Object.assign({}, st, { sheetIndex: st.sheetIndex - 1 }) : st);
+            const texts = (placedTexts || [])
+                .filter(tx => tx.sheetIndex !== targetSheetIdx)
+                .map(tx => tx.sheetIndex > targetSheetIdx ? Object.assign({}, tx, { sheetIndex: tx.sheetIndex - 1 }) : tx);
             this.setData({ selectedStampUid: '', selectedTextUid: '', selectedCanvasItem: -1, placedStamps: stamps, placedTexts: texts });
-            this.syncPages(remaining, Math.min(sheet.first, remaining.length - 1));
+            this.syncPages(remaining, Math.min(Math.max(0, sheet.first - 1), remaining.length - 1));
             this.focusSheet();
         };
-        if (!sheet.items.length && !placedStamps.some(st => st.sheetIndex === sheetIndex)) return remove();
-        wx.showModal({ title: '删除第 ' + (sheetIndex + 1) + ' 页？', content: '该页的图片、水印和签章将一起删除。',
-            confirmText: '删除', success: res => { if (res.confirm) remove(); } });
+        const hasStamps = (placedStamps || []).some(st => st.sheetIndex === targetSheetIdx);
+        const hasTexts = (placedTexts || []).some(tx => tx.sheetIndex === targetSheetIdx);
+        if (!sheet.items.length && !hasStamps && !hasTexts) return remove();
+        wx.showModal({
+            title: '删除第 ' + (targetSheetIdx + 1) + ' 页？',
+            content: '该页的图片、水印和签章将一起删除。',
+            confirmText: '删除',
+            confirmColor: '#DC4141',
+            success: res => { if (res.confirm) remove(); },
+        });
     },
 
     onResetCollagePreset() {
@@ -1153,63 +1214,74 @@ Page({
             return;
         }
         if (action === 'to-word') {
-            this.runCloudDocumentTool({
-                mode: 'ocr',
-                category: '扫描转Word',
-                outputFormat: 'docx',
-                duhuiOptions: { ocrMode: 'auto', ocrLanguage: 'zh-CN' },
-            });
+            this.openPdfToolWithCurrentDoc('pdf-word');
             return;
         }
         if (action === 'to-excel') {
-            this.runCloudDocumentTool({
-                mode: 'ocr-excel',
-                category: '扫描转Excel',
-                outputFormat: 'xlsx',
-                duhuiOptions: { ocrMode: 'auto', ocrLanguage: 'zh-CN' },
-            });
+            this.openPdfToolWithCurrentDoc('pdf-excel');
             return;
         }
         if (action === 'compress') {
-            this.runCloudDocumentTool({
-                mode: 'compress',
-                category: 'PDF压缩',
-                outputFormat: 'pdf',
-                duhuiOptions: { compressionLevel: 'high' },
-            });
+            this.openPdfToolWithCurrentDoc('compress');
             return;
         }
         if (action === 'watermark') {
-            wx.showModal({
-                title: '添加文字水印',
-                editable: true,
-                placeholderText: '请输入水印文字（最多 15 字）',
-                success: (result) => {
-                    if (!result.confirm) return;
-                    const text = String(result.content || '').trim().slice(0, 15);
-                    if (!text) {
-                        wx.showToast({ title: '请输入水印文字', icon: 'none' });
-                        return;
-                    }
-                    this.runCloudDocumentTool({
-                        mode: 'watermark',
-                        category: '批量水印',
-                        outputFormat: 'pdf',
-                        duhuiOptions: {
-                            watermarkText: text,
-                            watermarkLayout: 'tiled',
-                            watermarkOpacityPercent: 25,
-                        },
-                    });
+            this.openPdfToolWithCurrentDoc('watermark');
+        }
+    },
+
+    async openPdfToolWithCurrentDoc(mode) {
+        if (!mode || this.data.processing || !this.data.pages.length) return;
+        const app = typeof getApp === 'function' ? getApp() : null;
+        if (!app || !app.globalData) {
+            wx.showToast({ title: '无法打开转换页面，请重试', icon: 'none' });
+            return;
+        }
+        try {
+            const cacheKey = buildPdfCacheKey(this.data);
+            let pdf = (this.cachedPdf && this.cachedPdf.key === cacheKey && this.cachedPdf.filePath)
+                ? this.cachedPdf
+                : null;
+            if (!pdf) {
+                pdf = await this.buildCurrentPdf();
+            }
+            let size = Number(pdf.size || 0);
+            if (!size && pdf.filePath && typeof wx.getFileSystemManager === 'function') {
+                try {
+                    const stat = wx.getFileSystemManager().statSync(pdf.filePath);
+                    if (stat && stat.size) size = Number(stat.size);
+                } catch {
+                    // ignore stat failure
+                }
+            }
+            app.globalData.pendingPdfFile = {
+                name: pdf.name || (safeDocBaseName(this.data.docTitle) + '.pdf'),
+                path: pdf.filePath,
+                size,
+                localFileId: pdf.localFileId || '',
+                fileId: pdf.fileId || '',
+                isLocal: true,
+                existingFile: true,
+            };
+            wx.navigateTo({
+                url: '/pages/pdf/pdf?mode=' + encodeURIComponent(mode) + '&prefilled=1',
+                fail() {
+                    app.globalData.pendingPdfFile = null;
+                    wx.showToast({ title: '无法打开转换页面', icon: 'none' });
                 },
             });
+        } catch (error) {
+            this.stopProcessing();
+            if (error && !error.cancelled) {
+                wx.showToast({ title: (error && error.message) || 'PDF 生成失败，请重试', icon: 'none' });
+            }
         }
     },
 
     async runCloudDocumentTool(taskConfig) {
         if (this.data.processing || !this.data.pages.length) return;
-        // 订阅授权必须在点击手势中发起；退出编辑器后由服务端推送转换结果。
-        const notifyPermission = convertQueue.requestNotifyPermission();
+        // 仅在已登录时于点击手势内同步发起订阅授权，避免未登录跳转登录页时误弹通知弹窗。
+        const notifyPermission = auth.isSignedIn() ? convertQueue.requestNotifyPermission() : Promise.resolve(false);
         try {
             await auth.requireLogin({ type: 'tab', url: '/pages/files/files' });
         } catch (error) {
@@ -1793,6 +1865,9 @@ Page({
         const output = {
             filePath: first.filePath,
             name: first.name,
+            size: Number(first.size || (localRecord && localRecord.size) || 0),
+            fileId: first.fileId || '',
+            localFileId: (localRecord && localRecord.id) || '',
             pages: processed.length,
             projectPages,
         };
@@ -1802,6 +1877,9 @@ Page({
             key: cacheKey,
             filePath: output.filePath,
             name: output.name,
+            size: output.size,
+            fileId: output.fileId,
+            localFileId: output.localFileId,
         };
         return output;
     },
@@ -2320,7 +2398,10 @@ Page({
         const background = this.data.textBackgroundIndex >= 0
             ? (TEXT_BACKGROUNDS[this.data.textBackgroundIndex] || TEXT_BACKGROUNDS[0]).value
             : (normalizeHexColor(this.data.textCustomBackground) || '#FFFFFF');
-        const size = TEXT_SIZES[this.data.textSizeIndex] || TEXT_SIZES[1];
+        const sizeVal = this.data.textSizeIndex >= 0 && TEXT_SIZES[this.data.textSizeIndex]
+            ? Number(TEXT_SIZES[this.data.textSizeIndex].value)
+            : textSizePtToValue(this.data.textCustomSizePt);
+        const size = { value: sizeVal };
         const uid = 'text-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
         const cleanText = String(text).slice(0, 120);
         const activeSheet = this.data.sheets[this.data.sheetIndex] || { width: 2100, height: 2970 };
@@ -2428,6 +2509,42 @@ Page({
         this.applyTextStyleToSelected({ color });
     },
 
+    onCustomHexInput(event) {
+        const kind = event && event.currentTarget && event.currentTarget.dataset &&
+            event.currentTarget.dataset.kind === 'background' ? 'background' : 'color';
+        const raw = String(event && event.detail && event.detail.value || '').trim().toUpperCase();
+        if (kind === 'background') {
+            this.draftCustomBackgroundHex = raw;
+            const normalized = normalizeHexColor(raw);
+            if (normalized) this.applyCustomTextColor('background', normalized);
+        } else {
+            this.draftCustomColorHex = raw;
+            const normalized = normalizeHexColor(raw);
+            if (normalized) this.applyCustomTextColor('color', normalized);
+        }
+    },
+
+    onCustomHexApply(event) {
+        const kind = event && event.currentTarget && event.currentTarget.dataset &&
+            event.currentTarget.dataset.kind === 'background' ? 'background' : 'color';
+        const raw = (event && event.detail && event.detail.value !== undefined)
+            ? event.detail.value
+            : (kind === 'background'
+                ? (this.draftCustomBackgroundHex !== undefined ? this.draftCustomBackgroundHex : this.data.textCustomBackground)
+                : (this.draftCustomColorHex !== undefined ? this.draftCustomColorHex : this.data.textCustomColor));
+        const normalized = normalizeHexColor(raw);
+        if (!normalized) {
+            if (event && event.type === 'tap') {
+                wx.showToast({ title: '请输入 #RRGGBB 格式颜色', icon: 'none' });
+            }
+            return;
+        }
+        this.applyCustomTextColor(kind, normalized);
+        if (event && (event.type === 'tap' || event.type === 'confirm')) {
+            this.setData({ textOptionType: '' });
+        }
+    },
+
     onOpenCustomTextColor(event) {
         const kind = event && event.currentTarget && event.currentTarget.dataset &&
             event.currentTarget.dataset.kind === 'background' ? 'background' : 'color';
@@ -2521,11 +2638,38 @@ Page({
         const index = Number(event.currentTarget.dataset.index);
         const size = TEXT_SIZES[index];
         if (!size) return;
-        this.setData({ textSizeIndex: index, textOptionType: '' });
+        this.setData({ textSizeIndex: index, textCustomSizePt: size.pt, textOptionType: '' });
         this.applyTextStyleToSelected({
             fontSize: size.value,
-            hPct: Math.max(11, Math.min(28, Math.round((Number(size.value) * 1.45 + 4.5) * 10) / 10)),
+            hPct: Math.max(11, Math.min(36, Math.round((Number(size.value) * 1.45 + 4.5) * 10) / 10)),
         });
+    },
+
+    applyCustomTextSizePt(pt) {
+        const clamped = clampTextSizePt(pt);
+        const value = textSizePtToValue(clamped);
+        const exactIdx = TEXT_SIZES.findIndex(item => item.pt === clamped);
+        this.setData({
+            textSizeIndex: exactIdx,
+            textCustomSizePt: clamped,
+        });
+        this.applyTextStyleToSelected({
+            fontSize: value,
+            hPct: Math.max(9, Math.min(44, Math.round((value * 1.45 + 4.5) * 10) / 10)),
+        });
+    },
+
+    onCustomTextSizeChanging(event) {
+        this.applyCustomTextSizePt(event && event.detail && event.detail.value);
+    },
+
+    onCustomTextSizeChange(event) {
+        this.applyCustomTextSizePt(event && event.detail && event.detail.value);
+    },
+
+    onStepCustomTextSize(event) {
+        const delta = Number(event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.delta || 0);
+        this.applyCustomTextSizePt(Number(this.data.textCustomSizePt || 22) + delta);
     },
 
     onDeleteSelectedText() {
@@ -2584,13 +2728,10 @@ Page({
             const fontIndex = TEXT_FONTS.findIndex(function (item) { return item.key === textItem.fontKey; });
             if (fontIndex >= 0) stylePatch.textFontIndex = fontIndex;
             const sizeVal = Number(textItem.fontSize) || 5.5;
-            let bestSizeIndex = 1;
-            let bestSizeDiff = Infinity;
-            TEXT_SIZES.forEach(function (item, idx) {
-                const diff = Math.abs(Number(item.value) - sizeVal);
-                if (diff < bestSizeDiff) { bestSizeDiff = diff; bestSizeIndex = idx; }
-            });
-            stylePatch.textSizeIndex = bestSizeIndex;
+            const sizePt = textSizeValueToPt(sizeVal);
+            const exactSizeIdx = TEXT_SIZES.findIndex(item => item.pt === sizePt);
+            stylePatch.textSizeIndex = exactSizeIdx;
+            stylePatch.textCustomSizePt = sizePt;
             const color = normalizeHexColor(textItem.color) || TEXT_COLORS[0].value;
             const colorIndex = TEXT_COLORS.findIndex(function (item) { return item.value === color; });
             stylePatch.textColorIndex = colorIndex;

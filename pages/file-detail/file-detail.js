@@ -4,6 +4,8 @@ const fileEditor = require('../../utils/files/file-editor');
 const scanProjects = require('../../utils/files/scan-projects');
 const downloadToLocalFile = require('../../utils/files/file-download');
 const filesStore = require('../../utils/files/files');
+const pdfTools = require('../../utils/pdf/pdf-tool-registry');
+const reconvert = require('../../utils/files/reconvert');
 
 const DETAIL_CACHE_KEY = 'qingzhu_active_pdf_file_detail';
 const IMAGE_RE = /\.(?:jpe?g|png|webp|bmp|gif)$/i;
@@ -19,6 +21,8 @@ Page({
         file: {},
         isImage: false,
         canEdit: false,
+        canReconvert: false,
+        toolKey: '',
         previewImages: [],
         loadingPreview: false,
         currentPage: 0,
@@ -116,6 +120,12 @@ Page({
         this._appliedKey = applyKey;
         const isImg = isImageFile(normalized);
         const canEdit = scanProjects.isScanFile(normalized.filename, normalized.category || '', normalized.orderTitle || '');
+        const category = normalized.category || '';
+        const matchedTool = normalized.toolKey
+            ? pdfTools.getTool(normalized.toolKey)
+            : pdfTools.getToolByCategory(category);
+        const toolKey = !canEdit && matchedTool && category !== '文档扫描' ? matchedTool.key : '';
+        const canReconvert = Boolean(toolKey);
         wx.setNavigationBarTitle({ title: normalized.filename });
 
         let previewImages = [];
@@ -148,6 +158,8 @@ Page({
             file: normalized,
             isImage: isImg,
             canEdit,
+            canReconvert,
+            toolKey,
             previewImages,
             loadingPreview: !isImg && !previewImages.length && Boolean(normalized.id && !normalized.isLocal),
             currentPage: 0,
@@ -210,6 +222,18 @@ Page({
     onEdit() {
         if (!this.data.canEdit || this.data.busy) return;
         fileEditor.openScannedFile(this.data.file);
+    },
+
+    async onReconvert() {
+        const toolKey = this.data.toolKey;
+        const file = this.data.file;
+        if (!toolKey || !pdfTools.getTool(toolKey) || !file || this.data.busy) return;
+        this.setData({ busy: true });
+        try {
+            await reconvert.openWithFile(toolKey, file);
+        } finally {
+            this.setData({ busy: false });
+        }
     },
 
     async onDownload() {
