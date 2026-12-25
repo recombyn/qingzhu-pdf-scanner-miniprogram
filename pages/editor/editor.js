@@ -373,7 +373,28 @@ Page({
             }
             this.syncPages(pages, 0);
             if (this.projectFileId) {
-                this.lastSyncedCloudKey = buildPdfCacheKey(this.data);
+                const syncedKey = buildPdfCacheKey(this.data);
+                this.lastSyncedCloudKey = syncedKey;
+                try {
+                    const localList = filesStore.listFiles ? filesStore.listFiles() : [];
+                    const matched = localList.find(item => item && item.filePath && (
+                        item.id === this.projectFileId
+                        || (this.projectCloudFileId && item.cloudFileId === this.projectCloudFileId)
+                        || (this.projectKey && item.name === this.projectKey)
+                    ));
+                    if (matched && matched.filePath) {
+                        this.cachedPdf = {
+                            key: syncedKey,
+                            filePath: matched.filePath,
+                            name: matched.name || safeShareFileName(this.data.docTitle),
+                            size: Number(matched.size || 0),
+                            fileId: this.projectCloudFileId || '',
+                            localFileId: matched.id || this.projectFileId || '',
+                        };
+                    }
+                } catch {
+                    // ignore
+                }
             }
             this.focusSheet();
         });

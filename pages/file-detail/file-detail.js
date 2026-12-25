@@ -118,6 +118,22 @@ Page({
             return;
         }
         this._appliedKey = applyKey;
+        if (!normalized.filePath && !normalized.localPath) {
+            try {
+                const localList = filesStore.listFiles ? filesStore.listFiles() : [];
+                const matchedLocal = localList.find(item => item && item.filePath && (
+                    (normalized.id && (item.id === normalized.id || item.cloudFileId === normalized.id))
+                    || (normalized.filename && item.name === normalized.filename)
+                ));
+                if (matchedLocal && matchedLocal.filePath) {
+                    normalized.filePath = matchedLocal.filePath;
+                    normalized.localPath = matchedLocal.filePath;
+                }
+            } catch {
+                // ignore
+            }
+        }
+        this.prefetchLocalFile(normalized);
         const isImg = isImageFile(normalized);
         const canEdit = scanProjects.isScanFile(normalized.filename, normalized.category || '', normalized.orderTitle || '');
         const category = normalized.category || '';
@@ -279,6 +295,24 @@ Page({
         }
     },
 
+    prefetchLocalFile(file) {
+        if (!file || file.filePath || file.localPath || (!file.url && !file.id && !file.fileId)) return;
+        const targetId = file.id || file.fileId || file.filename || '';
+        if (this._prefetchKey === targetId) return;
+        this._prefetchKey = targetId;
+        this._prefetchPromise = downloadToLocalFile(file, file.category || '').then((saved) => {
+            const localPath = saved && (saved.filePath || saved.localPath);
+            if (!localPath) return '';
+            const cur = this.data.file || {};
+            if ((cur.id || cur.fileId || cur.filename || '') === targetId) {
+                this.setData({ file: Object.assign({}, cur, saved, { filePath: localPath, localPath }) });
+            }
+            return localPath;
+        }).catch(() => '').finally(() => {
+            if (this._prefetchKey === targetId) this._prefetchPromise = null;
+        });
+    },
+
     invokeShare(localPath, fileName) {
         if (this.data.isImage && typeof wx.showShareImageMenu === 'function') {
             wx.showShareImageMenu({
@@ -298,23 +332,7 @@ Page({
                     const msg = String((err && err.errMsg) || '');
                     if (/cancel/i.test(msg)) return;
                     if (/tap|gesture/i.test(msg)) {
-                        wx.showModal({
-                            title: '文件已就绪',
-                            content: '点击下方按钮发送「' + fileName + '」给微信好友。',
-                            confirmText: '立即发送',
-                            confirmColor: '#20866E',
-                            success({ confirm }) {
-                                if (!confirm) return;
-                                wx.shareFileMessage({
-                                    filePath: localPath,
-                                    fileName,
-                                    fail(retryErr) {
-                                        if (retryErr && /cancel/i.test(String(retryErr.errMsg || ''))) return;
-                                        wx.showToast({ title: '分享失败，请重试', icon: 'none' });
-                                    },
-                                });
-                            },
-                        });
+                        wx.showToast({ title: '文件已准备就绪，请再次点击分享', icon: 'none' });
                         return;
                     }
                     wx.showToast({ title: '分享失败，请重试', icon: 'none' });
@@ -337,6 +355,12 @@ Page({
         this.setData({ busy: true });
         wx.showLoading({ title: '准备分享', mask: true });
         try {
+            const prefetched = this._prefetchPromise ? await this._prefetchPromise : '';
+            if (prefetched) {
+                wx.hideLoading();
+                this.invokeShare(prefetched, fileName);
+                return;
+            }
             const saved = await downloadToLocalFile(file, file.category || '');
             const localPath = saved && (saved.filePath || saved.localPath);
             if (!localPath) throw new Error('文件下载失败，请重试');
