@@ -7,7 +7,7 @@ function absoluteUrl(url) {
     return /^https?:\/\//i.test(value) ? value : apiBase() + value;
 }
 
-function httpRequest(method, path, data, token) {
+function httpRequest(method, path, data, token, timeout = 30000) {
     return new Promise(function (resolve, reject) {
         wx.request({
             url: apiBase() + path,
@@ -17,14 +17,14 @@ function httpRequest(method, path, data, token) {
                 { 'content-type': 'application/json' },
                 token ? { Authorization: 'Bearer ' + token } : {}
             ),
-            timeout: 30000,
+            timeout,
             success: resolve,
             fail: reject,
         });
     });
 }
 
-async function requestApi(method, path, data, token) {
+async function requestApi(method, path, data, token, timeout = 30000) {
     const app = typeof getApp === 'function' ? getApp() : null;
     const header = token ? { Authorization: 'Bearer ' + token } : {};
     let result;
@@ -35,7 +35,7 @@ async function requestApi(method, path, data, token) {
                 method,
                 data: data || {},
                 header,
-                timeout: 30000,
+                timeout,
             });
         } catch (cloudError) {
             if (method !== 'GET') {
@@ -43,10 +43,10 @@ async function requestApi(method, path, data, token) {
                 error.code = 'CLOUD_CONTAINER_REQUEST_FAILED';
                 throw error;
             }
-            result = await httpRequest(method, path, data, token);
+            result = await httpRequest(method, path, data, token, timeout);
         }
     } else {
-        result = await httpRequest(method, path, data, token);
+        result = await httpRequest(method, path, data, token, timeout);
     }
     const payload = result && result.data && typeof result.data === 'object' ? result.data : {};
     if (Number(result && result.statusCode) >= 200 && Number(result && result.statusCode) < 300 && payload.ok) {
@@ -148,7 +148,7 @@ module.exports = {
     getPreviewPages(fileId) {
         if (!fileId) return Promise.resolve([]);
         return withSession(async function (token) {
-            const payload = await requestApi('GET', '/api/v1/pdf/files/' + encodeURIComponent(fileId) + '/preview-pages', {}, token);
+            const payload = await requestApi('GET', '/api/v1/pdf/files/' + encodeURIComponent(fileId) + '/preview-pages', {}, token, 60000);
             const pages = Array.isArray(payload && payload.pages) ? payload.pages : [];
             return pages.map(absoluteUrl);
         });

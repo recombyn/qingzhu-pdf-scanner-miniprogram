@@ -164,13 +164,19 @@ Page({
             files: order.files.filter(file => !convertingIds.has(file.id)),
         })).filter(order => order.files.length);
         const files = visibleOrders.flatMap(order => order.files);
-        const allFileRows = visibleOrders.flatMap(order => order.files.map(file => ({
-            ...file,
-            orderId: order.id,
-            orderTitle: order.title || '',
-            category: file.category || order.category || '',
-            createdText: order.createdText,
-        })));
+        const IMAGE_EXT_RE = /\.(?:jpe?g|png|webp|bmp|gif)$/i;
+        const allFileRows = visibleOrders.flatMap(order => order.files.map(file => {
+            const isImg = IMAGE_EXT_RE.test(String(file.filename || ''))
+                || String(file.contentType || '').startsWith('image/');
+            return {
+                ...file,
+                thumbUrl: isImg ? (file.localPath || file.url || '') : '',
+                orderId: order.id,
+                orderTitle: order.title || '',
+                category: file.category || order.category || '',
+                createdText: order.createdText,
+            };
+        }));
         this._allFileRows = allFileRows;
         const limit = Math.max(15, Number(this.data.displayLimit || 15));
         const fileRows = allFileRows.slice(0, limit);

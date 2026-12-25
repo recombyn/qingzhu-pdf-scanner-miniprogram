@@ -241,6 +241,14 @@
     flex: none;
 }
 
+.file-row-thumb {
+    width: 48rpx;
+    height: 48rpx;
+    flex: none;
+    border-radius: 8rpx;
+    background: #EEF4F0;
+}
+
 .file-row-copy {
     display: flex;
     min-width: 0;

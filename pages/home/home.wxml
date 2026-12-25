@@ -113,7 +113,8 @@
                     bindtap="onOpenRecentFile"
                     hover-class="recent-row-hover"
                 >
-                    <image class="recent-icon" src="{{item.icon}}" mode="aspectFit"></image>
+                    <image wx:if="{{item.thumbUrl}}" class="recent-thumb" src="{{item.thumbUrl}}" mode="aspectFill" lazy-load="{{true}}"></image>
+                    <image wx:else class="recent-icon" src="{{item.icon}}" mode="aspectFit"></image>
                     <view class="recent-copy">
                         <text class="recent-name">{{item.name}}</text>
                         <text class="recent-meta">{{item.metaText}}</text>

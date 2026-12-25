@@ -200,11 +200,13 @@ Page({
             const sizeText = formatSize(item.size);
             const dateText = formatDate(item.createdAt);
             const tool = pdfTools.getToolByCategory(item.category || '');
+            const isImg = /^(?:jpe?g|png|webp|bmp|gif)$/i.test(ext || '');
             return {
                 id: item.id,
                 name: item.name,
                 extension: ext || 'pdf',
                 icon: fileFilter.getFileIcon(item.name, ext),
+                thumbUrl: isImg ? (item.filePath || '') : '',
                 size: item.size,
                 metaText: [sizeText, dateText].filter(Boolean).join('  '),
                 localPath: item.filePath,
@@ -234,11 +236,14 @@ Page({
                 const filename = first.filename || order.title;
                 const category = first.category || order.category || '';
                 const scanTool = pdfTools.getToolByCategory(category);
+                const isImg = /^(?:jpe?g|png|webp|bmp|gif)$/i.test(ext || '')
+                    || String(first.contentType || '').startsWith('image/');
                 cloudRows.push({
                     id: order.id + '-' + first.id,
                     name: filename,
                     extension: ext || 'pdf',
                     icon: fileFilter.getFileIcon(filename, ext),
+                    thumbUrl: isImg ? (first.url || '') : '',
                     size: first.size,
                     metaText: [sizeText, dateText].filter(Boolean).join('  '),
                     localPath: '',

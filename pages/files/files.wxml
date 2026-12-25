@@ -76,7 +76,8 @@
                     hover-class="file-row-hover"
                 >
                     <view wx:if="{{selecting}}" class="file-check {{selected[file.id] ? 'file-checked' : ''}}"></view>
-                    <image class="file-row-icon" src="{{file.icon}}" mode="aspectFit"></image>
+                    <image wx:if="{{file.thumbUrl}}" class="file-row-thumb" src="{{file.thumbUrl}}" mode="aspectFill" lazy-load="{{true}}"></image>
+                    <image wx:else class="file-row-icon" src="{{file.icon}}" mode="aspectFit"></image>
                     <view class="file-row-copy">
                         <text class="file-row-name">{{file.filename}}</text>
                         <text class="file-row-meta">{{file.sizeText}}  {{file.createdText}}</text>

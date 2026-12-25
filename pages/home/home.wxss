@@ -416,6 +416,14 @@
     flex: none;
 }
 
+.recent-thumb {
+    width: 48rpx;
+    height: 48rpx;
+    flex: none;
+    border-radius: 8rpx;
+    background: #EEF4F0;
+}
+
 .recent-copy {
     display: flex;
     min-width: 0;
