@@ -1053,7 +1053,7 @@ Page({
         const title = this.data.docTitle || '当前文档';
         wx.showModal({
             title: '删除文件',
-            content: '确认删除「' + title + '」？删除后无法恢复。',
+            content: '删除后无法恢复，是否删除？',
             confirmText: '删除',
             confirmColor: '#DC4141',
             success: async ({ confirm }) => {
@@ -1203,7 +1203,7 @@ Page({
         if (!sheet.items.length && !hasStamps && !hasTexts) return remove();
         wx.showModal({
             title: '删除第 ' + (targetSheetIdx + 1) + ' 页？',
-            content: '该页的图片、水印和签章将一起删除。',
+            content: '删除后该页内容无法恢复',
             confirmText: '删除',
             confirmColor: '#DC4141',
             success: res => { if (res.confirm) remove(); },

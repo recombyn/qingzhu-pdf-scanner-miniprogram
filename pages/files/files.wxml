@@ -16,8 +16,18 @@
             </view>
         </block>
         <block wx:else>
-            <text class="file-total">共 {{totalFiles}} 个文件</text>
-            <view class="file-command" bindtap="startSelection">多选</view>
+            <view class="filter-bar">
+                <view
+                    wx:for="{{filterTabs}}"
+                    wx:key="key"
+                    class="filter-tab {{activeTab === item.key ? 'filter-tab-active' : ''}}"
+                    data-tab="{{item.key}}"
+                    bindtap="onSelectTab"
+                >
+                    <text>{{item.label}}</text>
+                </view>
+            </view>
+            <view wx:if="{{totalFiles > 0}}" class="file-command" bindtap="startSelection">多选</view>
         </block>
     </view>
 
@@ -52,8 +62,8 @@
 
             <view wx:elif="{{state === 'empty'}}" class="state-block empty-state">
                 <image class="state-illustration" src="/assets/images/empty-files.png" mode="aspectFit"></image>
-                <text class="state-title">暂无文件</text>
-                <text class="state-text">扫描或转换文档后，可在这里打开和分享文件</text>
+                <text class="state-title">{{activeTab === 'scan' ? '暂无扫描文件' : (activeTab === 'convert' ? '暂无转换文件' : '暂无文件')}}</text>
+                <text class="state-text">{{activeTab === 'scan' ? '使用文档扫描后，文件会显示在这里' : (activeTab === 'convert' ? '完成格式转换后，文件会显示在这里' : '扫描或转换文档后，可在这里打开和分享文件')}}</text>
             </view>
 
             <view wx:else class="file-list-panel">

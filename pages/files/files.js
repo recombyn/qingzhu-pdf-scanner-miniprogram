@@ -13,6 +13,17 @@ const downloadToLocalFile = require('../../utils/files/file-download');
 
 const { formatDate, fileOrders } = require('../../utils/files/file-list');
 
+const FILTER_TABS = [
+    { key: 'all', label: '全部' },
+    { key: 'scan', label: '扫描文件' },
+    { key: 'convert', label: '转换文件' },
+];
+
+function isScanRow(row) {
+    if (!row) return false;
+    return scanProjects.isScanFile(row.filename || row.name, row.category, row.orderTitle);
+}
+
 function computeSkeletonRows() {
     let windowHeight = 760;
     let windowWidth = 375;
@@ -35,6 +46,8 @@ function computeSkeletonRows() {
 Page({
     data: {
         state: 'loading',
+        filterTabs: FILTER_TABS,
+        activeTab: 'all',
         orders: [],
         fileRows: [],
         convertingRows: [],
@@ -207,14 +220,7 @@ Page({
             };
         }));
         this._allFileRows = allFileRows;
-        const limit = Math.max(15, Number(this.data.displayLimit || 15));
-        const fileRows = allFileRows.slice(0, limit);
-        const hasMore = allFileRows.length > fileRows.length;
-        const selected = {};
-        files.forEach(file => {
-            if (this.data.selected[file.id]) selected[file.id] = true;
-        });
-        const convertingRows = localTasks.map(function (task) {
+        const allConvertingRows = localTasks.map(function (task) {
             const sourceName = task.sourceName || task.title || '转换中';
             return {
                 id: 'converting-' + task.id,
@@ -225,19 +231,56 @@ Page({
                 converting: true,
             };
         });
+        this._allConvertingRows = allConvertingRows;
+        this._visibleOrders = visibleOrders;
+        this._retentionDays = retentionDays;
+        this.applyTabFilter(this.data.activeTab, { resetLimit: false });
+    },
+
+    onSelectTab(event) {
+        const tab = event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.tab;
+        if (!tab || tab === this.data.activeTab) return;
+        this.applyTabFilter(tab, { resetLimit: true });
+    },
+
+    applyTabFilter(tab, options) {
+        const activeTab = tab || 'all';
+        const allRows = this._allFileRows || [];
+        const allConverting = this._allConvertingRows || [];
+        const filteredRows = activeTab === 'scan'
+            ? allRows.filter(isScanRow)
+            : (activeTab === 'convert' ? allRows.filter(row => !isScanRow(row)) : allRows);
+        const convertingRows = activeTab === 'scan' ? [] : allConverting;
+        this._filteredFileRows = filteredRows;
+        const limit = options && options.resetLimit ? 15 : Math.max(15, Number(this.data.displayLimit || 15));
+        const fileRows = filteredRows.slice(0, limit);
+        const hasMore = filteredRows.length > fileRows.length;
+        const selected = {};
+        filteredRows.forEach(file => {
+            if (this.data.selected[file.id]) selected[file.id] = true;
+        });
+        const totalFiles = filteredRows.length + convertingRows.length;
+        const nextState = this.data.state === 'guest' || this.data.state === 'error'
+            ? this.data.state
+            : (totalFiles > 0 ? 'ready' : 'empty');
         this.setData({
-            orders: visibleOrders, fileRows, convertingRows, retentionDays, selected,
+            activeTab,
+            orders: this._visibleOrders || this.data.orders,
+            fileRows,
+            convertingRows,
+            retentionDays: this._retentionDays !== undefined ? this._retentionDays : this.data.retentionDays,
+            selected,
             displayLimit: limit,
             hasMore,
-            state: files.length || convertingRows.length ? 'ready' : 'empty',
-            totalFiles: files.length + convertingRows.length,
-            selecting: this.data.selecting && !!files.length,
+            state: nextState,
+            totalFiles,
+            selecting: this.data.selecting && !!filteredRows.length,
             selectedCount: Object.keys(selected).length,
         });
     },
 
     onLoadMore() {
-        const all = this._allFileRows || [];
+        const all = this._filteredFileRows || this._allFileRows || [];
         if (!this.data.hasMore || !all.length) return;
         const nextLimit = Number(this.data.displayLimit || 15) + 15;
         const fileRows = all.slice(0, nextLimit);
@@ -279,9 +322,10 @@ Page({
 
     toggleAll() {
         if (this.data.busy) return;
+        const rows = this._filteredFileRows || this._allFileRows || [];
         const selected = {};
-        if (this.data.selectedCount !== this.data.totalFiles) {
-            this.data.orders.forEach(order => order.files.forEach(file => { selected[file.id] = true; }));
+        if (this.data.selectedCount !== rows.length) {
+            rows.forEach(file => { selected[file.id] = true; });
         }
         this.setData({ selected, selectedCount: Object.keys(selected).length });
     },
@@ -452,7 +496,7 @@ Page({
         const files = ids.map(id => this.findFile(id)).filter(Boolean);
         wx.showModal({
             title: '删除文件',
-            content: '确定删除选中的 ' + ids.length + ' 个文件？删除后无法恢复。',
+            content: '确定删除这 ' + ids.length + ' 个文件？',
             confirmText: '删除',
             confirmColor: '#DC4141',
             success: ({ confirm }) => {

@@ -513,7 +513,7 @@ Page({
         if (this.data.busy) return;
         wx.showModal({
             title: '删除文件',
-            content: '确定删除「' + file.name + '」？删除后无法恢复。',
+            content: '删除后无法恢复，是否删除？',
             confirmText: '删除',
             success: async result => {
                 if (!result.confirm) return;
