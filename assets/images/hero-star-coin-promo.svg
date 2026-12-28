@@ -1,76 +1,74 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 300" width="360" height="300" fill="none">
   <defs>
-    <linearGradient id="cloudBg" x1="120" y1="54" x2="120" y2="158" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#D8F3EA" stop-opacity="0.72"/>
-      <stop offset="1" stop-color="#EDFBF6" stop-opacity="0.45"/>
+    <radialGradient id="mintGlow" cx="56%" cy="54%" r="48%">
+      <stop offset="0%" stop-color="#BEEAD6" stop-opacity="0.62"/>
+      <stop offset="65%" stop-color="#D7F3E6" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#D7F3E6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cardBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F1F9F5"/>
     </linearGradient>
-    <linearGradient id="groundGrad" x1="120" y1="152" x2="120" y2="180" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#E0F6EE" stop-opacity="0.88"/>
-      <stop offset="1" stop-color="#CFEFE4" stop-opacity="0.55"/>
+    <linearGradient id="coinOuter" x1="0.15" y1="0.05" x2="0.85" y2="0.95">
+      <stop offset="0%" stop-color="#FFE07D"/>
+      <stop offset="48%" stop-color="#F9AF2E"/>
+      <stop offset="100%" stop-color="#E4820A"/>
     </linearGradient>
-    <linearGradient id="backSheet" x1="158" y1="68" x2="176" y2="160" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#9BD9C9"/>
-      <stop offset="1" stop-color="#78C2B0"/>
+    <linearGradient id="coinInner" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#FFD464"/>
+      <stop offset="100%" stop-color="#F09412"/>
     </linearGradient>
-    <linearGradient id="cardFrame" x1="78" y1="54" x2="162" y2="164" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#B0E4D6"/>
-      <stop offset="0.55" stop-color="#95D6C5"/>
-      <stop offset="1" stop-color="#7BC5B3"/>
+    <linearGradient id="coinGloss" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.58"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
     </linearGradient>
-    <linearGradient id="cardPaper" x1="114" y1="58" x2="114" y2="156" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#FAFDFE"/>
-      <stop offset="1" stop-color="#F1F7FB"/>
+    <linearGradient id="coinTop" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#FFE58F"/>
+      <stop offset="100%" stop-color="#F4A825"/>
     </linearGradient>
-    <linearGradient id="hillGrad" x1="112" y1="100" x2="112" y2="144" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#D7F3DA"/>
-      <stop offset="1" stop-color="#B4E7CF"/>
-    </linearGradient>
-    <linearGradient id="leafLeft" x1="42" y1="112" x2="58" y2="148" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#CBECCF"/>
-      <stop offset="1" stop-color="#98D6B2"/>
-    </linearGradient>
-    <linearGradient id="leafRight" x1="186" y1="106" x2="192" y2="152" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#C8EBCC"/>
-      <stop offset="1" stop-color="#92D2AE"/>
-    </linearGradient>
-    <linearGradient id="stemGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop stop-color="#97D3B1"/>
-      <stop offset="1" stop-color="#73BC96"/>
+    <linearGradient id="coinBot" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#FFF0B8"/>
+      <stop offset="100%" stop-color="#F9C356"/>
     </linearGradient>
   </defs>
 
-  <circle cx="84" cy="108" r="32" fill="url(#cloudBg)"/>
-  <circle cx="120" cy="96" r="42" fill="url(#cloudBg)"/>
-  <circle cx="174" cy="122" r="33" fill="url(#cloudBg)"/>
+  <!-- Soft mint aura -->
+  <circle cx="204" cy="162" r="126" fill="url(#mintGlow)"/>
 
-  <ellipse cx="120" cy="166" rx="94" ry="14" fill="url(#groundGrad)"/>
-  <ellipse cx="116" cy="161" rx="54" ry="6" fill="#C2EAE0" opacity="0.55"/>
-  <ellipse cx="52" cy="161" rx="9" ry="2.5" fill="#BBE4D7" opacity="0.65"/>
-  <ellipse cx="185" cy="163" rx="10" ry="2.8" fill="#BBE4D7" opacity="0.65"/>
+  <!-- Ground shadow under main coin -->
+  <ellipse cx="176" cy="248" rx="68" ry="12" fill="#A9DBC3" opacity="0.55"/>
 
-  <g transform="matrix(1 0.025 -0.145 1 18 -3)">
-    <rect x="82" y="66" width="90" height="94" rx="14" fill="url(#backSheet)"/>
-    <rect x="68" y="56" width="96" height="106" rx="14" fill="url(#cardFrame)"/>
-    <rect x="72.5" y="60.5" width="82" height="96" rx="10.5" fill="url(#cardPaper)"/>
-
-    <rect x="86" y="75" width="56" height="8.5" rx="4.25" fill="#D2E6EE"/>
-    <rect x="86" y="90" width="56" height="8.5" rx="4.25" fill="#D2E6EE"/>
-
-    <path d="M84 114 C84 106 94 104 100 112 L106 120 C108 122.5 112 122.5 115 120 L127 109 C134 103 143 107 143 116 L143 136 C143 141.5 138.5 146 133 146 L94 146 C88.5 146 84 141.5 84 136 Z" fill="url(#hillGrad)"/>
-    <rect x="92" y="126" width="26" height="7" rx="3.5" fill="#92D6C3"/>
+  <!-- Tilted voucher card -->
+  <g transform="rotate(-10 165 150)">
+    <rect x="54" y="76" width="214" height="148" rx="24" fill="url(#cardBg)" stroke="#FFFFFF" stroke-width="6"/>
+    <rect x="78" y="96" width="70" height="15" rx="7.5" fill="#8BC9A8"/>
+    <rect x="57" y="122" width="208" height="24" fill="#D8F0E3"/>
+    <rect x="78" y="160" width="112" height="12" rx="6" fill="#CBE7D8"/>
+    <rect x="78" y="182" width="84" height="12" rx="6" fill="#DCEFE5"/>
   </g>
 
-  <g>
-    <path d="M51 142 C41 139 36 127 39 118 C42 110 51 110 56 119 C60 127 59 140 51 142 Z" fill="url(#leafLeft)"/>
-    <path d="M49 124 Q51 136 52 160" stroke="url(#stemGrad)" stroke-width="2.8" stroke-linecap="round"/>
-  </g>
+  <!-- Top-right small golden coin -->
+  <circle cx="256" cy="84" r="34" fill="url(#coinTop)"/>
+  <circle cx="256" cy="84" r="27" fill="none" stroke="#FFF4D1" stroke-width="3" opacity="0.85"/>
+  <path d="M256 71.5 L259.6 79.4 L268.3 80.3 L261.8 86.1 L263.6 94.6 L256 90.2 L248.4 94.6 L250.2 86.1 L243.7 80.3 L252.4 79.4 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.4" stroke-linejoin="round"/>
 
-  <g>
-    <path d="M184 148 C176 147 171 138 173 130 C175 123 181 122 184 127 C185 115 193 106 200 110 C206 114 205 131 198 142 C194 148 189 149 184 148 Z" fill="url(#leafRight)"/>
-    <path d="M192 126 Q187 142 185 162" stroke="url(#stemGrad)" stroke-width="3" stroke-linecap="round"/>
-  </g>
+  <!-- Bottom-left mini golden coin -->
+  <circle cx="88" cy="222" r="23" fill="url(#coinBot)"/>
+  <circle cx="88" cy="222" r="17.5" fill="none" stroke="#FFF7DB" stroke-width="2" opacity="0.85"/>
+  <path d="M88 214.2 L90.3 219.2 L95.8 219.8 L91.7 223.5 L92.8 228.9 L88 226.1 L83.2 228.9 L84.3 223.5 L80.2 219.8 L85.7 219.2 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1" stroke-linejoin="round"/>
 
-  <path d="M102 34 L104 39.2 L109.2 41.2 L104 43.2 L102 48.4 L100 43.2 L94.8 41.2 L100 39.2 Z" fill="#9EDAC8"/>
-  <path d="M44 76 L46 81.2 L51.2 83.2 L46 85.2 L44 90.4 L42 85.2 L36.8 83.2 L42 81.2 Z" fill="#9EDAC8"/>
-  <path d="M58 90 L59.2 93.2 L62.4 94.4 L59.2 95.6 L58 98.8 L56.8 95.6 L53.6 94.4 L56.8 93.2 Z" fill="#AEDFD0"/>
+  <!-- Main center golden star coin -->
+  <circle cx="176" cy="166" r="72" fill="url(#coinOuter)"/>
+  <circle cx="176" cy="166" r="62" fill="url(#coinInner)"/>
+  <circle cx="176" cy="166" r="61" fill="none" stroke="#FFEBB0" stroke-width="3.2" opacity="0.8"/>
+  <path d="M122 140 C128 114 152 100 182 103 C196 104 209 110 218 119 C198 114 172 119 150 133 C139 140 130 149 124 158 C121 152 121 146 122 140 Z" fill="url(#coinGloss)"/>
+  <!-- Chubby rounded 5-point white star -->
+  <path d="M176 131 L186.2 152.2 L209.6 155.3 L192.4 171.6 L196.8 194.8 L176 183.5 L155.2 194.8 L159.6 171.6 L142.4 155.3 L165.8 152.2 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="4.5" stroke-linejoin="round"/>
+
+  <!-- Sparkles & dots -->
+  <path d="M48 118 Q50.5 129 61 131.5 Q50.5 134 48 145 Q45.5 134 35 131.5 Q45.5 129 48 118 Z" fill="#5CB686"/>
+  <path d="M188 52 Q189.6 59 196.5 60.5 Q189.6 62 188 69 Q186.4 62 179.5 60.5 Q186.4 59 188 52 Z" fill="#F5AC34"/>
+  <circle cx="284" cy="142" r="5.5" fill="#6EC095"/>
+  <path d="M286 188 Q288 196.5 296.5 198.5 Q288 200.5 286 209 Q284 200.5 275.5 198.5 Q284 196.5 286 188 Z" fill="#F5A623"/>
+  <circle cx="118" cy="244" r="4.5" fill="#7AC89E"/>
 </svg>
