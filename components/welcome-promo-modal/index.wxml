@@ -48,7 +48,11 @@
                 <block wx:else>
                     <text class="promo-note">新用户可领取一次赠送星币</text>
                     <button class="promo-primary-btn" open-type="share" data-share="promo">邀请好友</button>
-                    <view class="promo-link-row" bindtap="onOpenRecharge">
+                    <view wx:if="{{adRewardRemaining > 0}}" class="promo-link-row" bindtap="onOpenAdReward">
+                        <text class="promo-link-text">看广告领取</text>
+                        <view class="promo-link-arrow"></view>
+                    </view>
+                    <view wx:else class="promo-link-row" bindtap="onOpenRecharge">
                         <text class="promo-link-text">前往星币充值页</text>
                         <view class="promo-link-arrow"></view>
                     </view>

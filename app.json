@@ -10,6 +10,7 @@
     "pages/editor/editor",
     "pages/pdf/pdf",
     "pages/recharge/recharge",
+    "pages/ad-reward/ad-reward",
     "pages/ledger/ledger",
     "pages/signature/signature"
   ],

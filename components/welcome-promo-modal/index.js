@@ -17,6 +17,7 @@ Component({
         signedIn: false,
         canClaimWelcomeBonus: false,
         welcomeBonusCoins: 10,
+        adRewardRemaining: 3,
         balance: 0,
         claiming: false,
         isClaimedView: false,
@@ -52,10 +53,15 @@ Component({
             });
             try {
                 const info = await wallet.getWallet();
+                const adReward = (info && info.adReward) || {};
+                const adRemaining = adReward.remainingCount !== undefined
+                    ? Number(adReward.remainingCount)
+                    : Math.max(0, Number(adReward.dailyLimit || 3) - Number(adReward.usedCount || 0));
                 this.syncState({
                     signedIn: true,
                     canClaimWelcomeBonus: Boolean(info && info.canClaimWelcomeBonus),
                     welcomeBonusCoins: Number(info && info.welcomeBonusCoins || 10),
+                    adRewardRemaining: adRemaining,
                     balance: Number(info && info.balance || 0),
                 });
             } catch (error) {
@@ -114,6 +120,15 @@ Component({
             const app = typeof getApp === 'function' ? getApp() : null;
             if (app && app.globalData) app.globalData.openWelcomePromo = true;
             loginFlow.redirectToLogin({ type: 'tab', url: '/pages/home/home' });
+        },
+
+        onOpenAdReward() {
+            this.triggerEvent('close');
+            if (!auth.isSignedIn()) {
+                loginFlow.redirectToLogin({ type: 'page', url: '/pages/ad-reward/ad-reward' });
+                return;
+            }
+            wx.navigateTo({ url: '/pages/ad-reward/ad-reward' });
         },
 
         onOpenRecharge() {

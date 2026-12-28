@@ -270,6 +270,33 @@
     opacity: 0.65;
 }
 
+.ad-entry-btn {
+    margin-top: 22rpx;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6rpx;
+}
+
+.ad-entry-btn-hover {
+    opacity: 0.72;
+}
+
+.ad-entry-text {
+    color: #3E9A68;
+    font-size: 26rpx;
+    font-weight: 500;
+}
+
+.ad-entry-arrow {
+    width: 11rpx;
+    height: 11rpx;
+    border-top: 3rpx solid #3E9A68;
+    border-right: 3rpx solid #3E9A68;
+    transform: rotate(45deg);
+}
+
 .recharge-tip {
     display: block;
     margin-top: 16rpx;

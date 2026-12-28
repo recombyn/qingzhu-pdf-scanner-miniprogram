@@ -1,5 +1,6 @@
 const auth = require('../../utils/core/auth');
 const wallet = require('../../utils/wallet/wallet');
+const ad = require('../../utils/core/ad');
 const loginFlow = require('../../utils/core/login-flow');
 
 const { openMiniApp } = require('../../utils/core/mini-apps');
@@ -29,7 +30,12 @@ Page({
         navigationHeight: 64,
         loading: true,
         recharging: false,
+        watchingAd: false,
         claimingBonus: false,
+        adRewardUsed: 0,
+        adRewardLimit: 3,
+        adRewardRemaining: 3,
+        adRewardNextCoins: 1,
         balance: 0,
         displayBalance: 0,
         paidBalance: 0,
@@ -185,6 +191,15 @@ Page({
             });
             const nextBalance = Number(info.balance || 0);
             const startVal = fromZero ? 0 : Number(this.data.displayBalance || 0);
+            const adReward = info.adReward || {};
+            const adLimit = Number(adReward.dailyLimit || 3);
+            const adUsed = Number(adReward.usedCount || 0);
+            const adRemaining = adReward.remainingCount !== undefined
+                ? Number(adReward.remainingCount)
+                : Math.max(0, adLimit - adUsed);
+            const adNextCoins = adReward.nextCoins !== undefined
+                ? Number(adReward.nextCoins)
+                : (adRemaining > 0 ? (adUsed === 2 ? 2 : 1) : 0);
             this.setData({
                 loading: false,
                 balance: nextBalance,
@@ -192,6 +207,10 @@ Page({
                 giftBalance: Number(info.giftBalance || 0),
                 canClaimWelcomeBonus: Boolean(info.canClaimWelcomeBonus),
                 welcomeBonusCoins: Number(info.welcomeBonusCoins || 10),
+                adRewardUsed: adUsed,
+                adRewardLimit: adLimit,
+                adRewardRemaining: adRemaining,
+                adRewardNextCoins: adNextCoins,
                 rechargeAvailable: !!info.rechargeAvailable,
                 packs,
                 selectedPackId: current.id,
@@ -258,6 +277,50 @@ Page({
         this.setData({
             selectedPackId: pack.id,
         });
+    },
+
+    onOpenAdReward() {
+        wx.navigateTo({ url: '/pages/ad-reward/ad-reward' });
+    },
+
+    async onWatchAdReward() {
+        if (this.data.watchingAd || this.data.loading || this.data.adRewardRemaining <= 0) return;
+        if (!auth.isSignedIn()) {
+            wx.switchTab({ url: '/pages/mine/mine' });
+            return;
+        }
+        this.setData({ watchingAd: true });
+        try {
+            const adResult = await ad.watchRewardedAd();
+            if (!adResult || !adResult.completed) {
+                const msg = adResult && adResult.cancelled
+                    ? '观看完整视频才能领取星币'
+                    : ((adResult && adResult.error && adResult.error.message) || '暂时没有可用广告，请稍后再试');
+                wx.showToast({ title: msg, icon: 'none' });
+                return;
+            }
+            const res = await wallet.claimAdReward();
+            wx.showToast({
+                title: '领取成功，+' + Number(res && res.addedCoins || 1) + ' 星币',
+                icon: 'success',
+            });
+            await this.loadWallet({ animateFromZero: false });
+        } catch (error) {
+            if (needsLogin(error)) {
+                await auth.signOut();
+                loginFlow.redirectToLogin({ type: 'page', url: '/pages/recharge/recharge' });
+                return;
+            }
+            wx.showToast({
+                title: (error && error.message) || '领取失败，请稍后重试',
+                icon: 'none',
+            });
+            if (error && error.code === 'AD_REWARD_LIMIT_REACHED') {
+                await this.loadWallet({ animateFromZero: false });
+            }
+        } finally {
+            this.setData({ watchingAd: false });
+        }
     },
 
     async onRecharge() {

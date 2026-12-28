@@ -164,6 +164,17 @@ function claimWelcomeBonus() {
     });
 }
 
+function claimAdReward() {
+    return request('POST', '/api/v1/wallet/claim-ad-reward', {}, true).then(function (payload) {
+        if (typeof auth.updateWalletCache === 'function') {
+            auth.updateWalletCache({
+                starCoins: payload.balance,
+            });
+        }
+        return payload;
+    });
+}
+
 function getLedgerPage(options) {
     const opts = options || {};
     const page = Math.max(1, Number(opts.page || 1));
@@ -460,6 +471,7 @@ module.exports = {
     getLedgerPage,
     composeLedgerPdf,
     claimWelcomeBonus,
+    claimAdReward,
     getQuote,
     recharge,
     requestRefund,

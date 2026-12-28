@@ -1,0 +1,73 @@
+<view class="ad-page">
+    <view class="ad-hero">
+        <view
+            class="custom-nav"
+            style="height: {{navigationHeight}}px; padding-top: {{statusBarHeight}}px;"
+        >
+            <view class="nav-back" bindtap="onBack" aria-label="返回">
+                <view class="nav-back-arrow"></view>
+            </view>
+            <text class="nav-title"></text>
+            <view class="nav-side-placeholder"></view>
+        </view>
+
+        <view class="rule-tab" bindtap="onShowRules">
+            <text>规</text>
+            <text>则</text>
+        </view>
+
+        <view class="hero-banner">
+            <view class="hero-copy">
+                <image
+                    class="hero-title-img"
+                    src="/assets/images/ad-reward-title.png"
+                    mode="widthFix"
+                    aria-label="看广告得免费星币奖励"
+                ></image>
+                <view class="hero-sub">
+                    <text>每日看广告最高可得</text>
+                    <text class="hero-sub-strong">4</text>
+                    <text>星币</text>
+                </view>
+            </view>
+            <image class="hero-art" src="/assets/images/ad-reward-hero.png" mode="aspectFit"></image>
+        </view>
+        <view class="hero-wave"></view>
+    </view>
+
+    <view class="ad-body">
+        <view class="reward-card">
+            <text class="card-heading">今日看广告累计获得星币</text>
+
+            <view class="earned-box">
+                <view class="earned-row">
+                    <text class="earned-num">{{earnedToday}}</text>
+                    <text class="earned-unit">星币</text>
+                </view>
+                <text class="earned-sub">今日已看{{usedCount}}/{{dailyLimit}}个</text>
+            </view>
+
+            <view
+                class="primary-cta {{remainingCount <= 0 || watching ? 'primary-cta-disabled' : ''}}"
+                hover-class="cta-hover"
+                bindtap="onWatchAd"
+            >{{watching ? '正在加载广告…' : (remainingCount > 0 ? ('立即看广告得 +' + nextCoins + ' 星币') : '今日广告已领完')}}</view>
+
+            <view class="secondary-cta" hover-class="cta-hover" bindtap="onOpenRecharge">
+                前往星币充值页
+            </view>
+        </view>
+    </view>
+
+    <view wx:if="{{showRules}}" class="rules-mask" catchtap="onCloseRules">
+        <view class="rules-dialog" catchtap="noop">
+            <text class="rules-dialog-title">活动规则</text>
+            <view class="rules-list">
+                <text class="rules-item">1. 每日最多可观看 3 次激励广告领取免费星币。</text>
+                <text class="rules-item">2. 第 1 次 +1 星币，第 2 次 +1 星币，第 3 次 +2 星币，每日累计可得 4 星币。</text>
+                <text class="rules-item">3. 每日 0 点重置次数，完整观看广告后星币自动到账。</text>
+            </view>
+            <view class="rules-confirm" hover-class="cta-hover" bindtap="onCloseRules">知道了</view>
+        </view>
+    </view>
+</view>
