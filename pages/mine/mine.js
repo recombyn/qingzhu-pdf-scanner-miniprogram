@@ -305,7 +305,7 @@ Page({
         const confirmed = await new Promise(function (resolve) {
             wx.showModal({
                 title: '退出登录',
-                content: '退出后不会删除你本地已保存的 PDF 文件，需要同步资料时可重新登录。',
+                content: '确认退出当前账号？',
                 success(result) { resolve(!!result.confirm); },
                 fail() { resolve(false); },
             });

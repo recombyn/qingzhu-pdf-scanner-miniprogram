@@ -1698,10 +1698,10 @@ Page({
         const coins = Number(wallet.PDF_OPERATION_COINS['pdf-dewarp'] || 0);
         const confirmed = await new Promise(function (resolve) {
             wx.showModal({
-                title: 'AI 自动矫正',
+                title: '自动矫正',
                 content: coins > 0
-                    ? ('AI 自动矫正需消耗 ' + coins + ' 星币，确认后开始处理。')
-                    : '确认使用 AI 自动矫正？',
+                    ? ('该操作需消耗 ' + coins + ' 星币，是否继续？')
+                    : '确认使用自动矫正？',
                 confirmText: '确认使用',
                 cancelText: '取消',
                 success(res) { resolve(!!(res && res.confirm)); },
@@ -2095,7 +2095,7 @@ Page({
             // wx.shareFileMessage 要求点击态，异步生成 PDF 后由弹窗确认重新获取点击态。
             wx.showModal({
                 title: 'PDF 已生成',
-                content: '点击下方「发送给好友」，即可把 PDF 分享到微信聊天。',
+                content: '点击下方发送给微信好友',
                 confirmText: '发送给好友',
                 cancelText: '稍后再说',
                 success: (result) => {

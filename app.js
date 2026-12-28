@@ -11,10 +11,31 @@ App({
     },
 
     onLaunch() {
+        this.checkForUpdate();
         this.ensureCloudContainer().catch(function (error) {
             console.error('[CloudRun] initialization failed', JSON.stringify({
                 message: String((error && error.message) || error),
             }));
+        });
+    },
+
+    checkForUpdate() {
+        if (typeof wx === 'undefined' || typeof wx.getUpdateManager !== 'function') return;
+        const updateManager = wx.getUpdateManager();
+        if (!updateManager) return;
+        updateManager.onUpdateReady(function () {
+            wx.showModal({
+                title: '更新提示',
+                content: '新版本已准备好，是否重启应用？',
+                success(res) {
+                    if (res && res.confirm) {
+                        updateManager.applyUpdate();
+                    }
+                },
+            });
+        });
+        updateManager.onUpdateFailed(function () {
+            console.warn('[Update] new version download failed');
         });
     },
 

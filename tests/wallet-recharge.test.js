@@ -122,25 +122,10 @@ function mockWallet(t, confirmResponse, systemInfo, paymentBehavior, refundRespo
     };
 }
 
-test('blocks iOS virtual payment before creating an order on unsupported WeChat versions', async function (t) {
+test('allows iOS virtual payment directly without blocking on client version', async function (t) {
     const mock = mockWallet(t, function () {
         return { paid: true, credited: true, orderId: ORDER_ID, addedCoins: 10, balance: 10 };
-    }, { platform: 'ios', version: '8.0.67' });
-
-    await assert.rejects(mock.wallet.recharge('pack_10'), function (error) {
-        assert.equal(error.cancelled, true);
-        return true;
-    });
-
-    assert.equal(mock.createCalls, 0);
-    assert.equal(mock.modalCalls.length, 1);
-    assert.match(mock.modalCalls[0].content, /更新至最新版/);
-});
-
-test('allows iOS virtual payment at WeChat version 8.0.68', async function (t) {
-    const mock = mockWallet(t, function () {
-        return { paid: true, credited: true, orderId: ORDER_ID, addedCoins: 10, balance: 10 };
-    }, { platform: 'ios', version: '8.0.68' });
+    }, { platform: 'ios', version: '8.0.60' });
 
     const result = await mock.wallet.recharge('pack_10');
 

@@ -371,38 +371,9 @@ function createRechargeOrder(packId) {
         });
 }
 
-function supportsIosVirtualPayment() {
-    const systemInfo = wx.getSystemInfoSync();
-    if (systemInfo.platform !== 'ios') return true;
-
-    const version = String(systemInfo.version || '').split('.').map(Number);
-    const minimumVersion = [8, 0, 68];
-    let supported = true;
-    for (let index = 0; index < minimumVersion.length; index += 1) {
-        const currentPart = version[index] || 0;
-        if (currentPart > minimumVersion[index]) return true;
-        if (currentPart < minimumVersion[index]) {
-            supported = false;
-            break;
-        }
-    }
-    if (supported) return true;
-    wx.showModal({
-        title: '提示',
-        content: '请将微信更新至最新版后再进行支付',
-        showCancel: false,
-    });
-    return false;
-}
-
 function recharge(packId) {
     if (typeof wx.requestVirtualPayment !== 'function') {
         return Promise.reject(new Error('当前微信版本不支持星币充值，请升级微信'));
-    }
-    if (!supportsIosVirtualPayment()) {
-        const error = new Error('请将微信更新至最新版后再进行支付');
-        error.cancelled = true;
-        return Promise.reject(error);
     }
     return createRechargeOrder(packId);
 }
@@ -413,7 +384,7 @@ function promptInsufficientCoins(info) {
     return new Promise(function (resolve) {
         wx.showModal({
             title: '星币余额不足',
-            content: '本次操作需要 ' + required + ' 星币，当前余额 ' + balance + ' 星币。',
+            content: '需 ' + required + ' 星币，当前余额 ' + balance + ' 星币',
             confirmText: '去充值',
             cancelText: '取消',
             success(res) {

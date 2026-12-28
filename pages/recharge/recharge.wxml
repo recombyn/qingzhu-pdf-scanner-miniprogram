@@ -61,7 +61,7 @@
                 bindtap="onRecharge"
             >{{recharging ? '正在支付…' : '立即充值'}}</button>
 
-            <view class="ad-entry-btn" hover-class="ad-entry-btn-hover" bindtap="onOpenAdReward">
+            <view wx:if="{{adRewardEnabled}}" class="ad-entry-btn" hover-class="ad-entry-btn-hover" bindtap="onOpenAdReward">
                 <text class="ad-entry-text">看广告领取</text>
                 <view class="ad-entry-arrow"></view>
             </view>

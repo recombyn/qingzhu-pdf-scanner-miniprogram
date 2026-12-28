@@ -1,4 +1,5 @@
 const auth = require('../../utils/core/auth');
+const config = require('../../utils/core/config');
 const wallet = require('../../utils/wallet/wallet');
 const ad = require('../../utils/core/ad');
 const loginFlow = require('../../utils/core/login-flow');
@@ -32,6 +33,7 @@ Page({
         recharging: false,
         watchingAd: false,
         claimingBonus: false,
+        adRewardEnabled: Boolean(config.REWARDED_AD_UNIT_ID),
         adRewardUsed: 0,
         adRewardLimit: 3,
         adRewardRemaining: 3,
@@ -147,7 +149,7 @@ Page({
             this.setData({ loading: false, balance: 0, displayBalance: 0, canClaimWelcomeBonus: false, ledger: [] });
             wx.showModal({
                 title: '请先登录',
-                content: '登录后即可查看和充值星币（新用户可领取 10 星币）。',
+                content: '登录后查看余额与充值星币',
                 confirmText: '去登录',
                 cancelText: '返回',
                 success(res) {

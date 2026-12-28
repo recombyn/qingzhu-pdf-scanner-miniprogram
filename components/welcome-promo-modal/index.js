@@ -1,4 +1,5 @@
 const auth = require('../../utils/core/auth');
+const config = require('../../utils/core/config');
 const wallet = require('../../utils/wallet/wallet');
 const loginFlow = require('../../utils/core/login-flow');
 
@@ -17,6 +18,7 @@ Component({
         signedIn: false,
         canClaimWelcomeBonus: false,
         welcomeBonusCoins: 10,
+        adRewardEnabled: Boolean(config.REWARDED_AD_UNIT_ID),
         adRewardRemaining: 3,
         balance: 0,
         claiming: false,

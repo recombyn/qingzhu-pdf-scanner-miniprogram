@@ -500,7 +500,7 @@ Page({
         if (!file || !file.id || this.data.busy) return;
         wx.showModal({
             title: '删除文件',
-            content: '删除后无法恢复，确定删除该文件吗？',
+            content: '删除后无法恢复，是否删除？',
             confirmColor: '#E04B4B',
             success: async ({ confirm }) => {
                 if (!confirm) return;
