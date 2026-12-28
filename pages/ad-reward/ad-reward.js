@@ -127,9 +127,9 @@ Page({
                 wx.showToast({ title: msg, icon: 'none' });
                 return;
             }
-            const res = await wallet.claimAdReward();
+            await wallet.claimAdReward();
             wx.showToast({
-                title: '领取成功，+' + Number(res && res.addedCoins || 1) + ' 星币',
+                title: '领取成功',
                 icon: 'success',
             });
             await this.loadStatus();
