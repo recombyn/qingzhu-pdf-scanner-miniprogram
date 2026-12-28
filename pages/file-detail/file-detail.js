@@ -386,6 +386,67 @@ Page({
 
     onNoop() {},
 
+    onMoreDownloadSource() {
+        this.setData({ moreVisible: false });
+        this.onDownloadSource();
+    },
+
+    async onDownloadSource() {
+        const file = this.data.file;
+        const toolKey = this.data.toolKey;
+        if (!file || !this.data.canReconvert || this.data.canEdit || this.data.busy) return;
+        const tool = pdfTools.getTool(toolKey);
+        const source = tool && typeof reconvert.findSourceFile === 'function'
+            ? reconvert.findSourceFile(tool, file)
+            : null;
+        if (!source) {
+            wx.showToast({ title: '未找到本地原文件', icon: 'none' });
+            return;
+        }
+        const sourceName = String(source.name || source.filename || '原文件');
+        const sourceIsImg = IMAGE_RE.test(sourceName);
+        this.setData({ busy: true });
+        wx.showLoading({ title: '正在准备原文件', mask: true });
+        try {
+            let localPath = source.path || source.filePath || source.localPath || '';
+            if (!localPath && source.url) {
+                localPath = await orderApi.downloadFile(source.url, sourceName);
+            }
+            if (!localPath) {
+                throw new Error('原文件已失效或已被清理');
+            }
+            if (sourceIsImg) {
+                await new Promise((resolve, reject) => {
+                    wx.saveImageToPhotosAlbum({
+                        filePath: localPath,
+                        success: resolve,
+                        fail: reject,
+                    });
+                });
+                wx.hideLoading();
+                wx.showToast({ title: '原图已保存到相册', icon: 'success' });
+            } else {
+                wx.hideLoading();
+                if (typeof wx.openDocument === 'function') {
+                    wx.openDocument({
+                        filePath: localPath,
+                        showMenu: true,
+                        fail() {
+                            wx.showToast({ title: '原文件已保存到本地', icon: 'success' });
+                        },
+                    });
+                } else {
+                    wx.showToast({ title: '原文件已保存到本地', icon: 'success' });
+                }
+            }
+        } catch (error) {
+            wx.hideLoading();
+            wx.showToast({ title: (error && error.message) || '下载原文件失败', icon: 'none' });
+        } finally {
+            this.setData({ busy: false });
+        }
+    },
+
     onMoreRename() {
         this.setData({ moreVisible: false });
         this.onRename();

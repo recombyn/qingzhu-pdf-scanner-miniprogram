@@ -81,6 +81,10 @@
 
     <view wx:if="{{moreVisible}}" class="more-mask" bindtap="onCloseMore">
         <view class="more-sheet" catchtap="onNoop">
+            <view wx:if="{{canReconvert && !canEdit}}" class="more-row" hover-class="more-row-hover" bindtap="onMoreDownloadSource">
+                <image class="more-row-icon" src="/assets/icons/order-save.svg" mode="aspectFit"></image>
+                <text class="more-row-label">下载原文件</text>
+            </view>
             <view class="more-row" hover-class="more-row-hover" bindtap="onMoreRename">
                 <image class="more-row-icon" src="/assets/icons/order-rename.svg" mode="aspectFit"></image>
                 <text class="more-row-label">重命名</text>

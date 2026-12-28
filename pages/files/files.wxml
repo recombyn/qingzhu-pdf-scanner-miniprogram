@@ -21,7 +21,8 @@
         </block>
     </view>
 
-    <scroll-view class="file-scroll" scroll-y="true" lower-threshold="120" bindscrolltolower="onLoadMore" refresher-enabled="{{true}}" refresher-triggered="{{refreshing}}" bindrefresherrefresh="onRefresherRefresh">
+    <view class="refresh-host file-refresh-host">
+    <scroll-view class="file-scroll" scroll-y="true" lower-threshold="120" bindscrolltolower="onLoadMore" refresher-enabled="{{true}}" refresher-default-style="none" refresher-background="transparent" bindrefresherpulling="onPullStart" bindrefresherrestore="onPullEnd" bindrefresherabort="onPullEnd" refresher-triggered="{{refreshing}}" bindrefresherrefresh="onRefresherRefresh">
         <view class="file-scroll-body">
             <view wx:if="{{state === 'loading'}}" class="file-skeleton" aria-hidden="true">
                 <view class="file-list-panel">
@@ -101,6 +102,10 @@
             <native-ad spacing="{{20}}"></native-ad>
         </view>
     </scroll-view>
+    <view wx:if="{{pulling || refreshing}}" class="refresh-dots" aria-hidden="true">
+        <view class="refresh-dot"></view><view class="refresh-dot"></view><view class="refresh-dot"></view>
+    </view>
+    </view>
 
     <file-action-sheet
         wx:if="{{fileMenuVisible}}"

@@ -22,7 +22,8 @@
         </view>
     </view>
 
-    <scroll-view class="ledger-scroll" scroll-y="{{!exporting}}" bindscrolltolower="onReachBottom" lower-threshold="120" refresher-enabled="{{!exporting}}" refresher-triggered="{{refreshing}}" bindrefresherrefresh="onRefresherRefresh">
+    <view class="refresh-host ledger-refresh-host">
+    <scroll-view class="ledger-scroll" scroll-y="{{!exporting}}" bindscrolltolower="onReachBottom" lower-threshold="120" refresher-enabled="{{!exporting}}" refresher-default-style="none" refresher-background="transparent" bindrefresherpulling="onPullStart" bindrefresherrestore="onPullEnd" bindrefresherabort="onPullEnd" refresher-triggered="{{refreshing}}" bindrefresherrefresh="onRefresherRefresh">
         <template wx:if="{{loading}}" is="ledgerSkeleton" data="{{rows: skeletonRows, widths: [82, 64, 90, 56, 72, 68], showBalance: true}}"/>
         <view wx:elif="{{items.length}}" class="ledger-list">
             <view class="ledger-row" wx:for="{{items}}" wx:key="id">
@@ -53,6 +54,10 @@
             <text wx:else>已显示全部 {{total}} 条记录</text>
         </view>
     </scroll-view>
+    <view wx:if="{{pulling || refreshing}}" class="refresh-dots" aria-hidden="true">
+        <view class="refresh-dot"></view><view class="refresh-dot"></view><view class="refresh-dot"></view>
+    </view>
+    </view>
 
     <canvas
         type="2d"

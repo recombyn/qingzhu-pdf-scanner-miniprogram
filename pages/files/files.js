@@ -48,6 +48,7 @@ Page({
         displayLimit: 15,
         hasMore: false,
         refreshing: false,
+        pulling: false,
         skeletonRows: [1, 2, 3, 4, 5],
         fileMenuVisible: false,
         fileMenuFileId: '',
@@ -247,14 +248,22 @@ Page({
         });
     },
 
+    onPullStart() {
+        if (!this.data.pulling) this.setData({ pulling: true });
+    },
+
+    onPullEnd() {
+        if (this.data.pulling) this.setData({ pulling: false });
+    },
+
     onRefresherRefresh() {
         if (!auth.isSignedIn()) {
-            this.setData({ refreshing: false, state: 'guest' });
+            this.setData({ refreshing: false, pulling: false, state: 'guest' });
             return;
         }
         this.setData({ refreshing: true, displayLimit: 15 });
         this.loadFiles({ silent: true }).finally(() => {
-            this.setData({ refreshing: false });
+            this.setData({ refreshing: false, pulling: false });
         });
     },
 

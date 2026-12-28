@@ -1,4 +1,5 @@
 @import "./skeleton.wxss";
+@import "../../components/refresh-dots.wxss";
 
 .ledger-page {
     display: flex;
@@ -121,6 +122,13 @@
     align-items: center;
     gap: 16rpx;
     padding: 0 24rpx;
+}
+
+.ledger-refresh-host {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
 }
 
 .ledger-scroll {

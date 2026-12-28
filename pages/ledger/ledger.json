@@ -3,5 +3,5 @@
   "navigationBarBackgroundColor": "#20866E",
   "navigationBarTextStyle": "white",
   "backgroundColor": "#F4F7F5",
-  "enablePullDownRefresh": true
+  "enablePullDownRefresh": false
 }

@@ -130,4 +130,4 @@ function removeTemporaryFile(filePath) {
     wx.getFileSystemManager().unlink({ filePath, fail() {} });
 }
 
-module.exports = { openWithFile };
+module.exports = { openWithFile, findSourceFile };

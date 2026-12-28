@@ -114,6 +114,7 @@ Page({
         page: 1,
         total: 0,
         hasMore: false,
+        pulling: false,
         items: [],
     },
 
@@ -132,10 +133,18 @@ Page({
         });
     },
 
+    onPullStart() {
+        if (!this.data.pulling) this.setData({ pulling: true });
+    },
+
+    onPullEnd() {
+        if (this.data.pulling) this.setData({ pulling: false });
+    },
+
     onRefresherRefresh() {
         this.setData({ refreshing: true });
         this.fetchPage(1, true).finally(() => {
-            this.setData({ refreshing: false });
+            this.setData({ refreshing: false, pulling: false });
         });
     },
 
