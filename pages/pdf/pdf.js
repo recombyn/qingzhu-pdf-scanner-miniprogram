@@ -169,11 +169,13 @@ Page({
             if (pending && pending.path) {
                 app.globalData.pendingPdfFile = null;
                 const size = Number(pending.size || 0);
+                const pendingName = pending.name || '文档.pdf';
+                const pendingExt = fileFilter.getExtension(pendingName, pending.path || '');
                 const file = {
                     id: 'pdf-' + Date.now(),
-                    name: pending.name || '文档.pdf',
+                    name: pendingName,
                     path: pending.path,
-                    icon: '/assets/icons/doc-pdf.svg',
+                    icon: fileFilter.getFileIcon(pendingName, pendingExt),
                     size,
                     sizeText: size >= 1024 ? Math.max(1, Math.round(size / 1024)) + ' KB' : Math.max(1, size) + ' B',
                     existingFile: Boolean(pending.existingFile),

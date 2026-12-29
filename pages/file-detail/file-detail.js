@@ -4,6 +4,7 @@ const fileEditor = require('../../utils/files/file-editor');
 const scanProjects = require('../../utils/files/scan-projects');
 const downloadToLocalFile = require('../../utils/files/file-download');
 const filesStore = require('../../utils/files/files');
+const fileFilter = require('../../utils/files/file-filter');
 const pdfTools = require('../../utils/pdf/pdf-tool-registry');
 const reconvert = require('../../utils/files/reconvert');
 
@@ -16,6 +17,23 @@ function isImageFile(file) {
     return IMAGE_RE.test(String(file.filename || '')) || String(file.contentType || '').startsWith('image/');
 }
 
+function convertSheetTitleForExtension(ext) {
+    if (ext === 'pdf') return 'PDF 转换';
+    if (ext === 'doc' || ext === 'docx') return 'Word 转换';
+    if (ext === 'xls' || ext === 'xlsx') return 'Excel 转换';
+    if (ext === 'ppt' || ext === 'pptx') return 'PPT 转换';
+    if (['jpg', 'jpeg', 'png', 'webp'].includes(ext)) return '图片转换';
+    if (ext) return ext.toUpperCase() + ' 转换';
+    return '文件转换';
+}
+
+function monoIconForTool(item) {
+    const iconPath = String((item && item.icon) || '');
+    const match = iconPath.match(/\/([^/]+\.svg)$/);
+    if (match) return '/assets/icons/mono-' + match[1];
+    return '/assets/icons/menu-reconvert.svg';
+}
+
 Page({
     data: {
         file: {},
@@ -23,6 +41,9 @@ Page({
         canEdit: false,
         canReconvert: false,
         toolKey: '',
+        convertTools: [],
+        convertSheetTitle: '文件转换',
+        convertVisible: false,
         previewImages: [],
         loadingPreview: false,
         currentPage: 0,
@@ -142,6 +163,27 @@ Page({
             : pdfTools.getToolByCategory(category);
         const toolKey = !canEdit && matchedTool && category !== '文档扫描' ? matchedTool.key : '';
         const canReconvert = Boolean(toolKey);
+        const fileExt = fileFilter.getExtension(normalized.filename, normalized.extension || normalized.url || '');
+        const matchedTools = typeof pdfTools.getToolsForExtension === 'function'
+            ? pdfTools.getToolsForExtension(fileExt)
+            : [];
+        const convertTools = [];
+        if (canReconvert && !canEdit) {
+            convertTools.push({
+                key: '__reconvert__',
+                label: '重新转换',
+                icon: '/assets/icons/menu-reconvert.svg',
+            });
+        }
+        matchedTools.forEach(item => {
+            if (canReconvert && item.key === toolKey) return;
+            convertTools.push({
+                key: item.key,
+                label: item.label,
+                icon: monoIconForTool(item),
+            });
+        });
+        const convertSheetTitle = convertSheetTitleForExtension(fileExt);
         wx.setNavigationBarTitle({ title: normalized.filename });
 
         let previewImages = [];
@@ -176,6 +218,9 @@ Page({
             canEdit,
             canReconvert,
             toolKey,
+            convertTools,
+            convertSheetTitle,
+            convertVisible: false,
             previewImages,
             loadingPreview: !isImg && !previewImages.length && Boolean(normalized.id && !normalized.isLocal),
             currentPage: 0,
@@ -365,9 +410,34 @@ Page({
         }
     },
 
+    onOpenConvert() {
+        if (this.data.busy || !this.data.convertTools.length) return;
+        this.setData({ convertVisible: true, moreVisible: false });
+    },
+
+    onCloseConvert() {
+        this.setData({ convertVisible: false });
+    },
+
+    async onSelectConvertTool(event) {
+        const key = event.currentTarget.dataset.key;
+        const file = this.data.file;
+        this.setData({ convertVisible: false });
+        if (!key || !file || this.data.busy) return;
+        if (key === '__reconvert__') {
+            return this.onReconvert();
+        }
+        this.setData({ busy: true });
+        try {
+            await reconvert.openWithFile(key, file);
+        } finally {
+            this.setData({ busy: false });
+        }
+    },
+
     onOpenMore() {
         if (this.data.busy) return;
-        this.setData({ moreVisible: true });
+        this.setData({ moreVisible: true, convertVisible: false });
     },
 
     onCloseMore() {
@@ -375,6 +445,11 @@ Page({
     },
 
     onNoop() {},
+
+    onMoreReconvert() {
+        this.setData({ moreVisible: false });
+        this.onReconvert();
+    },
 
     onMoreDownloadSource() {
         this.setData({ moreVisible: false });

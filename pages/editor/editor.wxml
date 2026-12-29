@@ -477,7 +477,7 @@
                         <text class="dock-tool-label">{{isCollageActive && !collageSheetVisible ? collageActiveLabel : '拼页'}}</text>
                     </view>
                     <view class="dock-tool-item {{convertSheetVisible || pendingConvertActive ? 'dock-tool-active' : ''}}" bindtap="onOpenConvertSheet" hover-class="icon-hover">
-                        <image class="dock-tool-icon dock-icon-convert" src="/assets/icons/edit-word.svg" mode="aspectFit"></image>
+                        <image class="dock-tool-icon dock-icon-convert" src="/assets/icons/toolbar-convert.svg" mode="aspectFit"></image>
                         <text class="dock-tool-label">PDF转换</text>
                     </view>
                     <view class="dock-tool-item" bindtap="onOpenTextEditMode" hover-class="icon-hover">

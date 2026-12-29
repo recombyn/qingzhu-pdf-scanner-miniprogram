@@ -410,9 +410,38 @@ function getToolByCategory(category) {
     return key ? getTool(key) : null;
 }
 
+function getToolsForExtension(extension) {
+    const ext = String(extension || '').trim().toLowerCase().replace(/^\./, '');
+    if (!ext) return [];
+    const order = ext === 'pdf'
+        ? ['convert', 'operate', 'scan-ocr']
+        : ['convert', 'scan-ocr', 'operate'];
+    const orderedGroups = order
+        .map(key => CATEGORIES.find(group => group.key === key))
+        .filter(Boolean);
+    const matched = [];
+    const seen = new Set();
+    for (const group of orderedGroups) {
+        for (const item of group.items) {
+            if (!item || item.engine !== 'duhui' || !item.ready) continue;
+            if (!Array.isArray(item.extensions) || !item.extensions.includes(ext)) continue;
+            if (seen.has(item.key)) continue;
+            seen.add(item.key);
+            matched.push({
+                key: item.key,
+                label: item.label,
+                icon: item.icon,
+                categoryKey: group.key,
+            });
+        }
+    }
+    return matched;
+}
+
 module.exports = {
     featuredTools: FEATURED_TOOLS,
     categories: CATEGORIES,
     getTool,
     getToolByCategory,
+    getToolsForExtension,
 };

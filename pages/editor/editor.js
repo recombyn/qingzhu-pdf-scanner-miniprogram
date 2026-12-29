@@ -23,10 +23,10 @@ const EDIT_ACTIONS = [
 ];
 
 const CONVERT_ACTIONS = [
-    { key: 'to-word', label: 'PDF 转 Word', icon: '/assets/icons/edit-word.svg' },
-    { key: 'to-excel', label: 'PDF 转 Excel', icon: '/assets/icons/edit-excel.svg' },
-    { key: 'compress', label: 'PDF 压缩', icon: '/assets/icons/edit-compress.svg' },
-    { key: 'watermark', label: '添加水印', icon: '/assets/icons/edit-watermark.svg' },
+    { key: 'to-word', label: 'PDF 转 Word', icon: '/assets/icons/mono-card-pdf-word.svg' },
+    { key: 'to-excel', label: 'PDF 转 Excel', icon: '/assets/icons/mono-card-pdf-excel.svg' },
+    { key: 'compress', label: 'PDF 压缩', icon: '/assets/icons/mono-card-pdf-compress.svg' },
+    { key: 'watermark', label: '添加水印', icon: '/assets/icons/mono-card-watermark.svg' },
 ];
 
 const TEXT_FONTS = [

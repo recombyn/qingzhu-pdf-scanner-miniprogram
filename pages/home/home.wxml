@@ -8,6 +8,7 @@
 <view class="page-shell home-page">
     <view class="hero-band">
         <image class="hero-waves-bg" src="/assets/images/hero-waves-bg.png" mode="widthFix" aria-hidden="{{true}}"></image>
+        <view class="hero-ad-bg {{heroBannerIndex === 1 ? 'hero-ad-bg-visible' : ''}}" aria-hidden="{{true}}"></view>
         <view
             class="custom-nav"
             style="height: {{navigationHeight}}px; padding-top: {{statusBarHeight}}px;"
@@ -15,12 +16,37 @@
             <text class="nav-title">青竹PDF转换助手</text>
         </view>
 
-        <view class="hero-slide" bindtap="onPromoBannerTap">
-            <view class="hero-copy">
-                <text class="hero-brand-name">新用户免费领星币</text>
-                <text class="hero-tagline">限时免费领取  新人专享好礼</text>
-            </view>
-            <image class="hero-illustration" src="/assets/images/hero-star-coin-promo.svg" mode="aspectFit" aria-hidden="{{true}}"></image>
+        <swiper
+            class="hero-swiper"
+            current="{{heroBannerIndex}}"
+            autoplay="{{adRewardEnabled}}"
+            circular="{{adRewardEnabled}}"
+            interval="4500"
+            duration="360"
+            bindchange="onHeroBannerChange"
+        >
+            <swiper-item>
+                <view class="hero-slide" bindtap="onPromoBannerTap">
+                    <view class="hero-copy">
+                        <text class="hero-brand-name">新用户免费领星币</text>
+                        <text class="hero-tagline">限时免费领取  新人专享好礼</text>
+                    </view>
+                    <image class="hero-illustration" src="/assets/images/hero-star-coin-promo.svg" mode="aspectFit" aria-hidden="{{true}}"></image>
+                </view>
+            </swiper-item>
+            <swiper-item wx:if="{{adRewardEnabled}}">
+                <view class="hero-slide hero-slide-ad" bindtap="onAdRewardBannerTap">
+                    <view class="hero-copy">
+                        <text class="hero-brand-name">看广告领免费星币</text>
+                        <text class="hero-tagline">每日看广告最高可得 4 星币</text>
+                    </view>
+                    <image class="hero-illustration hero-illustration-ad" src="/assets/images/ad-reward-hero.png" mode="aspectFit" aria-hidden="{{true}}"></image>
+                </view>
+            </swiper-item>
+        </swiper>
+        <view wx:if="{{adRewardEnabled}}" class="hero-dots {{heroBannerIndex === 1 ? 'hero-dots-ad' : ''}}" aria-hidden="{{true}}">
+            <view class="hero-dot {{heroBannerIndex === 0 ? 'hero-dot-active' : ''}}"></view>
+            <view class="hero-dot {{heroBannerIndex === 1 ? 'hero-dot-active' : ''}}"></view>
         </view>
     </view>
 

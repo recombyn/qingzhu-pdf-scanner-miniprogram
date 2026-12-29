@@ -208,7 +208,7 @@ test('home follows the full-bleed white brand hero + dual primary cards + 4x2 ho
     assert.match(read('pages/home/home.wxss'), /@import "\.\.\/\.\.\/components\/refresh-dots\.wxss";/);
     assert.match(read('components/refresh-dots.wxss'), /@keyframes refresh-pulse/);
     assert.equal(homeConfig.navigationBarTextStyle, 'black');
-    assert.doesNotMatch(markup, /class="free-bar"|class="hero-swiper"|class="hot-swiper"|&gt;|class="recent-btn"|brand-mark|更多文件/);
+    assert.doesNotMatch(markup, /class="free-bar"|class="hot-swiper"|&gt;|class="recent-btn"|brand-mark|更多文件/);
     assert.match(markup, /class="hero-band"/);
     assert.match(markup, /class="hero-brand-name"/);
     assert.match(markup, /查看更多文档/);

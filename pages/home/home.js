@@ -2,6 +2,7 @@ const previewFile = require('../../utils/files/file-preview');
 const pdfTools = require('../../utils/pdf/pdf-tool-registry');
 const toolSourceSheet = require('../../utils/pdf/tool-source-sheet');
 const auth = require('../../utils/core/auth');
+const config = require('../../utils/core/config');
 const loginFlow = require('../../utils/core/login-flow');
 const orderApi = require('../../utils/wallet/order-api');
 const filesStore = require('../../utils/files/files');
@@ -65,6 +66,8 @@ Page({
         navigationHeight: 64,
         promoCtaText: '立即领取',
         promoModalVisible: false,
+        heroBannerIndex: 0,
+        adRewardEnabled: Boolean(config.REWARDED_AD_UNIT_ID),
         sourceSheetVisible: false,
         refreshing: false,
         pulling: false,
@@ -183,8 +186,19 @@ Page({
         this.syncPromoState();
     },
 
+    onHeroBannerChange(event) {
+        const index = Number(event && event.detail && event.detail.current || 0);
+        if (index !== this.data.heroBannerIndex) {
+            this.setData({ heroBannerIndex: index });
+        }
+    },
+
     onPromoBannerTap() {
         this.openPromoModal();
+    },
+
+    onAdRewardBannerTap() {
+        wx.navigateTo({ url: '/pages/ad-reward/ad-reward' });
     },
 
     async loadRecentFiles() {

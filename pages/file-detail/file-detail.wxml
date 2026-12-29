@@ -51,9 +51,9 @@
             <image class="toolbar-icon" src="/assets/icons/toolbar-edit.svg" mode="aspectFit"></image>
             <text class="toolbar-label">编辑</text>
         </view>
-        <view wx:elif="{{canReconvert}}" class="toolbar-btn" hover-class="toolbar-btn-hover" bindtap="onReconvert">
-            <image class="toolbar-icon" src="/assets/icons/menu-reconvert.svg" mode="aspectFit"></image>
-            <text class="toolbar-label">重新转换</text>
+        <view wx:if="{{convertTools.length}}" class="toolbar-btn" hover-class="toolbar-btn-hover" bindtap="onOpenConvert">
+            <image class="toolbar-icon" src="/assets/icons/toolbar-convert.svg" mode="aspectFit"></image>
+            <text class="toolbar-label">文件转换</text>
         </view>
         <view class="toolbar-btn" hover-class="toolbar-btn-hover" bindtap="onDownload">
             <image class="toolbar-icon" src="/assets/icons/order-save.svg" mode="aspectFit"></image>
@@ -63,7 +63,7 @@
             <image class="toolbar-icon" src="/assets/icons/order-share.svg" mode="aspectFit"></image>
             <text class="toolbar-label">分享</text>
         </view>
-        <view wx:if="{{canEdit || canReconvert}}" class="toolbar-btn" hover-class="toolbar-btn-hover" bindtap="onOpenMore">
+        <view wx:if="{{canEdit || canReconvert || convertTools.length}}" class="toolbar-btn" hover-class="toolbar-btn-hover" bindtap="onOpenMore">
             <image class="toolbar-icon" src="/assets/icons/toolbar-more.svg" mode="aspectFit"></image>
             <text class="toolbar-label">更多</text>
         </view>
@@ -77,6 +77,30 @@
                 <text class="toolbar-label toolbar-label-danger">删除</text>
             </view>
         </block>
+    </view>
+
+    <view wx:if="{{convertVisible}}" class="more-mask" bindtap="onCloseConvert">
+        <view class="convert-sheet" catchtap="onNoop">
+            <view class="convert-sheet-header">
+                <text class="convert-sheet-title">{{convertSheetTitle}}</text>
+                <view class="convert-sheet-close" bindtap="onCloseConvert">
+                    <image class="convert-sheet-close-icon" src="/assets/icons/sheet-close.svg" mode="aspectFit"></image>
+                </view>
+            </view>
+            <scroll-view scroll-y class="convert-sheet-scroll">
+                <view
+                    class="convert-row"
+                    hover-class="more-row-hover"
+                    wx:for="{{convertTools}}"
+                    wx:key="key"
+                    data-key="{{item.key}}"
+                    bindtap="onSelectConvertTool"
+                >
+                    <image class="convert-row-icon" src="{{item.icon}}" mode="aspectFit"></image>
+                    <text class="convert-row-label">{{item.label}}</text>
+                </view>
+            </scroll-view>
+        </view>
     </view>
 
     <view wx:if="{{moreVisible}}" class="more-mask" bindtap="onCloseMore">

@@ -16,6 +16,20 @@
     background: transparent;
 }
 
+.hero-ad-bg {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background: linear-gradient(180deg, rgba(255, 246, 224, 0.46) 0%, rgba(255, 232, 184, 0.46) 72%, rgba(255, 244, 218, 0.22) 92%, rgba(255, 255, 255, 0) 100%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+}
+
+.hero-ad-bg-visible {
+    opacity: 1;
+}
+
 .hero-band::after {
     position: absolute;
     right: 0;
@@ -35,6 +49,11 @@
     bottom: 0;
     z-index: 0;
     width: 100%;
+    transition: opacity 0.3s ease;
+}
+
+.hero-waves-bg-hidden {
+    opacity: 0;
 }
 
 .custom-nav,
@@ -57,14 +76,61 @@
     line-height: 44rpx;
 }
 
+.hero-swiper {
+    position: relative;
+    z-index: 2;
+    height: 242rpx;
+}
+
 .hero-slide {
     position: relative;
     display: flex;
     box-sizing: border-box;
     align-items: center;
     justify-content: space-between;
+    height: 100%;
     padding: 20rpx 24rpx 36rpx 32rpx;
     overflow: hidden;
+}
+
+.hero-dots {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10rpx;
+    margin-top: -22rpx;
+    padding-bottom: 44rpx;
+}
+
+.hero-dot {
+    width: 10rpx;
+    height: 6rpx;
+    border-radius: 999rpx;
+    background: rgba(32, 134, 110, 0.28);
+    transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.hero-dot-active {
+    width: 28rpx;
+    background: #20866E;
+}
+
+.hero-dots-ad .hero-dot {
+    background: rgba(232, 146, 42, 0.28);
+}
+
+.hero-dots-ad .hero-dot-active {
+    background: #E8922A;
+}
+
+.hero-slide-ad .hero-brand-name {
+    color: #5A2816;
+}
+
+.hero-slide-ad .hero-tagline {
+    color: #8C5A34;
 }
 
 .hero-copy {
@@ -104,6 +170,13 @@
     margin-right: -22rpx;
     margin-left: 4rpx;
     transform: translateY(-10rpx);
+}
+
+.hero-illustration-ad {
+    width: 184rpx;
+    height: 152rpx;
+    margin-right: 4rpx;
+    transform: translateY(18rpx);
 }
 
 .home-body {
