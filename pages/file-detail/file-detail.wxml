@@ -44,8 +44,16 @@
 
     <view class="bottom-toolbar">
         <view class="toolbar-btn" hover-class="toolbar-btn-hover" bindtap="onPreview">
-            <image class="toolbar-icon" src="/assets/icons/expand.svg" mode="aspectFit"></image>
+            <image class="toolbar-icon" src="/assets/icons/menu-preview.svg" mode="aspectFit"></image>
             <text class="toolbar-label">预览</text>
+        </view>
+        <view class="toolbar-btn" hover-class="toolbar-btn-hover" bindtap="onDownload">
+            <image class="toolbar-icon" src="/assets/icons/editor-download.svg" mode="aspectFit"></image>
+            <text class="toolbar-label">下载</text>
+        </view>
+        <view class="toolbar-btn" hover-class="toolbar-btn-hover" bindtap="onShare">
+            <image class="toolbar-icon" src="/assets/icons/menu-share.svg" mode="aspectFit"></image>
+            <text class="toolbar-label">分享</text>
         </view>
         <view wx:if="{{canEdit}}" class="toolbar-btn" hover-class="toolbar-btn-hover" bindtap="onEdit">
             <image class="toolbar-icon" src="/assets/icons/toolbar-edit.svg" mode="aspectFit"></image>
@@ -55,16 +63,8 @@
             <image class="toolbar-icon" src="/assets/icons/toolbar-convert.svg" mode="aspectFit"></image>
             <text class="toolbar-label">文件转换</text>
         </view>
-        <view class="toolbar-btn" hover-class="toolbar-btn-hover" bindtap="onDownload">
-            <image class="toolbar-icon" src="/assets/icons/order-save.svg" mode="aspectFit"></image>
-            <text class="toolbar-label">下载</text>
-        </view>
-        <view class="toolbar-btn" hover-class="toolbar-btn-hover" bindtap="onShare">
-            <image class="toolbar-icon" src="/assets/icons/order-share.svg" mode="aspectFit"></image>
-            <text class="toolbar-label">分享</text>
-        </view>
         <view wx:if="{{canEdit || canReconvert || convertTools.length}}" class="toolbar-btn" hover-class="toolbar-btn-hover" bindtap="onOpenMore">
-            <image class="toolbar-icon" src="/assets/icons/toolbar-more.svg" mode="aspectFit"></image>
+            <image class="toolbar-icon" src="/assets/icons/editor-more.svg" mode="aspectFit"></image>
             <text class="toolbar-label">更多</text>
         </view>
         <block wx:else>

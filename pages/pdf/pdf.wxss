@@ -744,3 +744,108 @@
     color: #20866E;
     font-size: 23rpx;
 }
+
+.more-mask {
+    position: fixed;
+    z-index: 700;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    align-items: flex-end;
+    background: rgba(0, 0, 0, 0.42);
+}
+
+.more-sheet,
+.convert-sheet {
+    width: 100%;
+    overflow: hidden;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-radius: 28rpx 28rpx 0 0;
+    background: #FFFFFF;
+}
+
+.more-row,
+.convert-row {
+    display: flex;
+    height: 108rpx;
+    align-items: center;
+    padding: 0 36rpx;
+    border-bottom: 1rpx solid #F0F3F1;
+}
+
+.convert-row:last-child {
+    border-bottom: 0;
+}
+
+.more-row-hover {
+    background: #F5F9F7;
+}
+
+.more-row-icon {
+    width: 42rpx;
+    height: 42rpx;
+    flex: none;
+}
+
+.convert-row-icon {
+    width: 44rpx;
+    height: 44rpx;
+    flex: none;
+}
+
+.more-row-label,
+.convert-row-label {
+    margin-left: 24rpx;
+    color: #1E2B24;
+    font-size: 29rpx;
+}
+
+.more-row-label-danger {
+    color: #E04B4B;
+}
+
+.more-cancel {
+    display: flex;
+    height: 104rpx;
+    align-items: center;
+    justify-content: center;
+    border-top: 12rpx solid #F4F6F5;
+    color: #5C6B63;
+    font-size: 29rpx;
+}
+
+.convert-sheet-header {
+    display: flex;
+    height: 100rpx;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 28rpx 0 36rpx;
+    background: #F7F9F8;
+}
+
+.convert-sheet-title {
+    color: #1E2B24;
+    font-size: 30rpx;
+    font-weight: 600;
+}
+
+.convert-sheet-close {
+    display: flex;
+    width: 56rpx;
+    height: 56rpx;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #EAEEEC;
+}
+
+.convert-sheet-close-icon {
+    width: 24rpx;
+    height: 24rpx;
+}
+
+.convert-sheet-scroll {
+    max-height: 60vh;
+}

@@ -366,8 +366,13 @@ Page({
                 fail(err) {
                     const msg = String((err && err.errMsg) || '');
                     if (/cancel/i.test(msg)) return;
+                    console.warn('[file-detail] shareFileMessage fail:', msg);
                     if (/tap|gesture/i.test(msg)) {
                         wx.showToast({ title: '文件已准备就绪，请再次点击分享', icon: 'none' });
+                        return;
+                    }
+                    if (/not supported|not implemented|platform/i.test(msg)) {
+                        wx.showToast({ title: '开发者工具暂不支持转发，请用真机预览', icon: 'none' });
                         return;
                     }
                     wx.showToast({ title: '分享失败，请重试', icon: 'none' });

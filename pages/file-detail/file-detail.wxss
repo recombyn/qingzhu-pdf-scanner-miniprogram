@@ -112,37 +112,39 @@
 .bottom-toolbar {
     display: flex;
     flex: none;
-    align-items: center;
-    justify-content: space-around;
-    padding: 16rpx 8rpx calc(18rpx + env(safe-area-inset-bottom));
-    border-top: 1rpx solid #E8ECEA;
+    align-items: stretch;
+    padding: 12rpx 12rpx calc(12rpx + env(safe-area-inset-bottom));
+    border-top: 1rpx solid #E5EBE7;
     background: #FFFFFF;
+    box-shadow: 0 -8rpx 24rpx rgba(38, 54, 45, 0.06);
 }
 
 .toolbar-btn {
     display: flex;
+    height: 98rpx;
     flex: 1;
     min-width: 0;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 6rpx 0;
+    padding: 4rpx 2rpx;
+    box-sizing: border-box;
 }
 
 .toolbar-btn-hover {
-    opacity: 0.6;
+    opacity: 0.68;
 }
 
 .toolbar-icon {
     width: 40rpx;
     height: 40rpx;
+    margin-bottom: 6rpx;
 }
 
 .toolbar-label {
-    margin-top: 8rpx;
-    color: #36423C;
-    font-size: 22rpx;
-    line-height: 1.25;
+    color: #526158;
+    font-size: 21rpx;
+    line-height: 1.2;
 }
 
 .toolbar-label-danger {

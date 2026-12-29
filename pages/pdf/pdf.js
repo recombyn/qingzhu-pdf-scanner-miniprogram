@@ -10,7 +10,50 @@ const fileFilter = require('../../utils/files/file-filter');
 const filesStore = require('../../utils/files/files');
 const downloadToLocalFile = require('../../utils/files/file-download');
 const orderApi = require('../../utils/wallet/order-api');
+const reconvert = require('../../utils/files/reconvert');
 const { formatSize } = require('../../utils/core/format');
+
+function convertSheetTitleForExtension(ext) {
+    if (ext === 'pdf') return 'PDF 转换';
+    if (ext === 'doc' || ext === 'docx') return 'Word 转换';
+    if (ext === 'xls' || ext === 'xlsx') return 'Excel 转换';
+    if (ext === 'ppt' || ext === 'pptx') return 'PPT 转换';
+    if (['jpg', 'jpeg', 'png', 'webp'].includes(ext)) return '图片转换';
+    if (ext) return ext.toUpperCase() + ' 转换';
+    return '文件转换';
+}
+
+function monoIconForTool(item) {
+    const iconPath = String((item && item.icon) || '');
+    const match = iconPath.match(/\/([^/]+\.svg)$/);
+    if (match) return '/assets/icons/mono-' + match[1];
+    return '/assets/icons/menu-reconvert.svg';
+}
+
+function buildResultConvertMeta(file, currentMode) {
+    const name = (file && (file.name || file.filename)) || '';
+    const ext = fileFilter.getExtension(name, (file && (file.extension || file.filePath || file.url)) || '');
+    const matched = typeof pdfTools.getToolsForExtension === 'function'
+        ? pdfTools.getToolsForExtension(ext)
+        : [];
+    const tools = [{
+        key: '__reconvert__',
+        label: '重新转换',
+        icon: '/assets/icons/menu-reconvert.svg',
+    }];
+    matched.forEach(item => {
+        if (item.key === currentMode) return;
+        tools.push({
+            key: item.key,
+            label: item.label,
+            icon: monoIconForTool(item),
+        });
+    });
+    return {
+        convertSheetTitle: convertSheetTitleForExtension(ext),
+        convertTools: tools,
+    };
+}
 
 // 将文件大小格式化为列表中的可读文案。
 // 整理转换结果和原文件的展示字段。
@@ -60,6 +103,9 @@ Page({
         conversionError: '',
         completedFiles: [],
         completedSheetVisible: false,
+        convertSheetVisible: false,
+        convertSheetTitle: '文件转换',
+        convertTools: [],
         activeCompletedFileId: '',
         activeCompletedFileName: '',
         // 底部导航已有的操作不重复出现在「更多」弹窗里。
@@ -309,6 +355,41 @@ Page({
         this.keepAtLeastOneFile();
     },
 
+    // 底部「文件转换」打开转换弹窗。
+    onOpenConvertSheet() {
+        const file = this.data.completedFiles[0];
+        if (!file || this.data.busy) return;
+        const meta = this.data.convertTools && this.data.convertTools.length
+            ? {}
+            : buildResultConvertMeta(file, this.data.mode);
+        this.setData(Object.assign(meta, {
+            convertSheetVisible: true,
+            completedSheetVisible: false,
+        }));
+    },
+
+    onCloseConvertSheet() {
+        this.setData({ convertSheetVisible: false });
+    },
+
+    async onSelectConvertTool(event) {
+        const key = event.currentTarget.dataset.key;
+        const file = this.data.completedFiles[0];
+        this.setData({ convertSheetVisible: false });
+        if (!key || !file || this.data.busy) return;
+        if (key === '__reconvert__') {
+            return this.onContinueConvert();
+        }
+        this.setData({ busy: true });
+        try {
+            await reconvert.openWithFile(key, file);
+        } finally {
+            this.setData({ busy: false });
+        }
+    },
+
+    onNoop() {},
+
     // 底部「更多」打开当前结果文件的补充操作面板。
     onOpenMoreMenu() {
         const file = this.data.completedFiles[0];
@@ -317,6 +398,7 @@ Page({
             activeCompletedFileId: file.id,
             activeCompletedFileName: file.name,
             completedSheetVisible: true,
+            convertSheetVisible: false,
         });
     },
 
@@ -327,6 +409,67 @@ Page({
             activeCompletedFileId: '',
             activeCompletedFileName: '',
         });
+    },
+
+    onMoreDownloadSource() {
+        this.onCloseCompletedMenu();
+        return this.downloadSourceFile();
+    },
+
+    onMoreRename() {
+        const file = this.findCompletedFile(this.data.activeCompletedFileId) || this.data.completedFiles[0];
+        this.onCloseCompletedMenu();
+        if (file) return this.renameCompletedFile(file);
+    },
+
+    onMoreDelete() {
+        const file = this.findCompletedFile(this.data.activeCompletedFileId) || this.data.completedFiles[0];
+        this.onCloseCompletedMenu();
+        if (file) return this.deleteCompletedFile(file);
+    },
+
+    async downloadSourceFile() {
+        if (this.data.busy) return;
+        const source = this.data.multiFile ? (this.data.files && this.data.files[0]) : this.data.selectedFile;
+        if (!source) {
+            wx.showToast({ title: '未找到原文件', icon: 'none' });
+            return;
+        }
+        const sourceName = String(source.name || source.filename || '原文件');
+        const ext = fileFilter.getExtension(sourceName, source.path || source.url || '');
+        const isImg = fileFilter.IMAGE_EXTENSIONS.includes(ext);
+        this.setData({ busy: true });
+        wx.showLoading({ title: '正在准备原文件', mask: true });
+        try {
+            let localPath = source.path || source.filePath || source.localPath || '';
+            if (!localPath && source.url) {
+                localPath = await orderApi.downloadFile(source.url, sourceName);
+            }
+            if (!localPath) throw new Error('原文件已失效或已被清理');
+            if (isImg) {
+                await new Promise((resolve, reject) => {
+                    wx.saveImageToPhotosAlbum({ filePath: localPath, success: resolve, fail: reject });
+                });
+                wx.hideLoading();
+                wx.showToast({ title: '原图已保存到相册', icon: 'success' });
+            } else {
+                wx.hideLoading();
+                if (typeof wx.openDocument === 'function') {
+                    wx.openDocument({
+                        filePath: localPath,
+                        showMenu: true,
+                        fail() { wx.showToast({ title: '原文件已保存到本地', icon: 'success' }); },
+                    });
+                } else {
+                    wx.showToast({ title: '原文件已保存到本地', icon: 'success' });
+                }
+            }
+        } catch (error) {
+            wx.hideLoading();
+            wx.showToast({ title: (error && error.message) || '下载原文件失败', icon: 'none' });
+        } finally {
+            this.setData({ busy: false });
+        }
     },
 
     // 从当前页的结果列表中查找选中文件。
@@ -613,10 +756,15 @@ Page({
                 }
                 return;
             }
+            const mappedFiles = (completed.files || []).map((file, index) =>
+                mapCompletedFile(file, index));
+            const convertMeta = buildResultConvertMeta(mappedFiles[0], mode);
             this.setData({
                 conversionError: '',
-                completedFiles: (completed.files || []).map((file, index) =>
-                    mapCompletedFile(file, index)),
+                completedFiles: mappedFiles,
+                convertSheetTitle: convertMeta.convertSheetTitle,
+                convertTools: convertMeta.convertTools,
+                convertSheetVisible: false,
             });
         } catch (error) {
             if (!this.unloaded && !error.redirected) {

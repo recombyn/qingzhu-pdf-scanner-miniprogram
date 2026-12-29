@@ -1388,7 +1388,7 @@ test('file action sheet serves all three pages and emits the selected action or 
     require('../components/file-action-sheet/index');
     const dir = 'components/file-action-sheet/';
     assert.equal(JSON.parse(read('app.json')).usingComponents['file-action-sheet'], '/' + dir + 'index');
-    for (const page of ['home', 'files', 'pdf']) {
+    for (const page of ['home', 'files']) {
         assert.match(read('pages/' + page + '/' + page + '.wxml'), /<file-action-sheet/);
     }
     const markup = read(dir + 'index.wxml');
@@ -1916,14 +1916,14 @@ test('PDF conversion success shows four actions and can continue with the same s
     const markup = read('pages/pdf/pdf.wxml');
     const styles = read('pages/pdf/pdf.wxss');
     const icon = read('assets/icons/conversion-complete.svg');
-    const actions = ['onPreviewResult', 'onDownloadResult', 'onShareResult', 'onContinueConvert', 'onOpenMoreMenu'];
+    const actions = ['onPreviewResult', 'onDownloadResult', 'onShareResult', 'onOpenConvertSheet', 'onOpenMoreMenu'];
     for (const action of actions) assert.match(markup, new RegExp('bindtap="' + action + '"'));
     assert.match(markup, /pdf-page-result/);
     assert.match(markup, /转换成功/);
     // 结果页与「转换中」共用一张状态卡，不再拆成两张卡，也不显示「转换结果」标题。
     assert.match(markup, /class="conversion-files"[^>]*>\s*<view class="conversion-file" wx:for="\{\{completedFiles\}\}"/);
     assert.doesNotMatch(markup, /转换结果|result-card|onOpenCompletedMenu/);
-    assert.match(markup, /exclude-actions="\{\{resultMenuExcludedActions\}\}"/);
+    assert.match(markup, /下载原文件/);
     assert.match(markup, /<text>更多<\/text>/);
     assert.match(markup, /conversion-complete\.svg/);
     assert.match(markup, /class="workspace-card conversion-status-card">\s*<image class="conversion-status-icon" src="\/assets\/icons\/conversion-complete\.svg"/);

@@ -332,14 +332,14 @@
             <text>分享</text>
         </button>
         <button
-            class="result-action result-action-primary"
+            class="result-action"
             hover-class="result-action-hover"
             disabled="{{busy}}"
-            bindtap="onContinueConvert"
-            aria-label="继续转换"
+            bindtap="onOpenConvertSheet"
+            aria-label="文件转换"
         >
-            <image src="/assets/icons/menu-reconvert.svg" mode="aspectFit" aria-hidden="true"></image>
-            <text>继续转换</text>
+            <image src="/assets/icons/toolbar-convert.svg" mode="aspectFit" aria-hidden="true"></image>
+            <text>文件转换</text>
         </button>
         <button
             class="result-action"
@@ -353,11 +353,45 @@
         </button>
     </view>
 
-    <file-action-sheet
-        wx:if="{{completedSheetVisible}}"
-        filename="{{activeCompletedFileName}}"
-        exclude-actions="{{resultMenuExcludedActions}}"
-        bind:select="onCompletedMenuAction"
-        bind:close="onCloseCompletedMenu"
-    ></file-action-sheet>
+    <view wx:if="{{convertSheetVisible}}" class="more-mask" bindtap="onCloseConvertSheet">
+        <view class="convert-sheet" catchtap="onNoop">
+            <view class="convert-sheet-header">
+                <text class="convert-sheet-title">{{convertSheetTitle}}</text>
+                <view class="convert-sheet-close" bindtap="onCloseConvertSheet">
+                    <image class="convert-sheet-close-icon" src="/assets/icons/sheet-close.svg" mode="aspectFit"></image>
+                </view>
+            </view>
+            <scroll-view scroll-y class="convert-sheet-scroll">
+                <view
+                    class="convert-row"
+                    hover-class="more-row-hover"
+                    wx:for="{{convertTools}}"
+                    wx:key="key"
+                    data-key="{{item.key}}"
+                    bindtap="onSelectConvertTool"
+                >
+                    <image class="convert-row-icon" src="{{item.icon}}" mode="aspectFit"></image>
+                    <text class="convert-row-label">{{item.label}}</text>
+                </view>
+            </scroll-view>
+        </view>
+    </view>
+
+    <view wx:if="{{completedSheetVisible}}" class="more-mask" bindtap="onCloseCompletedMenu">
+        <view class="more-sheet" catchtap="onNoop">
+            <view class="more-row" hover-class="more-row-hover" bindtap="onMoreDownloadSource">
+                <image class="more-row-icon" src="/assets/icons/editor-download.svg" mode="aspectFit"></image>
+                <text class="more-row-label">下载原文件</text>
+            </view>
+            <view class="more-row" hover-class="more-row-hover" bindtap="onMoreRename">
+                <image class="more-row-icon" src="/assets/icons/order-rename.svg" mode="aspectFit"></image>
+                <text class="more-row-label">重命名</text>
+            </view>
+            <view class="more-row" hover-class="more-row-hover" bindtap="onMoreDelete">
+                <image class="more-row-icon" src="/assets/icons/order-delete.svg" mode="aspectFit"></image>
+                <text class="more-row-label more-row-label-danger">删除文件</text>
+            </view>
+            <view class="more-cancel" hover-class="more-row-hover" bindtap="onCloseCompletedMenu">取消</view>
+        </view>
+    </view>
 </view>
