@@ -314,16 +314,6 @@ Page({
     },
 
     invokeShare(localPath, fileName) {
-        if (this.data.isImage && typeof wx.showShareImageMenu === 'function') {
-            wx.showShareImageMenu({
-                path: localPath,
-                fail(err) {
-                    if (err && /cancel/i.test(String(err.errMsg || ''))) return;
-                    wx.previewImage({ urls: [localPath], current: localPath });
-                },
-            });
-            return;
-        }
         if (typeof wx.shareFileMessage === 'function') {
             wx.shareFileMessage({
                 filePath: localPath,

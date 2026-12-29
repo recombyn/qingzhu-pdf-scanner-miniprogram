@@ -590,8 +590,6 @@ Page({
         };
         if (preview) {
             wx.openDocument({ filePath, fileType: ext, showMenu: true, ...options });
-        } else if (image) {
-            wx.showShareImageMenu({ path: filePath, ...options });
         } else {
             wx.shareFileMessage({ filePath, fileName: file.filename, ...options });
         }

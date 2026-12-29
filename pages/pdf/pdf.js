@@ -501,11 +501,7 @@ Page({
                 if (temporary) wx.getFileSystemManager().unlink({ filePath, fail() {} });
             },
         };
-        if (fileFilter.IMAGE_EXTENSIONS.includes(extension)) {
-            wx.showShareImageMenu({ path: filePath, ...options });
-        } else {
-            wx.shareFileMessage({ filePath, fileName: file.name, ...options });
-        }
+        wx.shareFileMessage({ filePath, fileName: file.name, ...options });
     },
 
     // 删除本地记录或云端文件，并同步当前页的结果列表。

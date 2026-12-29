@@ -397,8 +397,6 @@ Page({
         const item = this.data.activeRecentFile;
         this.onCloseRecentSheet();
         if (!item || this.data.openingRecent) return;
-        const ext = String(item.extension || '').toLowerCase();
-        const isImage = fileFilter.IMAGE_EXTENSIONS.includes(ext);
         try {
             const resolved = await this.resolveRecentFilePath(item, '正在准备分享');
             const cleanup = () => {
@@ -407,17 +405,6 @@ Page({
                     wx.getFileSystemManager().unlink({ filePath: resolved.filePath, fail() {} });
                 }
             };
-            if (isImage && typeof wx.showShareImageMenu === 'function') {
-                wx.showShareImageMenu({
-                    path: resolved.filePath,
-                    fail(error) {
-                        if (error && /cancel/i.test(error.errMsg || '')) return;
-                        wx.showToast({ title: '分享失败', icon: 'none' });
-                    },
-                    complete: cleanup,
-                });
-                return;
-            }
             wx.shareFileMessage({
                 filePath: resolved.filePath,
                 fileName: item.name,

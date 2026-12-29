@@ -1537,7 +1537,7 @@ test('file cards open documents and share files from the more sheet using WeChat
     }
     await page.handleFile(files[6], true);
     assert.deepEqual(calls.slice(2, 4), [
-        ['file', '扫描.pdf'], ['image', '6.jpg'],
+        ['file', '扫描.pdf'], ['file', '6.jpg'],
     ]);
 
     files.push({ id: 'zip', filename: '压缩包.zip', extension: 'zip', url: 'test.zip' });
