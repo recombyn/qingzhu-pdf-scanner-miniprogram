@@ -284,17 +284,9 @@
 }
 
 .ad-entry-text {
-    color: #3E9A68;
-    font-size: 26rpx;
-    font-weight: 500;
-}
-
-.ad-entry-arrow {
-    width: 11rpx;
-    height: 11rpx;
-    border-top: 3rpx solid #3E9A68;
-    border-right: 3rpx solid #3E9A68;
-    transform: rotate(45deg);
+    color: #8E9B93;
+    font-size: 25rpx;
+    font-weight: 400;
 }
 
 .recharge-tip {

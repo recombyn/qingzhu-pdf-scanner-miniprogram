@@ -63,7 +63,6 @@
 
             <view wx:if="{{adRewardEnabled}}" class="ad-entry-btn" hover-class="ad-entry-btn-hover" bindtap="onOpenAdReward">
                 <text class="ad-entry-text">看广告领取</text>
-                <view class="ad-entry-arrow"></view>
             </view>
 
         </view>
