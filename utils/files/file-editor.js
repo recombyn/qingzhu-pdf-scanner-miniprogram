@@ -58,7 +58,8 @@ async function openScannedFile(file) {
             wx.hideLoading();
         }
         if (!path) return false;
-        return openProject([path], filename.replace(/\.[a-z0-9]+$/i, '') || '扫描图片', null);
+        const cloudFileId = !file.isLocal ? String(file.fileId || file.id || '') : '';
+        return openProject([path], filename.replace(/\.[a-z0-9]+$/i, '') || '扫描图片', cloudFileId ? { cloudFileId } : null);
     }
     wx.showToast({ title: '该文档暂无可编辑原图，请重新扫描', icon: 'none' });
     return false;

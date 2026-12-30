@@ -96,18 +96,24 @@ async function requestPdf(path, payload) {
 
 async function saveConvertedResult(result, fallbackFormat) {
     const rows = Array.isArray(result && result.files) ? result.files : [];
+    const storedFiles = Array.isArray(result && result.storedFiles) ? result.storedFiles : [];
     const saved = [];
-    for (const item of rows) {
+    for (let index = 0; index < rows.length; index += 1) {
+        const item = rows[index];
+        const stored = storedFiles[index] || null;
         const ext = item.extension || fallbackFormat || 'pdf';
         saved.push({
             filePath: await writeBase64(item.data, ext),
             name: item.name || ('转换结果.' + ext),
             extension: ext,
             size: item.size || 0,
+            fileId: (stored && stored.id) || '',
         });
     }
     return {
         files: saved,
+        storedFiles,
+        orderId: (result && result.orderId) || '',
         count: result.count || saved.length,
         provider: result.provider || 'tencent-market-23731-duhui',
     };
@@ -126,6 +132,7 @@ async function convert(file, configOptions) {
         sourceFormat,
         outputFormat,
         options: opts.duhuiOptions || {},
+        replaceFileId: opts.replaceFileId || '',
         async: !!opts.async,
         notifySubscribed: !!opts.notifySubscribed,
     });
@@ -260,6 +267,7 @@ async function convertMany(files, configOptions) {
         sourceFormat,
         outputFormat,
         options: opts.duhuiOptions || {},
+        replaceFileId: opts.replaceFileId || '',
         async: !!opts.async,
         notifySubscribed: !!opts.notifySubscribed,
     });

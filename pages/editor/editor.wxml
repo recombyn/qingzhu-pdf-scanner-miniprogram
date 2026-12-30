@@ -42,14 +42,14 @@
         </view>
 
         <!-- 普通预览 -->
-        <scroll-view wx:if="{{previewMode === 'single'}}" class="preview-stage" scroll-y="{{!eyedropperMode}}"
+        <scroll-view wx:if="{{previewMode === 'single'}}" class="preview-stage" scroll-y
             scroll-into-view="{{scrollTarget}}" scroll-top="{{dragScrollTop}}" bindscroll="onPaperScroll">
             <view class="paper-list {{collageSheetVisible ? 'paper-list-collage' : (textEditMode && annotationTool && annotationTool !== 'stamp' ? 'paper-list-subbar' : '')}}">
                 <view
                     wx:for="{{sheets}}"
                     wx:key="first"
                     id="sheet-{{index}}"
-                    class="doc-sheet-card {{dragSheet === index || eyedropperMode ? 'sheet-dragging' : ''}}"
+                    class="doc-sheet-card {{dragSheet === index ? 'sheet-dragging' : ''}}"
                     style="{{item.style}}"
                     data-sheet="{{index}}"
                     bindtap="onTapBlankSheet"
@@ -183,34 +183,6 @@
                         <template wx:if="{{textEditMode && selectedTextUid === tx.uid}}" is="objectControls"
                             data="{{uid: tx.uid, sheet: index, kind: 'text'}}"/>
                     </view>
-
-                    <view
-                        wx:if="{{eyedropperMode}}"
-                        id="eyedropper-sheet-{{index}}"
-                        class="eyedropper-layer"
-                        data-sheet="{{index}}"
-                        aria-label="点击预览页任意位置吸取颜色"
-                        catchtap="onEyedropperTap"
-                        catchtouchstart="onEyedropperTouchStart"
-                        catchtouchmove="onEyedropperTouchMove"
-                        catchtouchend="onEyedropperTouchEnd"
-                        catchtouchcancel="onEyedropperTouchEnd"
-                    >
-                        <view
-                            wx:if="{{eyedropperVisible && eyedropperSheetIndex === index}}"
-                            class="eyedropper-loupe"
-                            style="left: {{eyedropperXPct}}%; top: {{eyedropperYPct}}%;"
-                        >
-                            <view class="eyedropper-grid">
-                                <view
-                                    wx:for="{{eyedropperCells}}"
-                                    wx:key="index"
-                                    class="eyedropper-cell {{index === 40 ? 'eyedropper-cell-center' : ''}}"
-                                    style="background: {{item}};"
-                                ></view>
-                            </view>
-                        </view>
-                    </view>
                 </view>
                 <view wx:if="{{!eyedropperMode}}" class="add-sheet-btn" hover-class="add-sheet-btn-hover" bindtap="onAddBlankPage">
                     <text class="add-sheet-plus">+</text>
@@ -218,6 +190,32 @@
                 </view>
             </view>
         </scroll-view>
+        <view
+            wx:if="{{eyedropperMode}}"
+            class="eyedropper-layer"
+            style="top: {{statusBarHeight + navBarHeight}}px;"
+            aria-label="点击预览页任意位置吸取颜色"
+            catchtap="onEyedropperTap"
+            catchtouchstart="onEyedropperTouchStart"
+            catchtouchmove="onEyedropperTouchMove"
+            catchtouchend="onEyedropperTouchEnd"
+            catchtouchcancel="onEyedropperTouchEnd"
+        >
+            <view
+                wx:if="{{eyedropperVisible}}"
+                class="eyedropper-loupe"
+                style="left: {{eyedropperClientX}}px; top: {{eyedropperClientY}}px;"
+            >
+                <view class="eyedropper-grid">
+                    <view
+                        wx:for="{{eyedropperCells}}"
+                        wx:key="index"
+                        class="eyedropper-cell {{index === 40 ? 'eyedropper-cell-center' : ''}}"
+                        style="background: {{item}};"
+                    ></view>
+                </view>
+            </view>
+        </view>
         <view wx:if="{{eyedropperMode}}" class="eyedropper-hint">
             <view class="eyedropper-cancel" catchtap="onCancelEyedropper">取消</view>
             <view class="eyedropper-preview">

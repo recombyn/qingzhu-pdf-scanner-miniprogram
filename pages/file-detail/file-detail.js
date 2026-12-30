@@ -100,6 +100,8 @@ Page({
 
     applyPreviewUpdate(payload) {
         if (!this.matchesFile(payload)) return;
+        const cloudFileId = (this.data.file && (this.data.file.fileId || this.data.file.id)) || '';
+        if (cloudFileId) PREVIEW_URL_CACHE.delete(cloudFileId);
         this.setData({
             previewImages: payload.pages.slice(),
             loadingPreview: false,

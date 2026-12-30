@@ -180,6 +180,8 @@ Page({
         eyedropperSheetIndex: 0,
         eyedropperXPct: 50,
         eyedropperYPct: 50,
+        eyedropperClientX: 0,
+        eyedropperClientY: 0,
         eyedropperColor: '#111815',
         eyedropperCells: [],
         textSizeIndex: 1,
@@ -287,6 +289,9 @@ Page({
         if (projectMode && app && app.globalData) {
             const pendingProject = app.globalData.pendingScanProject;
             app.globalData.pendingScanProject = null;
+            if (pendingProject && pendingProject.cloudFileId) {
+                this.projectCloudFileId = pendingProject.cloudFileId;
+            }
             if (pendingProject && Array.isArray(pendingProject.pages) && pendingProject.pages.length) {
                 this.restoreProject(pendingProject);
                 return;
@@ -493,6 +498,7 @@ Page({
             const info = {
                 docTitle: this.data.docTitle,
                 fileId: options.fileId || this.projectFileId || '',
+                cloudFileId: options.cloudFileId || this.projectCloudFileId || '',
                 aliases,
                 previousName: this.projectKey && this.projectKey !== name ? this.projectKey : '',
                 pages: this.projectPagesSnapshot(),
@@ -503,8 +509,10 @@ Page({
                 this.projectKey = saved.name;
                 this.projectAliases = Array.isArray(saved.aliases) ? saved.aliases.slice() : aliases;
                 this.projectFileId = saved.fileId || info.fileId;
-            } else if (options.fileId) {
-                this.projectFileId = options.fileId;
+                this.projectCloudFileId = saved.cloudFileId || info.cloudFileId || this.projectCloudFileId || '';
+            } else {
+                if (options.fileId) this.projectFileId = options.fileId;
+                if (options.cloudFileId) this.projectCloudFileId = options.cloudFileId;
             }
             return saved;
         };
@@ -790,30 +798,37 @@ Page({
                     category: '文档扫描',
                     sourceFormat: 'jpg',
                     outputFormat: 'pdf',
+                    replaceFileId: previousCloudFileId,
                     duhuiOptions: { scanSheets: true, paperWidthMm },
                 });
                 const first = converted && converted.files && converted.files[0];
                 if (!first) throw new Error('云端未返回 PDF 文件');
-                const newCloudFileId = (converted && Array.isArray(converted.storedFiles) && converted.storedFiles[0] && converted.storedFiles[0].id) || '';
-                if (previousCloudFileId && /^[a-f0-9]{32}$/.test(previousCloudFileId) && previousCloudFileId !== newCloudFileId) {
+                const newCloudFileId = (first && first.fileId)
+                    || (converted && Array.isArray(converted.storedFiles) && converted.storedFiles[0] && converted.storedFiles[0].id)
+                    || '';
+                if (previousCloudFileId && /^[a-f0-9]{32}$/.test(previousCloudFileId) && newCloudFileId && previousCloudFileId !== newCloudFileId) {
                     await orderApi.deleteFiles([previousCloudFileId]).catch(function () {});
                 }
+                const resolvedCloudFileId = newCloudFileId || previousCloudFileId;
                 const localRecord = await filesStore.addFile({
                     name: first.name,
                     filePath: first.filePath,
                     type: 'pdf',
                     pages: processed.length,
                     category: '文档扫描',
+                    cloudFileId: resolvedCloudFileId,
                 }, owner);
                 if (previousLocalFileId && localRecord && localRecord.id && previousLocalFileId !== localRecord.id && typeof filesStore.deleteFile === 'function') {
                     filesStore.deleteFile(previousLocalFileId);
                 }
+                if (resolvedCloudFileId) this.projectCloudFileId = resolvedCloudFileId;
+                if (localRecord && localRecord.id) this.projectFileId = localRecord.id;
                 const aliases = existingAliases.concat([baseName, baseName + '.pdf', first.name, localRecord && localRecord.name])
                     .filter(Boolean);
                 await scanProjects.saveProject(first.name, {
                     docTitle,
                     fileId: localRecord && localRecord.id || '',
-                    cloudFileId: newCloudFileId || previousCloudFileId,
+                    cloudFileId: resolvedCloudFileId,
                     aliases,
                     previousName: previousName && previousName !== first.name ? previousName : '',
                     pages: projectPages,
@@ -870,6 +885,11 @@ Page({
         this.scrollTop = event.detail.scrollTop;
         if (this.objectDrag) {
             if (this.objectDrag.rects && this.objectDrag.moved) this.renderObjectDrag();
+            return;
+        }
+        if (this.data.eyedropperMode && this._eyedropperDragging && this._eyedropperLastPoint) {
+            const pt = this._eyedropperLastPoint;
+            this.applyEyedropperAtClientPoint(pt.clientX, pt.clientY, true);
             return;
         }
         if (!this.sheetBounds || this.data.marginOpen || this.data.editMode) return;
@@ -1881,7 +1901,7 @@ Page({
         this.unloaded = true;
         this.cancelRequested = true;
         this.stopProgressTimer();
-        this.eyedropperBusy = false;
+        this.resetEyedropperState();
         if (this.nativeLoadingVisible && typeof wx.hideLoading === 'function') {
             this.nativeLoadingVisible = false;
             wx.hideLoading();
@@ -1926,23 +1946,38 @@ Page({
                 path: page.path,
             };
         });
+        const previousCloudFileId = this.projectCloudFileId || '';
+        const previousLocalFileId = this.projectFileId || '';
         const converted = await pdfClient.convertMany(uploadFiles, {
             name: safeDocBaseName(this.data.docTitle),
             title: safeDocBaseName(this.data.docTitle),
             category: '文档扫描',
             sourceFormat: 'jpg',
             outputFormat: 'pdf',
+            replaceFileId: previousCloudFileId,
             duhuiOptions: { scanSheets: true, paperWidthMm: this.data.sheets[0].paperWidthMm },
         });
         const first = converted.files[0];
         if (!first) throw new Error('云端未返回 PDF 文件');
+        const newCloudFileId = (first && first.fileId)
+            || (converted && Array.isArray(converted.storedFiles) && converted.storedFiles[0] && converted.storedFiles[0].id)
+            || '';
+        if (previousCloudFileId && /^[a-f0-9]{32}$/.test(previousCloudFileId) && newCloudFileId && previousCloudFileId !== newCloudFileId) {
+            await orderApi.deleteFiles([previousCloudFileId]).catch(function () {});
+        }
+        const resolvedCloudFileId = newCloudFileId || previousCloudFileId;
+        if (resolvedCloudFileId) this.projectCloudFileId = resolvedCloudFileId;
         const localRecord = await filesStore.addFile({
             name: first.name,
             filePath: first.filePath,
             type: 'pdf',
             pages: processed.length,
             category: '文档扫描',
+            cloudFileId: resolvedCloudFileId,
         }, owner);
+        if (previousLocalFileId && localRecord && localRecord.id && previousLocalFileId !== localRecord.id && typeof filesStore.deleteFile === 'function') {
+            filesStore.deleteFile(previousLocalFileId);
+        }
         const projectPages = processed.map(function (page) {
             return { path: page.path, width: page.width, height: page.height };
         });
@@ -1953,6 +1988,7 @@ Page({
         // 工程保存原图、拼页/页面尺寸与签章标注，后续从文件列表打开可继续编辑而不是只看到 PDF 预览卡片。
         const savedProject = await this.saveCurrentProject(first.name, {
             fileId: localRecord && localRecord.id || '',
+            cloudFileId: resolvedCloudFileId,
             aliases,
         });
         if (!savedProject) {
@@ -1966,7 +2002,7 @@ Page({
             filePath: first.filePath,
             name: first.name,
             size: Number(first.size || (localRecord && localRecord.size) || 0),
-            fileId: first.fileId || '',
+            fileId: resolvedCloudFileId || first.fileId || '',
             localFileId: (localRecord && localRecord.id) || '',
             pages: processed.length,
             projectPages,
@@ -3411,9 +3447,12 @@ Page({
             : kind === 'brush'
             ? (this.data.brushColor || '#E53935')
             : (this.data.textCustomColor || '#111815');
-        this._eyedropperRect = null;
-        this._eyedropperSampler = null;
-        this._eyedropperSamplerPromise = null;
+        this.clearEyedropperEdgeScroll();
+        this._eyedropperLayout = null;
+        this._eyedropperSamplers = Object.create(null);
+        this._eyedropperSamplerPromises = Object.create(null);
+        this._eyedropperDragging = false;
+        this._eyedropperLastPoint = null;
         this._eyedropperLastMove = 0;
         const placeholderCells = new Array(81).fill(initialColor);
         this.setData({
@@ -3425,20 +3464,38 @@ Page({
             eyedropperSheetIndex: sheetIdx,
             eyedropperXPct: 50,
             eyedropperYPct: 50,
+            eyedropperClientX: 0,
+            eyedropperClientY: 0,
             eyedropperColor: initialColor,
             eyedropperCells: placeholderCells,
         }, () => {
-            this.measureEyedropperSheet(sheetIdx);
+            this.measureEyedropperLayout();
             this.ensureEyedropperSampler(sheetIdx);
         });
     },
 
+    clearEyedropperEdgeScroll() {
+        if (this._eyedropperEdgeTimer) {
+            clearInterval(this._eyedropperEdgeTimer);
+            this._eyedropperEdgeTimer = null;
+        }
+        this._eyedropperEdgeDir = 0;
+    },
+
+    resetEyedropperState() {
+        this.clearEyedropperEdgeScroll();
+        this.eyedropperBusy = false;
+        this._eyedropperLayout = null;
+        this._eyedropperSamplers = Object.create(null);
+        this._eyedropperSamplerPromises = Object.create(null);
+        this._eyedropperDragging = false;
+        this._eyedropperLastPoint = null;
+        this._eyedropperLastMove = 0;
+    },
+
     onCancelEyedropper() {
         if (!this.data.eyedropperMode && !this.data.eyedropperSampling) return;
-        this.eyedropperBusy = false;
-        this._eyedropperRect = null;
-        this._eyedropperSampler = null;
-        this._eyedropperSamplerPromise = null;
+        this.resetEyedropperState();
         this.setData({
             eyedropperMode: false,
             eyedropperVisible: false,
@@ -3461,10 +3518,7 @@ Page({
                 this.applyCustomTextColor(kind === 'background' ? 'background' : 'color', color);
             }
         }
-        this.eyedropperBusy = false;
-        this._eyedropperRect = null;
-        this._eyedropperSampler = null;
-        this._eyedropperSamplerPromise = null;
+        this.resetEyedropperState();
         this.setData({
             eyedropperMode: false,
             eyedropperVisible: false,
@@ -3474,28 +3528,95 @@ Page({
         });
     },
 
-    measureEyedropperSheet(sheetIndex) {
+    measureEyedropperLayout() {
         return new Promise((resolve) => {
-            wx.createSelectorQuery()
-                .select('#eyedropper-sheet-' + sheetIndex)
-                .boundingClientRect((rect) => {
-                    if (rect && rect.width > 0 && rect.height > 0) {
-                        this._eyedropperRect = { sheetIndex, rect };
-                    }
-                    resolve(rect || null);
-                })
-                .exec();
+            const query = wx.createSelectorQuery();
+            query.select('.preview-stage').boundingClientRect();
+            query.selectAll('.doc-sheet-card').boundingClientRect();
+            query.select('.preview-stage').scrollOffset();
+            query.select('.eyedropper-hint').boundingClientRect();
+            query.exec(([stage, rects, offset, hint]) => {
+                if (!this.data.eyedropperMode || !stage || !Array.isArray(rects) || !rects.length) {
+                    resolve(null);
+                    return;
+                }
+                const scrollStart = offset && Number.isFinite(offset.scrollTop) ? offset.scrollTop : (this.scrollTop || 0);
+                this.scrollTop = scrollStart;
+                const last = rects[rects.length - 1];
+                const maxScroll = Math.max(0, last.top + last.height - stage.top + scrollStart - stage.height);
+                const hintTop = hint && Number.isFinite(hint.top) ? hint.top : (stage.top + stage.height);
+                this._eyedropperLayout = { stage, rects, scrollStart, maxScroll, hintTop };
+                if (this.data.dragScrollTop !== scrollStart) {
+                    this.setData({ dragScrollTop: scrollStart });
+                }
+                resolve(this._eyedropperLayout);
+            });
         });
+    },
+
+    resolveEyedropperHit(touchX, touchY) {
+        const layout = this._eyedropperLayout;
+        if (!layout || !Array.isArray(layout.rects) || !layout.rects.length) {
+            return { sheetIndex: -1, inside: false };
+        }
+        const delta = (this.scrollTop || 0) - layout.scrollStart;
+        for (let i = 0; i < layout.rects.length; i += 1) {
+            const rect = layout.rects[i];
+            if (!rect || !(rect.width > 0) || !(rect.height > 0)) continue;
+            const top = rect.top - delta;
+            const bottom = rect.bottom - delta;
+            if (touchY >= top && touchY <= bottom && touchX >= rect.left && touchX <= rect.right) {
+                const xRatio = Math.max(0.01, Math.min(0.99, (touchX - rect.left) / rect.width));
+                const yRatio = Math.max(0.01, Math.min(0.99, (touchY - top) / rect.height));
+                return { sheetIndex: i, inside: true, xRatio, yRatio };
+            }
+        }
+        return { sheetIndex: -1, inside: false };
+    },
+
+    updateEyedropperEdgeScroll(touchY) {
+        const layout = this._eyedropperLayout;
+        if (!this.data.eyedropperMode || !this._eyedropperDragging || !layout || layout.maxScroll <= 0) {
+            this.clearEyedropperEdgeScroll();
+            return;
+        }
+        const topEdge = layout.stage.top + 52;
+        const bottomEdge = Math.min(layout.stage.top + layout.stage.height, layout.hintTop) - 52;
+        const dir = touchY < topEdge ? -1 : touchY > bottomEdge ? 1 : 0;
+        this._eyedropperEdgeDir = dir;
+        if (!dir) {
+            this.clearEyedropperEdgeScroll();
+            return;
+        }
+        if (this._eyedropperEdgeTimer) return;
+        this._eyedropperEdgeTimer = setInterval(() => {
+            if (!this.data.eyedropperMode || !this._eyedropperDragging || !this._eyedropperLayout) {
+                this.clearEyedropperEdgeScroll();
+                return;
+            }
+            const curLayout = this._eyedropperLayout;
+            const curDir = this._eyedropperEdgeDir || 0;
+            if (!curDir) {
+                this.clearEyedropperEdgeScroll();
+                return;
+            }
+            const nextTop = Math.min(curLayout.maxScroll, Math.max(0, (this.scrollTop || 0) + 12 * curDir));
+            if (nextTop !== this.scrollTop) {
+                this.setData({ dragScrollTop: nextTop });
+            }
+        }, 24);
     },
 
     async ensureEyedropperSampler(sheetIndex, initialXRatio, initialYRatio) {
         const sheet = this.data.sheets && this.data.sheets[sheetIndex];
         if (!this.data.eyedropperMode || !sheet) return null;
-        if (this._eyedropperSampler && this._eyedropperSampler.sheetIndex === sheetIndex) {
-            return this._eyedropperSampler.sampler;
+        if (!this._eyedropperSamplers) this._eyedropperSamplers = Object.create(null);
+        if (!this._eyedropperSamplerPromises) this._eyedropperSamplerPromises = Object.create(null);
+        if (this._eyedropperSamplers[sheetIndex]) {
+            return this._eyedropperSamplers[sheetIndex];
         }
-        if (this._eyedropperSamplerPromise && this._eyedropperSamplerPromise.sheetIndex === sheetIndex) {
-            return this._eyedropperSamplerPromise.promise;
+        if (this._eyedropperSamplerPromises[sheetIndex]) {
+            return this._eyedropperSamplerPromises[sheetIndex];
         }
         this.setData({ eyedropperSampling: true });
         const promise = (async () => {
@@ -3508,8 +3629,17 @@ Page({
                         this.data.placedTextsBySheet[sheetIndex]
                     );
                     if (!this.data.eyedropperMode) return null;
-                    this._eyedropperSampler = { sheetIndex, sampler };
-                    if (Number.isFinite(initialXRatio) && Number.isFinite(initialYRatio)) {
+                    this._eyedropperSamplers[sheetIndex] = sampler;
+                    const pt = this._eyedropperLastPoint;
+                    const liveHit = pt ? this.resolveEyedropperHit(pt.clientX, pt.clientY) : null;
+                    if (liveHit && liveHit.inside && liveHit.sheetIndex === sheetIndex) {
+                        const result = sampler.sampleMagnifier(liveHit.xRatio, liveHit.yRatio, 9, 2);
+                        this.setData({
+                            eyedropperColor: result.color,
+                            eyedropperCells: result.cells,
+                        });
+                    } else if (Number.isFinite(initialXRatio) && Number.isFinite(initialYRatio)
+                        && this.data.eyedropperSheetIndex === sheetIndex) {
                         const result = sampler.sampleMagnifier(initialXRatio, initialYRatio, 9, 2);
                         this.setData({
                             eyedropperColor: result.color,
@@ -3536,42 +3666,58 @@ Page({
             } catch {
                 return null;
             } finally {
-                if (this._eyedropperSamplerPromise && this._eyedropperSamplerPromise.sheetIndex === sheetIndex) {
-                    this._eyedropperSamplerPromise = null;
+                if (this._eyedropperSamplerPromises && this._eyedropperSamplerPromises[sheetIndex] === promise) {
+                    delete this._eyedropperSamplerPromises[sheetIndex];
                 }
-                if (this.data.eyedropperMode) this.setData({ eyedropperSampling: false });
+                const pendingCount = this._eyedropperSamplerPromises
+                    ? Object.keys(this._eyedropperSamplerPromises).length
+                    : 0;
+                if (this.data.eyedropperMode && pendingCount === 0) {
+                    this.setData({ eyedropperSampling: false });
+                }
             }
         })();
-        this._eyedropperSamplerPromise = { sheetIndex, promise };
+        this._eyedropperSamplerPromises[sheetIndex] = promise;
         return promise;
     },
 
-    applyEyedropperPosition(sheetIndex, rect, touchX, touchY, visible) {
-        const xRatio = Math.max(0.01, Math.min(0.99, (touchX - rect.left) / rect.width));
-        const yRatio = Math.max(0.01, Math.min(0.99, (touchY - rect.top) / rect.height));
+    applyEyedropperAtClientPoint(touchX, touchY, visible) {
+        const layout = this._eyedropperLayout;
+        if (!layout) return;
+        const minY = layout.stage.top;
+        const maxY = Math.min(layout.stage.top + layout.stage.height, layout.hintTop);
+        const clampedX = Math.max(layout.stage.left, Math.min(layout.stage.left + layout.stage.width, touchX));
+        const clampedY = Math.max(minY, Math.min(maxY, touchY));
+        const hit = this.resolveEyedropperHit(clampedX, clampedY);
         const nextData = {
-            eyedropperSheetIndex: sheetIndex,
-            eyedropperXPct: Math.round(xRatio * 1000) / 10,
-            eyedropperYPct: Math.round(yRatio * 1000) / 10,
+            eyedropperClientX: Math.round(clampedX * 10) / 10,
+            eyedropperClientY: Math.round(clampedY * 10) / 10,
         };
         if (typeof visible === 'boolean') nextData.eyedropperVisible = visible;
-        const cached = this._eyedropperSampler && this._eyedropperSampler.sheetIndex === sheetIndex
-            ? this._eyedropperSampler.sampler
-            : null;
-        if (cached) {
-            const sampled = cached.sampleMagnifier(xRatio, yRatio, 9, 2);
-            nextData.eyedropperColor = sampled.color;
-            nextData.eyedropperCells = sampled.cells;
-            this.setData(nextData);
+        if (hit.inside) {
+            nextData.eyedropperSheetIndex = hit.sheetIndex;
+            nextData.eyedropperXPct = Math.round(hit.xRatio * 1000) / 10;
+            nextData.eyedropperYPct = Math.round(hit.yRatio * 1000) / 10;
+            const cached = this._eyedropperSamplers && this._eyedropperSamplers[hit.sheetIndex];
+            if (cached) {
+                const sampled = cached.sampleMagnifier(hit.xRatio, hit.yRatio, 9, 2);
+                nextData.eyedropperColor = sampled.color;
+                nextData.eyedropperCells = sampled.cells;
+                this.setData(nextData);
+            } else {
+                this.setData(nextData);
+                this.ensureEyedropperSampler(hit.sheetIndex, hit.xRatio, hit.yRatio);
+            }
         } else {
+            const bg = '#EFF2F0';
+            nextData.eyedropperColor = bg;
+            nextData.eyedropperCells = new Array(81).fill(bg);
             this.setData(nextData);
-            this.ensureEyedropperSampler(sheetIndex, xRatio, yRatio);
         }
     },
 
     updateEyedropperFromEvent(event, forceUpdate, visible) {
         if (!this.data.eyedropperMode) return;
-        const sheetIndex = Number(event.currentTarget.dataset.sheet);
         const touch = (event.touches && event.touches[0])
             || (event.changedTouches && event.changedTouches[0]);
         if (!touch) {
@@ -3583,27 +3729,27 @@ Page({
         const touchX = Number(touch.clientX);
         const touchY = Number(touch.clientY);
         if (!Number.isFinite(touchX) || !Number.isFinite(touchY)) return;
+        this._eyedropperLastPoint = { clientX: touchX, clientY: touchY };
         const now = Date.now();
         if (!forceUpdate && this._eyedropperLastMove && now - this._eyedropperLastMove < 25) return;
         this._eyedropperLastMove = now;
-        const cachedRect = this._eyedropperRect && this._eyedropperRect.sheetIndex === sheetIndex
-            ? this._eyedropperRect.rect
-            : null;
-        if (cachedRect && cachedRect.width > 0 && cachedRect.height > 0) {
-            this.applyEyedropperPosition(sheetIndex, cachedRect, touchX, touchY, visible);
+        if (this._eyedropperLayout) {
+            this.applyEyedropperAtClientPoint(touchX, touchY, visible);
+            if (this._eyedropperDragging) this.updateEyedropperEdgeScroll(touchY);
             return;
         }
-        this.measureEyedropperSheet(sheetIndex).then((rect) => {
-            if (!this.data.eyedropperMode || !rect || !(rect.width > 0) || !(rect.height > 0)) return;
-            this.applyEyedropperPosition(sheetIndex, rect, touchX, touchY, visible);
+        this.measureEyedropperLayout().then((layout) => {
+            if (!this.data.eyedropperMode || !layout) return;
+            this.applyEyedropperAtClientPoint(touchX, touchY, visible);
+            if (this._eyedropperDragging) this.updateEyedropperEdgeScroll(touchY);
         });
     },
 
     onEyedropperTouchStart(event) {
         this._eyedropperLastMove = 0;
-        const sheetIndex = Number(event.currentTarget.dataset.sheet);
-        if (!this._eyedropperRect || this._eyedropperRect.sheetIndex !== sheetIndex) {
-            this.measureEyedropperSheet(sheetIndex);
+        this._eyedropperDragging = true;
+        if (!this._eyedropperLayout) {
+            this.measureEyedropperLayout();
         }
         this.updateEyedropperFromEvent(event, true, true);
     },
@@ -3613,10 +3759,14 @@ Page({
     },
 
     onEyedropperTouchEnd(event) {
+        this._eyedropperDragging = false;
+        this.clearEyedropperEdgeScroll();
         this.updateEyedropperFromEvent(event, true, false);
     },
 
     onEyedropperTap(event) {
+        this._eyedropperDragging = false;
+        this.clearEyedropperEdgeScroll();
         this.updateEyedropperFromEvent(event, true, false);
     },
 
