@@ -42,6 +42,92 @@ function openProjectRecord(project, filename) {
     return openProject(paths, title, project);
 }
 
+async function hydrateCloudProject(cloudFileId, rawProject, filename) {
+    if (!rawProject || !Array.isArray(rawProject.pages) || !rawProject.pages.length) return null;
+    const assetKeys = new Set();
+    rawProject.pages.forEach(function (page) {
+        if (page && page.cloudAssetKey) assetKeys.add(page.cloudAssetKey);
+    });
+    const state = rawProject.state && typeof rawProject.state === 'object' ? rawProject.state : {};
+    (Array.isArray(state.placedStamps) ? state.placedStamps : []).forEach(function (st) {
+        if (st && st.cloudAssetKey) assetKeys.add(st.cloudAssetKey);
+    });
+    if (state.crossPageStamp && state.crossPageStamp.cloudAssetKey) {
+        assetKeys.add(state.crossPageStamp.cloudAssetKey);
+    }
+    (Array.isArray(state.placedStrokes) ? state.placedStrokes : []).forEach(function (sk) {
+        if (sk && sk.cloudAssetKey) assetKeys.add(sk.cloudAssetKey);
+    });
+    (Array.isArray(state.placedMosaics) ? state.placedMosaics : []).forEach(function (ms) {
+        if (ms && ms.cloudAssetKey) assetKeys.add(ms.cloudAssetKey);
+    });
+
+    const assetMap = Object.create(null);
+    const keys = Array.from(assetKeys);
+    await Promise.all(keys.map(async function (key) {
+        const url = typeof orderApi.scanAssetUrl === 'function'
+            ? orderApi.scanAssetUrl(cloudFileId, key)
+            : ('/api/v1/pdf/files/' + encodeURIComponent(cloudFileId) + '/project-assets/' + encodeURIComponent(key));
+        const ext = previewUrlExtension(key);
+        try {
+            const localPath = await orderApi.downloadFile(url, 'asset-' + key.replace(/[^a-zA-Z0-9._-]/g, '_') + '.' + ext);
+            if (localPath) assetMap[key] = localPath;
+        } catch {
+            // skip missing asset
+        }
+    }));
+
+    const pages = rawProject.pages.map(function (page) {
+        if (!page) return null;
+        if (page.isBlank) return Object.assign({}, page);
+        const localPath = page.cloudAssetKey ? assetMap[page.cloudAssetKey] : '';
+        if (!localPath) return null;
+        return Object.assign({}, page, {
+            sourcePath: localPath,
+            processedPath: '',
+            path: localPath,
+        });
+    }).filter(Boolean);
+    if (!pages.length) return null;
+
+    const hydratedState = Object.assign({}, state);
+    if (Array.isArray(state.placedStamps)) {
+        hydratedState.placedStamps = state.placedStamps.map(function (st) {
+            if (!st) return null;
+            const path = st.cloudAssetKey ? (assetMap[st.cloudAssetKey] || st.path) : st.path;
+            return path ? Object.assign({}, st, { path }) : null;
+        }).filter(Boolean);
+    }
+    if (state.crossPageStamp) {
+        const cPath = state.crossPageStamp.cloudAssetKey
+            ? (assetMap[state.crossPageStamp.cloudAssetKey] || state.crossPageStamp.path)
+            : state.crossPageStamp.path;
+        hydratedState.crossPageStamp = cPath ? Object.assign({}, state.crossPageStamp, { path: cPath }) : null;
+    }
+    if (Array.isArray(state.placedStrokes)) {
+        hydratedState.placedStrokes = state.placedStrokes.map(function (sk) {
+            if (!sk) return null;
+            const previewUrl = sk.cloudAssetKey ? (assetMap[sk.cloudAssetKey] || sk.previewUrl || '') : (sk.previewUrl || '');
+            return Object.assign({}, sk, { previewUrl });
+        }).filter(Boolean);
+    }
+    if (Array.isArray(state.placedMosaics)) {
+        hydratedState.placedMosaics = state.placedMosaics.map(function (ms) {
+            if (!ms) return null;
+            const previewUrl = ms.cloudAssetKey ? (assetMap[ms.cloudAssetKey] || ms.previewUrl || '') : (ms.previewUrl || '');
+            return Object.assign({}, ms, { previewUrl });
+        }).filter(Boolean);
+    }
+
+    return Object.assign({}, rawProject, {
+        name: rawProject.name || filename,
+        docTitle: rawProject.docTitle || String(filename || '').replace(/\.[a-z0-9]+$/i, '') || '扫描文档',
+        cloudFileId,
+        pages,
+        state: hydratedState,
+    });
+}
+
 async function openScannedFile(file) {
     if (!file) return false;
     const filename = String(file.filename || file.name || '');
@@ -67,23 +153,37 @@ async function openScannedFile(file) {
         return openProject([path], title || '扫描图片', cloudFileId ? { cloudFileId } : null);
     }
 
-    // 云端扫描 PDF：直接拉取云端最新页面进入编辑器，不使用本地工程缓存
-    if (cloudFileId && typeof orderApi.getPreviewPages === 'function') {
+    // 云端扫描 PDF：优先拉取云端可编辑工程（含原图与全部可编辑标注/拼页），无工程时降级拉取预览页
+    if (cloudFileId) {
         if (typeof wx.showLoading === 'function') wx.showLoading({ title: '正在加载', mask: true });
         try {
-            const previewUrls = await orderApi.getPreviewPages(cloudFileId);
-            if (Array.isArray(previewUrls) && previewUrls.length) {
-                const downloadedPaths = [];
-                for (let i = 0; i < previewUrls.length; i += 1) {
-                    const url = previewUrls[i];
-                    if (!url) continue;
-                    const ext = previewUrlExtension(url);
-                    const localPath = await orderApi.downloadFile(url, 'scan-page-' + (i + 1) + '.' + ext);
-                    if (localPath) downloadedPaths.push(localPath);
+            if (typeof orderApi.getScanProject === 'function') {
+                const cloudProject = await orderApi.getScanProject(cloudFileId).catch(function () { return null; });
+                if (cloudProject) {
+                    const hydrated = await hydrateCloudProject(cloudFileId, cloudProject, filename);
+                    if (hydrated) {
+                        if (typeof wx.hideLoading === 'function') wx.hideLoading();
+                        return openProjectRecord(hydrated, filename);
+                    }
                 }
-                if (typeof wx.hideLoading === 'function') wx.hideLoading();
-                if (downloadedPaths.length) {
-                    return openProject(downloadedPaths, title, { cloudFileId });
+            }
+            if (typeof orderApi.getPreviewPages === 'function') {
+                const previewUrls = await orderApi.getPreviewPages(cloudFileId);
+                if (Array.isArray(previewUrls) && previewUrls.length) {
+                    const downloadedPaths = [];
+                    for (let i = 0; i < previewUrls.length; i += 1) {
+                        const url = previewUrls[i];
+                        if (!url) continue;
+                        const ext = previewUrlExtension(url);
+                        const localPath = await orderApi.downloadFile(url, 'scan-page-' + (i + 1) + '.' + ext);
+                        if (localPath) downloadedPaths.push(localPath);
+                    }
+                    if (typeof wx.hideLoading === 'function') wx.hideLoading();
+                    if (downloadedPaths.length) {
+                        return openProject(downloadedPaths, title, { cloudFileId });
+                    }
+                } else if (typeof wx.hideLoading === 'function') {
+                    wx.hideLoading();
                 }
             } else if (typeof wx.hideLoading === 'function') {
                 wx.hideLoading();

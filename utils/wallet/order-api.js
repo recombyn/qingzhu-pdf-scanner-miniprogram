@@ -175,6 +175,25 @@ module.exports = {
             return pages.map(absoluteUrl);
         });
     },
+    getScanProject(fileId) {
+        if (!fileId) return Promise.resolve(null);
+        return withSession(async function (token) {
+            const payload = await requestApi('GET', '/api/v1/pdf/files/' + encodeURIComponent(fileId) + '/project', {}, token, 30000);
+            return payload && payload.project ? payload.project : null;
+        });
+    },
+    saveScanProject(fileId, project, assets) {
+        if (!fileId) return Promise.resolve(null);
+        return withSession(async function (token) {
+            return requestApi('POST', '/api/v1/pdf/files/' + encodeURIComponent(fileId) + '/project', {
+                project: project || {},
+                assets: Array.isArray(assets) ? assets : [],
+            }, token, 60000);
+        });
+    },
+    scanAssetUrl(fileId, assetKey) {
+        return absoluteUrl('/api/v1/pdf/files/' + encodeURIComponent(fileId) + '/project-assets/' + encodeURIComponent(assetKey));
+    },
     downloadFile,
     absoluteUrl,
 };

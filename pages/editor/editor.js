@@ -342,6 +342,7 @@ Page({
                 sheetGroup: page.sheetGroup || '',
                 sheetRatio: page.sheetRatio == null ? undefined : page.sheetRatio,
                 isBlank: !!page.isBlank,
+                cloudAssetKey: page.cloudAssetKey || '',
             };
         }).filter(function (page) { return page.isBlank || page.sourcePath; });
         const state = record.state || {};
@@ -352,6 +353,23 @@ Page({
         this.projectFileId = record.fileId || '';
         this.projectCloudFileId = record.cloudFileId
             || (/^[a-f0-9]{32}$/.test(String(record.fileId || '')) ? record.fileId : '');
+        this._uploadedCloudAssets = new Set();
+        if (this.projectCloudFileId) {
+            const cid = this.projectCloudFileId;
+            pages.forEach(p => { if (p && p.cloudAssetKey) this._uploadedCloudAssets.add(cid + ':' + p.cloudAssetKey); });
+            (Array.isArray(state.placedStamps) ? state.placedStamps : []).forEach(st => {
+                if (st && st.cloudAssetKey) this._uploadedCloudAssets.add(cid + ':' + st.cloudAssetKey);
+            });
+            if (state.crossPageStamp && state.crossPageStamp.cloudAssetKey) {
+                this._uploadedCloudAssets.add(cid + ':' + state.crossPageStamp.cloudAssetKey);
+            }
+            (Array.isArray(state.placedStrokes) ? state.placedStrokes : []).forEach(sk => {
+                if (sk && sk.cloudAssetKey) this._uploadedCloudAssets.add(cid + ':' + sk.cloudAssetKey);
+            });
+            (Array.isArray(state.placedMosaics) ? state.placedMosaics : []).forEach(ms => {
+                if (ms && ms.cloudAssetKey) this._uploadedCloudAssets.add(cid + ':' + ms.cloudAssetKey);
+            });
+        }
         this.newScan = false;
         this.setData({
             docTitle: state.docTitle || record.docTitle || fallbackTitle || this.data.docTitle,
@@ -388,7 +406,7 @@ Page({
                 return;
             }
             this.syncPages(pages, 0);
-            if (this.projectFileId) {
+            if (this.projectCloudFileId || this.projectFileId) {
                 const syncedKey = buildPdfCacheKey(this.data);
                 this.lastSyncedCloudKey = syncedKey;
                 try {
@@ -436,6 +454,7 @@ Page({
                 sheetGroup: page.sheetGroup || '',
                 sheetRatio: page.sheetRatio == null ? null : page.sheetRatio,
                 isBlank: !!page.isBlank,
+                cloudAssetKey: page.cloudAssetKey || '',
             };
         }).filter(function (page) { return page.isBlank || page.sourcePath; });
     },
@@ -513,6 +532,142 @@ Page({
         return Promise.resolve(null);
     },
 
+    // 把当前可编辑工程（原图资源 + 标注/拼页状态）增量同步到云端，二次打开时所有标注仍可选中编辑。
+    async syncCloudScanProject(fileId, docTitle, pagesSnapshot, stateSnapshot) {
+        if (!fileId || !/^[a-f0-9]{32}$/.test(String(fileId)) || typeof orderApi.saveScanProject !== 'function') {
+            return null;
+        }
+        if (!this._uploadedCloudAssets) this._uploadedCloudAssets = new Set();
+        const uploaded = this._uploadedCloudAssets;
+        const fs = typeof wx !== 'undefined' && typeof wx.getFileSystemManager === 'function'
+            ? wx.getFileSystemManager()
+            : null;
+        const readBase64 = (filePath) => new Promise((resolve) => {
+            if (!fs || !filePath || /^\/assets\//.test(String(filePath))) return resolve('');
+            fs.readFile({
+                filePath,
+                encoding: 'base64',
+                success(res) { resolve(res && res.data || ''); },
+                fail() { resolve(''); },
+            });
+        });
+        const guessExtAndType = (filePath, fallbackExt) => {
+            const match = String(filePath || '').match(/\.([a-z0-9]{2,6})(?:$|[?#])/i);
+            const ext = (match && match[1].toLowerCase()) || fallbackExt || 'jpg';
+            const contentType = ext === 'png' ? 'image/png' : (ext === 'webp' ? 'image/webp' : 'image/jpeg');
+            return { ext, contentType };
+        };
+        const assets = [];
+        const queueAsset = async (key, filePath, fallbackExt) => {
+            if (!key || !filePath || /^\/assets\//.test(String(filePath))) return;
+            const cacheKey = fileId + ':' + key;
+            if (uploaded.has(cacheKey)) return;
+            const dataBase64 = await readBase64(filePath);
+            if (!dataBase64) return;
+            const { contentType } = guessExtAndType(filePath, fallbackExt);
+            assets.push({ key, contentType, dataBase64 });
+        };
+
+        const serializedPages = [];
+        for (let i = 0; i < (pagesSnapshot || []).length; i += 1) {
+            const page = pagesSnapshot[i];
+            if (!page) continue;
+            if (page.isBlank) {
+                serializedPages.push({
+                    width: page.width,
+                    height: page.height,
+                    isBlank: true,
+                    sheetGroup: page.sheetGroup || '',
+                    sheetRatio: page.sheetRatio == null ? null : page.sheetRatio,
+                });
+                continue;
+            }
+            const srcPath = page.sourcePath || page.processedPath || page.path || '';
+            const { ext } = guessExtAndType(srcPath, 'jpg');
+            const assetKey = page.cloudAssetKey || ('p-' + String(page.id || i).replace(/[^a-zA-Z0-9_-]/g, '') + '.' + ext);
+            page.cloudAssetKey = assetKey;
+            if (this.data.pages && this.data.pages[i] && this.data.pages[i].id === page.id) {
+                this.data.pages[i].cloudAssetKey = assetKey;
+            }
+            await queueAsset(assetKey, srcPath, ext);
+            serializedPages.push({
+                width: page.width,
+                height: page.height,
+                filter: page.filter || 'enhance',
+                rotation: page.rotation || 0,
+                crop: page.crop || null,
+                corners: page.corners || null,
+                detectedCorners: page.detectedCorners || null,
+                margins: page.margins || null,
+                canvasBox: page.canvasBox || null,
+                sheetGroup: page.sheetGroup || '',
+                sheetRatio: page.sheetRatio == null ? null : page.sheetRatio,
+                isBlank: false,
+                cloudAssetKey: assetKey,
+            });
+        }
+
+        const serializedState = Object.assign({}, stateSnapshot || {});
+        if (Array.isArray(serializedState.placedStamps)) {
+            const nextStamps = [];
+            for (let i = 0; i < serializedState.placedStamps.length; i += 1) {
+                const st = Object.assign({}, serializedState.placedStamps[i]);
+                if (st.path && !/^\/assets\//.test(String(st.path))) {
+                    const { ext } = guessExtAndType(st.path, 'png');
+                    const key = st.cloudAssetKey || ('st-' + String(st.uid || i).replace(/[^a-zA-Z0-9_-]/g, '') + '.' + ext);
+                    st.cloudAssetKey = key;
+                    await queueAsset(key, st.path, ext);
+                }
+                nextStamps.push(st);
+            }
+            serializedState.placedStamps = nextStamps;
+        }
+        if (serializedState.crossPageStamp && serializedState.crossPageStamp.path && !/^\/assets\//.test(String(serializedState.crossPageStamp.path))) {
+            const cp = Object.assign({}, serializedState.crossPageStamp);
+            const { ext } = guessExtAndType(cp.path, 'png');
+            const key = cp.cloudAssetKey || ('cp-' + String(cp.uid || 'seal').replace(/[^a-zA-Z0-9_-]/g, '') + '.' + ext);
+            cp.cloudAssetKey = key;
+            await queueAsset(key, cp.path, ext);
+            serializedState.crossPageStamp = cp;
+        }
+        if (Array.isArray(serializedState.placedStrokes)) {
+            const nextStrokes = [];
+            for (let i = 0; i < serializedState.placedStrokes.length; i += 1) {
+                const sk = Object.assign({}, serializedState.placedStrokes[i]);
+                if (sk.previewUrl) {
+                    const key = sk.cloudAssetKey || ('sk-' + String(sk.uid || i).replace(/[^a-zA-Z0-9_-]/g, '') + '.png');
+                    sk.cloudAssetKey = key;
+                    await queueAsset(key, sk.previewUrl, 'png');
+                }
+                nextStrokes.push(sk);
+            }
+            serializedState.placedStrokes = nextStrokes;
+        }
+        if (Array.isArray(serializedState.placedMosaics)) {
+            const nextMosaics = [];
+            for (let i = 0; i < serializedState.placedMosaics.length; i += 1) {
+                const ms = Object.assign({}, serializedState.placedMosaics[i]);
+                if (ms.previewUrl) {
+                    const key = ms.cloudAssetKey || ('ms-' + String(ms.uid || i).replace(/[^a-zA-Z0-9_-]/g, '') + '.png');
+                    ms.cloudAssetKey = key;
+                    await queueAsset(key, ms.previewUrl, 'png');
+                }
+                nextMosaics.push(ms);
+            }
+            serializedState.placedMosaics = nextMosaics;
+        }
+
+        const payload = {
+            version: 2,
+            docTitle: docTitle || this.data.docTitle,
+            pages: serializedPages,
+            state: serializedState,
+        };
+        const saved = await orderApi.saveScanProject(fileId, payload, assets);
+        assets.forEach(a => uploaded.add(fileId + ':' + a.key));
+        return saved;
+    },
+
     // 页面发生改动时直接调用云端保存接口（带 replaceFileId 原位更新，不写本地工程缓存）。
     saveScanToCloud() {
         if (this.deletedDocument || this.restoringProject) return Promise.resolve(false);
@@ -540,6 +695,7 @@ Page({
             Array.isArray(list) ? list.map(tx => Object.assign({}, tx)) : []
         );
         const extraSnapshot = this.buildExtraAnnotationsBySheet(sheetsSnapshot);
+        const stateSnapshot = this.projectStateSnapshot();
         const docTitle = this.data.docTitle;
         const baseName = safeDocBaseName(docTitle);
         const paperWidthMm = (sheetsSnapshot[0] && sheetsSnapshot[0].paperWidthMm) || scanPages.PAPER.width;
@@ -580,7 +736,10 @@ Page({
                     await orderApi.deleteFiles([previousCloudFileId]).catch(function () {});
                 }
                 const resolvedCloudFileId = newCloudFileId || previousCloudFileId;
-                if (resolvedCloudFileId) this.projectCloudFileId = resolvedCloudFileId;
+                if (resolvedCloudFileId) {
+                    this.projectCloudFileId = resolvedCloudFileId;
+                    await this.syncCloudScanProject(resolvedCloudFileId, docTitle, pagesSnapshot, stateSnapshot).catch(function () {});
+                }
                 this.lastSyncedCloudKey = currentKey;
                 return true;
             } catch (error) {
@@ -860,6 +1019,7 @@ Page({
             Array.isArray(list) ? list.map(tx => Object.assign({}, tx)) : []
         );
         const extraSnapshot = this.buildExtraAnnotationsBySheet(sheetsSnapshot);
+        const stateSnapshot = this.projectStateSnapshot();
         const docTitle = this.data.docTitle;
         const baseName = safeDocBaseName(docTitle);
         const paperWidthMm = (sheetsSnapshot[0] && sheetsSnapshot[0].paperWidthMm) || scanPages.PAPER.width;
@@ -907,7 +1067,10 @@ Page({
                     await orderApi.deleteFiles([previousCloudFileId]).catch(function () {});
                 }
                 const resolvedCloudFileId = newCloudFileId || previousCloudFileId;
-                if (resolvedCloudFileId) this.projectCloudFileId = resolvedCloudFileId;
+                if (resolvedCloudFileId) {
+                    this.projectCloudFileId = resolvedCloudFileId;
+                    await this.syncCloudScanProject(resolvedCloudFileId, docTitle, pagesSnapshot, stateSnapshot).catch(function () {});
+                }
                 this.lastSyncedCloudKey = currentKey;
                 return converted;
             },
@@ -2069,6 +2232,14 @@ Page({
             console.error('[scan-projects] 扫描原图工程保存失败，文件可能无法再次编辑:', first.name);
         } else {
             this.projectFileId = localRecord && localRecord.id || this.projectFileId || '';
+        }
+        if (resolvedCloudFileId) {
+            this.syncCloudScanProject(
+                resolvedCloudFileId,
+                this.data.docTitle,
+                (this.data.pages || []).map(p => Object.assign({}, p)),
+                this.projectStateSnapshot()
+            ).catch(function () {});
         }
         this.setData({ processingPercent: 100 });
         this.stopProcessing();
