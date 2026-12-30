@@ -333,10 +333,7 @@ Page({
     openFileDetail(file) {
         if (!file || file.converting) return;
         const fileName = file.filename || file.name;
-        if (
-            scanProjects.isScanFile(fileName, file.category, file.orderTitle)
-            && (scanProjects.findProject(fileName) || scanProjects.findProject(file.id) || scanProjects.findProject(file.orderTitle))
-        ) {
+        if (scanProjects.isScanFile(fileName, file.category, file.orderTitle)) {
             fileEditor.openScannedFile(file);
             return;
         }

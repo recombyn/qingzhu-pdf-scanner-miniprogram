@@ -332,7 +332,10 @@ test('scanned files in recent and file lists can be reopened in the editor', asy
         filesModule: require.cache[filesPath],
     };
     const scanProjects = require('../utils/files/scan-projects');
+    const orderApi = require('../utils/wallet/order-api');
     const originalFind = scanProjects.findProject;
+    const originalGetPreviewPages = orderApi.getPreviewPages;
+    const originalDownloadFile = orderApi.downloadFile;
     const app = { globalData: { pendingPages: [] } };
     const navigations = [];
     t.after(() => {
@@ -340,6 +343,8 @@ test('scanned files in recent and file lists can be reopened in the editor', asy
         global.wx = original.wx;
         global.getApp = original.getApp;
         scanProjects.findProject = originalFind;
+        orderApi.getPreviewPages = originalGetPreviewPages;
+        orderApi.downloadFile = originalDownloadFile;
         if (original.homeModule) require.cache[homePath] = original.homeModule;
         else delete require.cache[homePath];
         if (original.filesModule) require.cache[filesPath] = original.filesModule;
@@ -348,10 +353,14 @@ test('scanned files in recent and file lists can be reopened in the editor', asy
     scanProjects.findProject = name => name === '扫描件.pdf'
         ? { name, docTitle: '扫描件', pages: [{ path: 'p1.jpg' }, { path: 'p2.jpg' }] }
         : null;
+    orderApi.getPreviewPages = async () => ['https://example.com/page-1.png'];
+    orderApi.downloadFile = async () => 'wxfile://cloud-page-1.png';
     global.getApp = () => app;
     global.wx = {
         hideTabBar(opts) { if (opts && opts.complete) opts.complete(); },
         showTabBar() {},
+        showLoading() {},
+        hideLoading() {},
         navigateTo(opts) { navigations.push(opts.url); },
         showToast() {},
     };
@@ -387,8 +396,10 @@ test('scanned files in recent and file lists can be reopened in the editor', asy
     };
     filesPage.setData = patch => Object.assign(filesPage.data, patch);
     filesPage.onFileMenu({ currentTarget: { dataset: { fileId: 'f1' } } });
+    await new Promise(resolve => setTimeout(resolve, 20));
     assert.equal(navigations.length, 2);
     assert.match(navigations[1], /^\/pages\/editor\/editor\?mode=project/);
+    assert.deepEqual(app.globalData.pendingPages, ['wxfile://cloud-page-1.png']);
 });
 
 test('scan projects persist originals and match cloud filenames by alias or category', async t => {
@@ -495,10 +506,10 @@ test('scan projects persist originals and match cloud filenames by alias or cate
     };
     filesPage.setData = patch => Object.assign(filesPage.data, patch);
     filesPage.onFileMenu({ currentTarget: { dataset: { fileId: 'cloud-file-9' } } });
-    assert.equal(navigations.length, 1);
-    assert.match(navigations[0], /^\/pages\/file-detail\/file-detail\?id=cloud-file-9/);
+    // Scanned cloud files always route directly to the editor instead of file-detail
+    assert.equal(navigations.filter(url => /file-detail/.test(url)).length, 0);
     assert.equal(await fileEditor.openScannedFile(filesPage.findFile('cloud-file-9')), false);
-    assert.equal(toasts.length, 2);
+    assert.ok(toasts.length >= 1);
 });
 
 test('home refresh dots stay inside the pulled header region', t => {

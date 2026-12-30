@@ -298,13 +298,24 @@ Page({
             }
         }
         const paths = ((app && app.globalData && app.globalData.pendingPages) || []).slice(0, config.MAX_SCAN_PAGES);
+        const openingCloudDoc = projectMode && Boolean(this.projectCloudFileId);
+        if (openingCloudDoc) {
+            this.restoringProject = true;
+            this.openingExistingCloud = true;
+        }
         this.setData({
             singleScan,
             customStamps: stampStore.listStamps(),
             editMode: projectMode ? false : this.data.editMode,
             ...(docTitle ? { docTitle } : {}),
         });
-        if (!await this.appendImages(paths) && !this.unloaded) this.onNavigateBack();
+        const loaded = await this.appendImages(paths);
+        if (openingCloudDoc) {
+            this.restoringProject = false;
+            this.openingExistingCloud = false;
+            if (loaded) this.lastSyncedCloudKey = buildPdfCacheKey(this.data);
+        }
+        if (!loaded && !this.unloaded) this.onNavigateBack();
     },
 
     // 从文件列表/首页重新打开扫描工程时，恢复原图、页面尺寸、拼页与标注。
@@ -459,32 +470,133 @@ Page({
         };
     },
 
-    scheduleProjectSave() {
-        if (this.unloaded || this.restoringProject) return;
+    isEditorInteracting() {
+        return Boolean(
+            this.objectDrag
+            || this._activeDraw
+            || this._eyedropperDragging
+            || this.data.eyedropperMode
+            || this.data.editMode
+            || this.data.processing
+        );
+    },
+
+    scheduleProjectSave(delayMs = 2200) {
+        if (this.unloaded || this.restoringProject || this.deletedDocument) return;
         if (!this.data.pages || !this.data.pages.length) return;
-        if (!(typeof wx !== 'undefined' && wx.env && wx.env.USER_DATA_PATH)) return;
-        // 单张扫描首次进入编辑态时还没确认裁切，暂不落盘避免生成空白工程。
+        // 单张扫描首次进入编辑态时还没确认裁切，暂不保存。
         if (this.data.singleScan && this.newScan) return;
-        if (this.projectSaveTimer) clearTimeout(this.projectSaveTimer);
-        this.projectSaveTimer = setTimeout(() => {
-            this.projectSaveTimer = null;
-            this.saveCurrentProject().catch(function (error) {
-                console.warn('[editor] scan project save failed:', error && error.message);
+        if (this.cloudAutoSaveTimer) clearTimeout(this.cloudAutoSaveTimer);
+        this.cloudAutoSaveTimer = setTimeout(() => {
+            this.cloudAutoSaveTimer = null;
+            if (this.unloaded || this.deletedDocument) return;
+            // 用户正在拖动、涂鸦、取色或裁切时推迟渲染上传，避免交互掉帧卡顿。
+            if (this.isEditorInteracting()) {
+                this.scheduleProjectSave(1200);
+                return;
+            }
+            this.saveScanToCloud().catch(function (error) {
+                console.warn('[editor] cloud auto save failed:', error && error.message);
             });
-        }, 400);
+        }, delayMs);
     },
 
     flushProjectSave() {
+        if (this.cloudAutoSaveTimer) {
+            clearTimeout(this.cloudAutoSaveTimer);
+            this.cloudAutoSaveTimer = null;
+        }
         if (this.projectSaveTimer) {
             clearTimeout(this.projectSaveTimer);
             this.projectSaveTimer = null;
         }
-        if (this.unloaded || this.restoringProject) return Promise.resolve(null);
-        if (!this.data.pages || !this.data.pages.length || (this.data.singleScan && this.newScan)) return Promise.resolve(null);
-        return this.saveCurrentProject().catch(function (error) {
-            console.warn('[editor] scan project save failed:', error && error.message);
-            return null;
-        });
+        return Promise.resolve(null);
+    },
+
+    // 页面发生改动时直接调用云端保存接口（带 replaceFileId 原位更新，不写本地工程缓存）。
+    saveScanToCloud() {
+        if (this.deletedDocument || this.restoringProject) return Promise.resolve(false);
+        if (!this.data.pages || !this.data.pages.length) return Promise.resolve(false);
+        if (this.data.singleScan && this.newScan) return Promise.resolve(false);
+        if (typeof auth.isSignedIn !== 'function' || !auth.isSignedIn()) return Promise.resolve(false);
+        if (typeof wx === 'undefined' || typeof wx.createOffscreenCanvas !== 'function') return Promise.resolve(false);
+
+        const currentKey = buildPdfCacheKey(this.data);
+        if (this.lastSyncedCloudKey && this.lastSyncedCloudKey === currentKey) return Promise.resolve(false);
+
+        if (this.cloudAutoSaveRunning) {
+            this.cloudAutoSavePending = true;
+            return this.cloudAutoSavePromise || Promise.resolve(false);
+        }
+
+        const pagesSnapshot = (this.data.pages || []).map(p => Object.assign({}, p));
+        const sheetsSnapshot = (this.data.sheets || []).map(s => Object.assign({}, s, {
+            items: Array.isArray(s.items) ? s.items.map(it => Object.assign({}, it)) : [],
+        }));
+        const stampsSnapshot = (this.data.placedStampsBySheet || []).map(list =>
+            Array.isArray(list) ? list.map(st => Object.assign({}, st)) : []
+        );
+        const textsSnapshot = (this.data.placedTextsBySheet || []).map(list =>
+            Array.isArray(list) ? list.map(tx => Object.assign({}, tx)) : []
+        );
+        const extraSnapshot = this.buildExtraAnnotationsBySheet(sheetsSnapshot);
+        const docTitle = this.data.docTitle;
+        const baseName = safeDocBaseName(docTitle);
+        const paperWidthMm = (sheetsSnapshot[0] && sheetsSnapshot[0].paperWidthMm) || scanPages.PAPER.width;
+
+        this.cloudAutoSaveRunning = true;
+        this.cloudAutoSavePending = false;
+
+        const task = (async () => {
+            try {
+                const processed = await scanPages.processPages(
+                    pagesSnapshot,
+                    sheetsSnapshot,
+                    null,
+                    null,
+                    stampsSnapshot,
+                    textsSnapshot,
+                    extraSnapshot
+                );
+                if (!processed || !processed.length || this.deletedDocument) return false;
+                const uploadFiles = processed.map(function (page, index) {
+                    return { name: 'scan-' + (index + 1) + '.jpg', path: page.path };
+                });
+                const previousCloudFileId = this.projectCloudFileId || '';
+                const converted = await pdfClient.convertMany(uploadFiles, {
+                    name: baseName,
+                    title: baseName,
+                    category: '文档扫描',
+                    sourceFormat: 'jpg',
+                    outputFormat: 'pdf',
+                    replaceFileId: previousCloudFileId,
+                    duhuiOptions: { scanSheets: true, paperWidthMm },
+                });
+                const first = converted && converted.files && converted.files[0];
+                const newCloudFileId = (first && first.fileId)
+                    || (converted && Array.isArray(converted.storedFiles) && converted.storedFiles[0] && converted.storedFiles[0].id)
+                    || '';
+                if (previousCloudFileId && /^[a-f0-9]{32}$/.test(previousCloudFileId) && newCloudFileId && previousCloudFileId !== newCloudFileId) {
+                    await orderApi.deleteFiles([previousCloudFileId]).catch(function () {});
+                }
+                const resolvedCloudFileId = newCloudFileId || previousCloudFileId;
+                if (resolvedCloudFileId) this.projectCloudFileId = resolvedCloudFileId;
+                this.lastSyncedCloudKey = currentKey;
+                return true;
+            } catch (error) {
+                console.warn('[editor] cloud auto save error:', error && error.message);
+                return false;
+            } finally {
+                this.cloudAutoSaveRunning = false;
+                if (this.cloudAutoSavePending && !this.deletedDocument && !this.unloaded) {
+                    this.cloudAutoSavePending = false;
+                    this.scheduleProjectSave(1200);
+                }
+            }
+        })();
+
+        this.cloudAutoSavePromise = task;
+        return task;
     },
 
     // 把当前原图、页面/拼页设置与标注按顺序写入本地扫描工程；导出 PDF 时把工程名同步成云端文件名。
@@ -532,7 +644,7 @@ Page({
                 return {
                     id: 'page-' + Date.now() + '-' + index,
                     width, height, sourcePath: path, processedPath: '',
-                    filter: 'enhance', rotation: 0,
+                    filter: this.openingExistingCloud ? 'original' : 'enhance', rotation: 0,
                 };
             }));
             if (this.data.singleScan && additions.length) {
@@ -736,7 +848,7 @@ Page({
         if (this.lastSyncedCloudKey && this.lastSyncedCloudKey === currentKey) return false;
 
         this.exitCloudSyncSubmitted = true;
-        const owner = filesStore.currentOwner();
+        const inFlightSave = this.cloudAutoSavePromise;
         const pagesSnapshot = (this.data.pages || []).map(p => Object.assign({}, p));
         const sheetsSnapshot = (this.data.sheets || []).map(s => Object.assign({}, s, {
             items: Array.isArray(s.items) ? s.items.map(it => Object.assign({}, it)) : [],
@@ -748,14 +860,8 @@ Page({
             Array.isArray(list) ? list.map(tx => Object.assign({}, tx)) : []
         );
         const extraSnapshot = this.buildExtraAnnotationsBySheet(sheetsSnapshot);
-        const projectPages = this.projectPagesSnapshot();
-        const projectState = this.projectStateSnapshot();
         const docTitle = this.data.docTitle;
         const baseName = safeDocBaseName(docTitle);
-        const previousName = this.projectKey || '';
-        const previousLocalFileId = this.projectFileId || '';
-        const previousCloudFileId = this.projectCloudFileId || '';
-        const existingAliases = Array.isArray(this.projectAliases) ? this.projectAliases.slice() : [];
         const paperWidthMm = (sheetsSnapshot[0] && sheetsSnapshot[0].paperWidthMm) || scanPages.PAPER.width;
 
         convertQueue.enqueue({
@@ -766,6 +872,10 @@ Page({
             sourceName: baseName + '.pdf',
             outputFormat: 'pdf',
             runner: async () => {
+                if (inFlightSave) {
+                    try { await inFlightSave; } catch {}
+                }
+                if (this.lastSyncedCloudKey && this.lastSyncedCloudKey === currentKey) return null;
                 const processed = await scanPages.processPages(
                     pagesSnapshot,
                     sheetsSnapshot,
@@ -775,23 +885,10 @@ Page({
                     textsSnapshot,
                     extraSnapshot
                 );
-                const renderedPreviewPaths = processed.map(function (page) { return page && page.path; }).filter(Boolean);
-                const app = typeof getApp === 'function' ? getApp() : null;
-                if (renderedPreviewPaths.length && app && app.globalData) {
-                    const updatePayload = {
-                        names: existingAliases.concat([baseName, baseName + '.pdf', previousName, docTitle]).filter(Boolean),
-                        fileId: this.projectFileId || '',
-                        pages: renderedPreviewPaths,
-                        updatedAt: Date.now(),
-                    };
-                    app.globalData.latestScanPreview = updatePayload;
-                    if (typeof app.globalData.onScanPreviewUpdated === 'function') {
-                        try { app.globalData.onScanPreviewUpdated(updatePayload); } catch {}
-                    }
-                }
                 const uploadFiles = processed.map(function (page, index) {
                     return { name: 'scan-' + (index + 1) + '.jpg', path: page.path };
                 });
+                const previousCloudFileId = this.projectCloudFileId || '';
                 const converted = await pdfClient.convertMany(uploadFiles, {
                     name: baseName,
                     title: baseName,
@@ -810,31 +907,8 @@ Page({
                     await orderApi.deleteFiles([previousCloudFileId]).catch(function () {});
                 }
                 const resolvedCloudFileId = newCloudFileId || previousCloudFileId;
-                const localRecord = await filesStore.addFile({
-                    name: first.name,
-                    filePath: first.filePath,
-                    type: 'pdf',
-                    pages: processed.length,
-                    category: '文档扫描',
-                    cloudFileId: resolvedCloudFileId,
-                }, owner);
-                if (previousLocalFileId && localRecord && localRecord.id && previousLocalFileId !== localRecord.id && typeof filesStore.deleteFile === 'function') {
-                    filesStore.deleteFile(previousLocalFileId);
-                }
                 if (resolvedCloudFileId) this.projectCloudFileId = resolvedCloudFileId;
-                if (localRecord && localRecord.id) this.projectFileId = localRecord.id;
-                const aliases = existingAliases.concat([baseName, baseName + '.pdf', first.name, localRecord && localRecord.name])
-                    .filter(Boolean);
-                await scanProjects.saveProject(first.name, {
-                    docTitle,
-                    fileId: localRecord && localRecord.id || '',
-                    cloudFileId: resolvedCloudFileId,
-                    aliases,
-                    previousName: previousName && previousName !== first.name ? previousName : '',
-                    pages: projectPages,
-                    previewPaths: renderedPreviewPaths,
-                    state: projectState,
-                }).catch(function () {});
+                this.lastSyncedCloudKey = currentKey;
                 return converted;
             },
         });

@@ -272,7 +272,7 @@ function findProject(name) {
     if (!target) return null;
     const records = readAll();
     const exact = records.find(function (record) {
-        return record.name === target || record.fileId === target
+        return record.name === target || record.fileId === target || record.cloudFileId === target
             || (Array.isArray(record.aliases) && record.aliases.indexOf(target) >= 0);
     });
     if (exact) return exact;
